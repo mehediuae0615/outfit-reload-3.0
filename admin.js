@@ -35,7 +35,7 @@ async function checkSession(){
  if(!session){login.hidden=false;app.hidden=true;return}
  const {data:owner,error}=await sb.from('admin_users').select('role,email').eq('user_id',session.user.id).maybeSingle();
  if(error||!owner){await sb.auth.signOut();login.hidden=false;app.hidden=true;msg.textContent='This account is not authorized as an admin.';return}
- login.hidden=true;app.hidden=false;$('adminEmail').textContent=owner.email||session.user.email;await loadProducts();await loadAnalyticsInventory();await loadAnnouncement();await loadHomepageSlides();await loadHomepageDisplaySettings();await loadPromoPopup();await loadBulkSaleStatus();await loadOrders();await loadWebsiteContent();await loadBkashSettings();await loadCoupons();await loadReviews();await loadCustomers();
+ login.hidden=true;app.hidden=false;$('adminEmail').textContent=owner.email||session.user.email;await loadProducts();await loadAnalyticsInventory();await loadAnnouncement();await loadMaintenanceSettings();await loadHomepageSlides();await loadHomepageDisplaySettings();await loadPromoPopup();await loadBulkSaleStatus();await loadOrders();await loadWebsiteContent();await loadBkashSettings();await loadCoupons();await loadReviews();await loadCustomers();
 }
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();msg.textContent='Signing in…';const {error}=await sb.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('loginPassword').value});if(error){msg.textContent=error.message;return}msg.textContent='';await checkSession()});
 $('logoutBtn').addEventListener('click',async()=>{await sb.auth.signOut();await checkSession()});
@@ -116,6 +116,42 @@ async function saveAnnouncementSettings(){
 }
 $('saveAnnouncement')?.addEventListener('click',saveAnnouncementSettings);
 $('announcementEnabled')?.addEventListener('change',saveAnnouncementSettings);
+
+// Shared maintenance controls for the GitHub Pages and Blogger storefronts.
+async function loadMaintenanceSettings(){
+ const message=$('maintenanceSettingsMessage');
+ try{
+  const {data,error}=await sb.from('store_settings').select('value').eq('key','site_maintenance').maybeSingle();
+  if(error)throw error;
+  let cfg={};try{cfg=JSON.parse(data?.value||'{}')}catch{}
+  const expired=cfg.endAt&&new Date(cfg.endAt).getTime()<=Date.now();
+  const autoOff=!!(expired&&cfg.autoDisableAtEnd!==false);
+  $('maintenanceWarningEnabled').checked=!autoOff&&cfg.warningEnabled===true;
+  $('maintenanceFullEnabled').checked=!autoOff&&cfg.maintenanceEnabled===true;
+  $('maintenanceTitle').value=cfg.title||'We’ll be back soon';
+  $('maintenanceMessage').value=cfg.message||'We’re making a few improvements to give you a better shopping experience. Please check back soon.';
+  $('maintenanceEndAt').value=toLocalDateTime(cfg.endAt||'');
+  $('maintenanceAutoDisable').checked=cfg.autoDisableAtEnd!==false;
+  message.textContent=autoOff?'Saved schedule has expired; the storefront notice is automatically hidden.':'Settings loaded. Changes apply to both storefronts.';
+ }catch(error){message.textContent='Could not load maintenance settings: '+(error.message||error)}
+}
+$('saveMaintenanceSettings')?.addEventListener('click',async()=>{
+ const button=$('saveMaintenanceSettings'),message=$('maintenanceSettingsMessage');
+ const warningEnabled=$('maintenanceWarningEnabled').checked,maintenanceEnabled=$('maintenanceFullEnabled').checked;
+ const title=$('maintenanceTitle').value.trim(),body=$('maintenanceMessage').value.trim(),rawEnd=$('maintenanceEndAt').value;
+ if((warningEnabled||maintenanceEnabled)&&!rawEnd){message.textContent='Please set the expected completion date and time so the countdown can work.';return}
+ if(!title||!body){message.textContent='Please enter both a title and a message.';return}
+ let endAt=null;
+ if(rawEnd){const d=new Date(rawEnd);if(Number.isNaN(d.getTime())){message.textContent='Please enter a valid completion date and time.';return}if((warningEnabled||maintenanceEnabled)&&d.getTime()<=Date.now()){message.textContent='The completion time must be in the future.';return}endAt=d.toISOString()}
+ const cfg={warningEnabled,maintenanceEnabled,title,message:body,endAt,autoDisableAtEnd:$('maintenanceAutoDisable').checked,updatedAt:new Date().toISOString()};
+ button.disabled=true;button.textContent='SAVING…';message.textContent='Saving shared storefront settings…';
+ try{
+  const {error}=await sb.from('store_settings').upsert({key:'site_maintenance',value:JSON.stringify(cfg)},{onConflict:'key'});if(error)throw error;
+  message.textContent='Saved! GitHub and Blogger will use these settings. Public pages refresh the status automatically.';
+ }catch(error){message.textContent='Save failed: '+(error.message||error)}
+ finally{button.disabled=false;button.textContent='SAVE MAINTENANCE SETTINGS'}
+});
+
 
 async function loadPromoPopup(){
  const {data,error}=await sb.from('store_settings').select('value').eq('key','promotion_popup').maybeSingle();
