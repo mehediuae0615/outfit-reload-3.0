@@ -2,6 +2,8 @@
 (function(){
  'use strict';
  if(window.__orPurchaseNotificationsStarted)return;
+ const currentPath=(location.pathname||'/').toLowerCase().replace(/\/+$/,'');
+ if(/(?:^|\/)(?:checkout|check-out|payment)(?:\.html?)?$/.test(currentPath)||/checkout|check-out/.test(currentPath))return;
  window.__orPurchaseNotificationsStarted=true;
  const URL=window.SUPABASE_URL||'https://hhvpajotquhhatrraamx.supabase.co';
  const KEY=window.SUPABASE_ANON_KEY||'sb_publishable_p89OyWNamcMqf70A-dTeIw_TLzev2ZE';
