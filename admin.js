@@ -35,7 +35,7 @@ async function checkSession(){
  if(!session){login.hidden=false;app.hidden=true;return}
  const {data:owner,error}=await sb.from('admin_users').select('role,email').eq('user_id',session.user.id).maybeSingle();
  if(error||!owner){await sb.auth.signOut();login.hidden=false;app.hidden=true;msg.textContent='This account is not authorized as an admin.';return}
- login.hidden=true;app.hidden=false;$('adminEmail').textContent=owner.email||session.user.email;await loadProducts();await loadAnalyticsInventory();await loadVisitorStats();await loadAnnouncement();await loadMaintenanceSettings();await loadHomepageSlides();await loadHomepageDisplaySettings();await loadPromoPopup();await loadBulkSaleStatus();await loadOrders();await loadWebsiteContent();await loadBkashSettings();await loadCoupons();await loadReviews();await loadCustomers();
+ login.hidden=true;app.hidden=false;$('adminEmail').textContent=owner.email||session.user.email;await loadProducts();await loadAnalyticsInventory();await loadVisitorStats();await loadAnnouncement();await loadMaintenanceSettings();await loadPurchaseNotificationSettings();await loadHomepageSlides();await loadHomepageDisplaySettings();await loadPromoPopup();await loadBulkSaleStatus();await loadOrders();await loadWebsiteContent();await loadBkashSettings();await loadCoupons();await loadReviews();await loadCustomers();
 }
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();msg.textContent='Signing in…';const {error}=await sb.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('loginPassword').value});if(error){msg.textContent=error.message;return}msg.textContent='';await checkSession()});
 $('logoutBtn').addEventListener('click',async()=>{await sb.auth.signOut();await checkSession()});
@@ -607,3 +607,25 @@ async function loadVisitorStats(){
  if(message)message.textContent='Updated just now · GitHub + Blogger · Visitor dates use Bangladesh time.';
 }
 $('refreshVisitorStats')?.addEventListener('click',loadVisitorStats);
+
+
+// LIVE PURCHASE NOTIFICATIONS — shared settings for GitHub Pages and Blogger.
+async function loadPurchaseNotificationSettings(){
+ const message=$('purchaseNotificationsMessage');
+ try{
+  const {data,error}=await sb.from('store_settings').select('value').eq('key','purchase_notifications').maybeSingle();
+  if(error)throw error;
+  let cfg={};try{cfg=JSON.parse(data?.value||'{}')}catch(e){}
+  $('purchaseNotificationsEnabled').checked=cfg.enabled!==false;
+  $('purchaseNotificationsLanguage').value=cfg.language==='en'?'en':'bn';
+  $('purchaseNotificationsInterval').value=String([5,7,10,15].includes(Number(cfg.intervalSeconds))?Number(cfg.intervalSeconds):7);
+  if(message)message.textContent='Settings loaded · applies to GitHub + Blogger.';
+ }catch(e){if(message)message.textContent='Could not load settings: '+e.message;}
+}
+$('savePurchaseNotifications')?.addEventListener('click',async()=>{
+ const button=$('savePurchaseNotifications'),message=$('purchaseNotificationsMessage');button.disabled=true;message.textContent='Saving…';
+ const cfg={enabled:$('purchaseNotificationsEnabled').checked,language:$('purchaseNotificationsLanguage').value==='en'?'en':'bn',intervalSeconds:Number($('purchaseNotificationsInterval').value)||7};
+ try{const {error}=await sb.from('store_settings').upsert({key:'purchase_notifications',value:JSON.stringify(cfg)},{onConflict:'key'});if(error)throw error;message.textContent='Saved successfully · both storefronts updated.';}
+ catch(e){message.textContent='Could not save: '+e.message;}
+ finally{button.disabled=false;}
+});
