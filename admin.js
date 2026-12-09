@@ -35,7 +35,7 @@ async function checkSession(){
  if(!session){login.hidden=false;app.hidden=true;return}
  const {data:owner,error}=await sb.from('admin_users').select('role,email').eq('user_id',session.user.id).maybeSingle();
  if(error||!owner){await sb.auth.signOut();login.hidden=false;app.hidden=true;msg.textContent='This account is not authorized as an admin.';return}
- login.hidden=true;app.hidden=false;$('adminEmail').textContent=owner.email||session.user.email;await loadProducts();await loadAnalyticsInventory();await loadAnnouncement();await loadMaintenanceSettings();await loadHomepageSlides();await loadHomepageDisplaySettings();await loadPromoPopup();await loadBulkSaleStatus();await loadOrders();await loadWebsiteContent();await loadBkashSettings();await loadCoupons();await loadReviews();await loadCustomers();
+ login.hidden=true;app.hidden=false;$('adminEmail').textContent=owner.email||session.user.email;await loadProducts();await loadAnalyticsInventory();await loadVisitorStats();await loadAnnouncement();await loadMaintenanceSettings();await loadHomepageSlides();await loadHomepageDisplaySettings();await loadPromoPopup();await loadBulkSaleStatus();await loadOrders();await loadWebsiteContent();await loadBkashSettings();await loadCoupons();await loadReviews();await loadCustomers();
 }
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();msg.textContent='Signing in…';const {error}=await sb.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('loginPassword').value});if(error){msg.textContent=error.message;return}msg.textContent='';await checkSession()});
 $('logoutBtn').addEventListener('click',async()=>{await sb.auth.signOut();await checkSession()});
@@ -578,3 +578,32 @@ function renderAnalytics(){
 async function loadAnalyticsInventory(){const host=$('analyticsLowStock');if(!host)return;const {data,error}=await sb.from('products').select('id,name,stock,is_active').order('stock',{ascending:true}).limit(100);if(error){host.innerHTML=`<p class="helper">Could not load inventory: ${safe(error.message)}</p>`;return}const low=(data||[]).filter(p=>p.is_active&&Number(p.stock)<=5);const stat=document.querySelectorAll('#overview .stat-card')[3];if(stat){stat.querySelector('strong').textContent=String(low.length);stat.querySelector('small').textContent='5 or fewer units'}host.innerHTML=low.map(p=>`<div class="analytics-list-row" style="padding:8px 0;border-bottom:1px solid #eee7e1"><span>${safe(p.name)}</span><b>${Number(p.stock)} left</b></div>`).join('')||'<p class="helper">No low-stock products. Inventory looks healthy.</p>'}
 $('analyticsRange')?.addEventListener('change',renderAnalytics);
 $('refreshAnalytics')?.addEventListener('click',async()=>{await loadOrders();await loadAnalyticsInventory();renderAnalytics()});
+
+
+// WEBSITE VISITOR ANALYTICS — shared by GitHub Pages and Blogger.
+async function loadVisitorStats(){
+ const message=$('visitorStatsMessage');
+ if(message)message.textContent='Loading visitor statistics…';
+ const {data,error}=await sb.rpc('get_site_visitor_stats');
+ if(error){
+  if(message)message.textContent='Visitor stats unavailable. Run VISITOR-COUNTER-SETUP.sql in Supabase first. ('+error.message+')';
+  return;
+ }
+ const set=(id,value)=>{const el=$(id);if(el)el.textContent=Number(value||0).toLocaleString('en-BD')};
+ set('visitorToday',data.today);set('visitorYesterday',data.yesterday);
+ set('visitorMonth',data.month);set('visitorLast7',data.last7);set('visitorLast30',data.last30);
+ set('visitorTodayGithub',data.today_github);set('visitorTodayBlogger',data.today_blogger);
+ set('visitorMonthGithub',data.month_github);set('visitorMonthBlogger',data.month_blogger);
+ const chart=$('visitorDailyChart');
+ if(chart){
+  const rows=Array.isArray(data.daily)?data.daily:[];
+  const max=Math.max(1,...rows.map(x=>Number(x.visitors||0)));
+  chart.innerHTML=rows.map(x=>{
+   const day=new Date(x.date+'T12:00:00').toLocaleDateString('en',{weekday:'short'});
+   const value=Number(x.visitors||0);
+   return `<div class="analytics-bar-col"><span class="analytics-bar-value">${value||''}</span><div class="analytics-bar" title="${x.date}: ${value} visitors" style="height:${Math.max(2,value/max*72)}%"></div><span class="analytics-bar-label">${day}</span></div>`;
+  }).join('');
+ }
+ if(message)message.textContent='Updated just now · GitHub + Blogger · Visitor dates use Bangladesh time.';
+}
+$('refreshVisitorStats')?.addEventListener('click',loadVisitorStats);
