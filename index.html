@@ -252,27 +252,6 @@
 
 <script src="purchase-notifications.js?v=20261210-1"></script>
 <script src="visitor-tracker.js?or-site=github"></script>
-<script>
-/* Lightweight reveal animation for homepage content only. Checkout and other pages are untouched. */
-(function(){
-  if(!document.body.classList.contains('homepage-redesign')) return;
-  const targets='#shop-categories .category-card, #sale .section-heading, #sale .product-card, #new .section-heading, #new .product-card, #best-sellers .section-heading, #best-sellers .product-card, #featured-collection .section-heading, #featured-collection .product-card, .customer-reviews .section-heading, .customer-reviews .review-card, .newsletter > *';
-  const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(reduce||!('IntersectionObserver' in window)) return;
-  document.body.classList.add('or-motion-ready');
-  const seen=new WeakSet();
-  const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{
-    if(entry.isIntersecting){entry.target.classList.add('or-in-view');observer.unobserve(entry.target);}
-  }),{threshold:.12,rootMargin:'0px 0px -35px 0px'});
-  function scan(root){
-    if(root.nodeType!==1&&root!==document) return;
-    if(root.matches&&root.matches(targets)&&!seen.has(root)){seen.add(root);root.classList.add('or-reveal');observer.observe(root);}
-    if(root.querySelectorAll) root.querySelectorAll(targets).forEach(el=>{if(!seen.has(el)){seen.add(el);el.classList.add('or-reveal');observer.observe(el);}});
-  }
-  scan(document);
-  const mutation=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>scan(node))));
-  mutation.observe(document.body,{childList:true,subtree:true});
-  window.setTimeout(()=>mutation.disconnect(),15000);
-})();
-</script>
+<script src="homepage-motion.js?v=20261210-2" defer></script>
+
 </body></html>
