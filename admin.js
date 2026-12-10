@@ -659,13 +659,25 @@ $('siteLogoFile')?.addEventListener('change',()=>{
  const previewUrl=URL.createObjectURL(file);$('siteLogoPreview').innerHTML=`<img src="${previewUrl}" alt="New logo preview" style="width:100%;height:100%;object-fit:contain;padding:5px">`;
 });
 $('removeSiteLogo')?.addEventListener('click',()=>{currentSiteBranding.logoUrl='';$('siteLogoFile').value='';renderAdminLogoPreview();$('siteBrandingMessage').textContent='Image removed from the preview. Save branding to apply.';});
+function requestBrandSecurityCode(){
+ return new Promise(resolve=>{
+  const overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(15,12,10,.72);display:grid;place-items:center;padding:20px';
+  overlay.innerHTML=`<form style="width:min(420px,100%);background:#fff;padding:24px;border-radius:16px;box-shadow:0 20px 70px #0005;color:#292929"><h2 style="margin:0 0 8px;font-size:21px">Brand Security Verification</h2><p style="margin:0 0 16px;color:#6b625b;font-size:14px">নাম বা লোগো পরিবর্তন করতে Secret Code দিন।</p><input type="password" autocomplete="current-password" required maxlength="128" placeholder="Enter secret code" style="box-sizing:border-box;width:100%;padding:14px;border:1px solid #cfc7bf;border-radius:9px;font-size:16px;margin-bottom:16px"><div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" data-cancel style="padding:11px 16px;border:1px solid #bbb;border-radius:8px;background:#fff">CANCEL</button><button type="submit" style="padding:11px 18px;border:0;border-radius:8px;background:#292929;color:white;font-weight:700">VERIFY & SAVE</button></div><p data-error style="color:#b42318;font-size:13px;margin:12px 0 0;display:none"></p></form>`;
+  document.body.appendChild(overlay);const form=overlay.querySelector('form'),input=form.querySelector('input');input.focus();
+  const finish=value=>{overlay.remove();resolve(value)};
+  overlay.addEventListener('click',e=>{if(e.target===overlay)finish(null)});
+  form.querySelector('[data-cancel]').addEventListener('click',()=>finish(null));
+  form.addEventListener('submit',e=>{e.preventDefault();const code=input.value.trim();if(!code){input.focus();return}finish(code)});
+ });
+}
 $('saveSiteBranding')?.addEventListener('click',async()=>{
  const button=$('saveSiteBranding'),message=$('siteBrandingMessage');
  const name=$('siteBrandName').value.trim(),logoText=$('siteLogoText').value.trim()||'OR',file=$('siteLogoFile').files?.[0];
  if(!name){message.textContent='Enter a website name first.';$('siteBrandName').focus();return;}
  if(name.length>60){message.textContent='Website name must be 60 characters or fewer.';return;}
  if(logoText.length>6){message.textContent='Logo text must be 6 characters or fewer.';return;}
- button.disabled=true;button.textContent='SAVING…';message.textContent='Saving website branding…';
+ const secretCode=await requestBrandSecurityCode();if(!secretCode)return;
+ button.disabled=true;button.textContent='VERIFYING…';message.textContent='Checking brand security code…';
  try{
   let logoUrl=currentSiteBranding.logoUrl;
   if(file){
@@ -676,12 +688,13 @@ $('saveSiteBranding')?.addEventListener('click',async()=>{
    logoUrl=sb.storage.from('product-images').getPublicUrl(path).data.publicUrl;
   }
   const cfg={name,logoText,logoUrl,updatedAt:new Date().toISOString()};
-  const {error}=await sb.from('store_settings').upsert({key:'site_branding',value:JSON.stringify(cfg)},{onConflict:'key'});
+  const {data:verified,error}=await sb.rpc('save_site_branding_secure',{p_name:name,p_logo_text:logoText,p_logo_url:logoUrl,p_secret_code:secretCode});
   if(error)throw error;
+  if(verified!==true)throw new Error('ভুল Secret Code অথবা সাময়িকভাবে Lock হয়েছে। আবার চেষ্টা করো।');
   currentSiteBranding=cfg;
   if(window.applySiteBranding)window.applySiteBranding(name,cfg);
   $('siteLogoFile').value='';renderAdminLogoPreview();
-  message.textContent='Saved! Header and footer logos will update across supported pages.';
+  message.textContent='Verified and saved! Header and footer branding updated.';
  }catch(e){message.textContent='Save failed: '+(e.message||e);}
  finally{button.disabled=false;button.textContent='SAVE BRANDING';}
 });
