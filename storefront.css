@@ -649,3 +649,16 @@ body.homepage-redesign .btn:active,body.homepage-redesign .wishlist-toggle:activ
 body.homepage-redesign .flash-countdown,body.homepage-redesign .flash-start-countdown{animation:orSoftPulse 2.2s ease-in-out infinite;border-radius:4px}
 body.homepage-redesign .product-photo img{transition:transform .55s cubic-bezier(.2,.7,.2,1)}
 @media(prefers-reduced-motion:reduce){body.homepage-redesign *,body.homepage-redesign *::before,body.homepage-redesign *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}body.homepage-redesign .or-motion-ready .or-reveal{opacity:1;transform:none}}
+
+
+/* Refined account and mobile cart icons */
+.header-user-icon { display:inline-flex; align-items:center; justify-content:center; width:23px; height:23px; }
+.header-user-icon svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
+.mobile-nav-icon { display:flex; align-items:center; justify-content:center; width:25px; height:25px; }
+.mobile-nav-icon svg { width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+body:not(.admin-body) .mobile-nav-item:active .mobile-nav-icon svg { transform:scale(.92); }
+@media (max-width:700px) {
+  body:not(.admin-body) .header-user-icon { width:21px; height:21px; }
+  body:not(.admin-body) .header-user-icon svg { width:20px; height:20px; }
+}
+@media (prefers-reduced-motion:reduce) { .mobile-nav-icon svg { transition:none; } }
