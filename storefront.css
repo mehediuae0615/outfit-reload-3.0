@@ -561,3 +561,69 @@ body:not(.admin-body) #shop-categories .category-card b{position:relative;z-inde
     grid-column: 1 / -1 !important;
   }
 }
+
+/* OUTFIT RELOAD 3.0 — Daraz-inspired homepage refresh (homepage only) */
+body.homepage-redesign{
+  --or-bg:#f7f7f5;
+  --or-orange:#f57224;
+  --or-charcoal:#292929;
+  --or-beige:#e8e1d8;
+  --or-muted:#77736e;
+  background:var(--or-bg);
+  color:var(--or-charcoal);
+}
+body.homepage-redesign .announcement{background:var(--or-orange);color:#fff;letter-spacing:1.5px}
+body.homepage-redesign .site-header{background:rgba(247,247,245,.97);border-bottom-color:#e9e6e1}
+body.homepage-redesign .brand-mark{border-color:var(--or-orange);color:var(--or-orange)}
+body.homepage-redesign .site-header nav a:hover,
+body.homepage-redesign .footer-links a:hover{color:var(--or-orange)}
+body.homepage-redesign .site-header nav a:after{background:var(--or-orange)}
+body.homepage-redesign .bag-trigger{border-color:#ded8d0;background:#fff;color:var(--or-charcoal)}
+body.homepage-redesign .bag-trigger:hover{background:#fff1e8;border-color:var(--or-orange)}
+body.homepage-redesign #bagCount{background:var(--or-orange)}
+body.homepage-redesign .section{background:var(--or-bg)}
+body.homepage-redesign #shop-categories{background:#fff;padding-top:42px;padding-bottom:64px}
+body.homepage-redesign #shop-categories .category-card{border-radius:10px;box-shadow:0 5px 18px #2929290d}
+body.homepage-redesign #shop-categories .category-card:before{background:linear-gradient(0deg,rgba(20,20,20,.72),rgba(20,20,20,.02) 72%)}
+body.homepage-redesign #shop-categories .category-card b{font-family:"DM Sans",sans-serif;font-weight:800;letter-spacing:1px}
+body.homepage-redesign .section-heading h2{color:var(--or-charcoal)}
+body.homepage-redesign .section-heading h2 span{color:var(--or-orange)}
+body.homepage-redesign .eyebrow{color:var(--or-orange)}
+body.homepage-redesign .text-link{color:var(--or-orange);border-color:#f5b48d}
+body.homepage-redesign .section-subtitle{margin:9px 0 0;color:var(--or-muted);font-size:12px;line-height:1.6}
+body.homepage-redesign .product-card{background:#fff;border:1px solid #eeece8;border-radius:9px;overflow:hidden;box-shadow:0 3px 14px #29292908;transition:transform .22s,box-shadow .22s}
+body.homepage-redesign .product-card:hover{transform:translateY(-3px);box-shadow:0 10px 25px #29292912}
+body.homepage-redesign .product-photo{background:var(--or-beige)}
+body.homepage-redesign .product-tag{background:#fff;color:var(--or-charcoal);border-radius:3px}
+body.homepage-redesign .product-info{padding:13px 12px 15px}
+body.homepage-redesign .product-info h3{color:var(--or-charcoal);font-size:12px;line-height:1.5}
+body.homepage-redesign .product-info p{color:var(--or-charcoal)}
+body.homepage-redesign .sale-price{color:var(--or-orange)}
+body.homepage-redesign .discount-badge{background:var(--or-orange);border-radius:3px}
+body.homepage-redesign .wishlist-toggle{background:#fff;color:var(--or-charcoal);box-shadow:0 2px 9px #00000012}
+body.homepage-redesign .wishlist-toggle.active{color:var(--or-orange)}
+body.homepage-redesign .quick-view{background:var(--or-orange);border-radius:5px}
+body.homepage-redesign .homepage-flash-section{background:#fff4ec}
+body.homepage-redesign .homepage-flash-section .section-heading h2{color:var(--or-charcoal)}
+body.homepage-redesign .homepage-best-section{background:#fff}
+body.homepage-redesign .homepage-featured-section{background:#f0ede8}
+body.homepage-redesign .customer-reviews{background:#fff}
+body.homepage-redesign .newsletter{background:#f0ede8}
+body.homepage-redesign .newsletter .btn-dark{background:var(--or-orange);color:#fff}
+body.homepage-redesign .newsletter .btn-dark:hover{background:#dc641b}
+body.homepage-redesign footer{background:var(--or-charcoal)}
+body.homepage-redesign .mobile-bottom-nav{background:rgba(255,255,255,.97);border-top-color:#e8e4df}
+body.homepage-redesign .mobile-nav-item{color:#55514c}
+body.homepage-redesign .mobile-nav-item:active{color:var(--or-orange)}
+body.homepage-redesign .mobile-nav-item[aria-current="page"]{color:var(--or-orange)}
+body.homepage-redesign .homepage-dynamic-section[hidden]{display:none!important}
+@media(max-width:700px){
+ body.homepage-redesign #shop-categories{padding-top:28px;padding-bottom:42px}
+ body.homepage-redesign .section{padding-top:42px;padding-bottom:42px}
+ body.homepage-redesign .section-subtitle{font-size:11px}
+ body.homepage-redesign .product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
+ body.homepage-redesign .product-info{padding:10px 9px 12px}
+ body.homepage-redesign .product-info h3{font-size:11px}
+ body.homepage-redesign .homepage-flash-section{padding-left:14px;padding-right:14px}
+ body.homepage-redesign .homepage-flash-section .section-heading{align-items:flex-start}
+}
