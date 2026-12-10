@@ -627,3 +627,25 @@ body.homepage-redesign .homepage-dynamic-section[hidden]{display:none!important}
  body.homepage-redesign .homepage-flash-section{padding-left:14px;padding-right:14px}
  body.homepage-redesign .homepage-flash-section .section-heading{align-items:flex-start}
 }
+
+/* Outfit Reload 3.0 — subtle homepage motion */
+@keyframes orRevealUp{from{opacity:0;transform:translate3d(0,18px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes orSoftPulse{0%,100%{box-shadow:0 0 0 0 rgba(245,114,36,0)}50%{box-shadow:0 0 0 5px rgba(245,114,36,.10)}}
+body.homepage-redesign .or-motion-ready .or-reveal{opacity:0;transform:translate3d(0,18px,0);transition:opacity .65s ease,transform .65s cubic-bezier(.2,.7,.2,1)}
+body.homepage-redesign .or-motion-ready .or-reveal.or-in-view{opacity:1;transform:translate3d(0,0,0)}
+body.homepage-redesign .or-motion-ready .category-card.or-reveal:nth-child(2),
+body.homepage-redesign .or-motion-ready .product-card.or-reveal:nth-child(2){transition-delay:70ms}
+body.homepage-redesign .or-motion-ready .category-card.or-reveal:nth-child(3),
+body.homepage-redesign .or-motion-ready .product-card.or-reveal:nth-child(3){transition-delay:130ms}
+body.homepage-redesign .or-motion-ready .category-card.or-reveal:nth-child(4),
+body.homepage-redesign .or-motion-ready .product-card.or-reveal:nth-child(4){transition-delay:190ms}
+body.homepage-redesign .or-motion-ready .category-card.or-reveal:nth-child(5),
+body.homepage-redesign .or-motion-ready .product-card.or-reveal:nth-child(5){transition-delay:250ms}
+body.homepage-redesign .or-motion-ready .category-card.or-reveal:nth-child(6),
+body.homepage-redesign .or-motion-ready .product-card.or-reveal:nth-child(6){transition-delay:310ms}
+body.homepage-redesign .category-card,body.homepage-redesign .product-card,body.homepage-redesign .btn,body.homepage-redesign .wishlist-toggle{ -webkit-tap-highlight-color:transparent }
+body.homepage-redesign .category-card:active,body.homepage-redesign .product-card:active{transform:scale(.985)}
+body.homepage-redesign .btn:active,body.homepage-redesign .wishlist-toggle:active{transform:scale(.96)}
+body.homepage-redesign .flash-countdown,body.homepage-redesign .flash-start-countdown{animation:orSoftPulse 2.2s ease-in-out infinite;border-radius:4px}
+body.homepage-redesign .product-photo img{transition:transform .55s cubic-bezier(.2,.7,.2,1)}
+@media(prefers-reduced-motion:reduce){body.homepage-redesign *,body.homepage-redesign *::before,body.homepage-redesign *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}body.homepage-redesign .or-motion-ready .or-reveal{opacity:1;transform:none}}
