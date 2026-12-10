@@ -182,9 +182,12 @@
 <section class="admin-panel" id="siteBranding">
 <div class="panel-heading"><div><p class="eyebrow">BRAND IDENTITY</p><h2>Website name & branding</h2><p class="helper">Change the store name once. The new name will update across supported GitHub storefront pages, page titles and SEO/social metadata.</p></div><span class="pill">Global setting</span></div>
 <div class="cms-group" style="margin-top:14px"><div class="cms-fields">
-<label style="grid-column:1/-1">Website / Store name<input id="siteBrandName" type="text" maxlength="60" placeholder="Enter your store name" autocomplete="off"><small>Example: Outfit Reload 3.0. This replaces the old store name across the website.</small></label>
-</div><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px"><button class="btn btn-dark" id="saveSiteBranding" type="button">SAVE WEBSITE NAME</button><span id="siteBrandingMessage" class="helper" role="status">Loading website name…</span></div>
-<p class="helper" style="margin-top:10px">Note: This updates the GitHub website pages that load the shared branding script. It does not rename the GitHub repository, website URL, image files, or existing order records.</p></div>
+<label style="grid-column:1/-1">Website / Store name<input id="siteBrandName" type="text" maxlength="60" placeholder="Enter your store name" autocomplete="off"><small>Changes the store name across supported website pages.</small></label>
+<label>Logo text<input id="siteLogoText" type="text" maxlength="6" placeholder="OR" autocomplete="off"><small>Shown inside the square logo when no image is uploaded.</small></label>
+<label>Upload logo image<input id="siteLogoFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"><small>Transparent PNG or SVG recommended. Max 2 MB.</small></label>
+</div><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:14px"><div id="siteLogoPreview" style="width:64px;height:64px;border:1px solid #d9cfc3;background:#fbf9f5;display:grid;place-items:center;color:#9a7859;font:600 22px Georgia;overflow:hidden">OR</div><span class="helper">Logo preview · appears in the website header and footer.</span><button class="btn" id="removeSiteLogo" type="button">REMOVE IMAGE</button></div>
+<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px"><button class="btn btn-dark" id="saveSiteBranding" type="button">SAVE BRANDING</button><span id="siteBrandingMessage" class="helper" role="status">Loading website branding…</span></div>
+<p class="helper" style="margin-top:10px">The logo and logo text update on pages that load the shared branding script. The GitHub repository name and website URL do not change.</p></div>
 </section>
 <section class="admin-panel" id="settings"><div class="panel-heading"><div><p class="eyebrow">STORE CONFIGURATION</p><h2>Payment settings</h2><p class="helper">Control whether customers must pay the delivery charge through bKash before placing an order.</p></div></div>
 <div class="settings-grid"><div><span>Currency</span><b>BDT (৳)</b></div><div><span>Shipping · Inside Dhaka</span><b>৳80</b></div><div><span>Shipping · Outside Dhaka</span><b>৳130</b></div><div><span>Admin email</span><b>mh7112650@gmail.com</b></div></div>
@@ -203,5 +206,5 @@
 <div class="check-grid"><label><input id="pNewArrival" type="checkbox"> New Arrival</label><label><input id="pBestSeller" type="checkbox"> Best Seller</label><label><input id="pFeatured" type="checkbox"> Featured</label><label><input id="pTrending" type="checkbox"> Trending</label><label><input id="pActive" type="checkbox" checked> Visible on website</label></div>
 <label>Product photos (multiple)<input id="pImages" type="file" accept="image/*" multiple></label><p id="existingImages" class="helper"></p><button class="btn btn-dark" id="saveProductBtn" type="submit">SAVE PRODUCT ONLINE</button></form><p class="helper">Products are saved to your Supabase store.</p></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>document.write('<script src=\"config.js?v='+Date.now()+'\"><\/script>');</script><script>document.write('<script src=\"admin.js?v='+Date.now()+'\"><\/script>');</script>
-<script src="site-branding.js?v=20261210-1" defer></script>
+<script src="site-branding.js?v=20261210-2" defer></script>
 </body></html>

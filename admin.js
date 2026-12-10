@@ -630,31 +630,60 @@ $('savePurchaseNotifications')?.addEventListener('click',async()=>{
  finally{button.disabled=false;}
 });
 
-// GLOBAL WEBSITE BRAND NAME — stored in the existing store_settings table.
+// GLOBAL WEBSITE BRANDING — name, square logo text and optional uploaded logo image.
+let currentSiteBranding={name:'Outfit Reload 3.0',logoText:'OR',logoUrl:''};
+function renderAdminLogoPreview(){
+ const box=$('siteLogoPreview');if(!box)return;
+ const url=currentSiteBranding.logoUrl;
+ if(url){box.innerHTML=`<img src="${url}" alt="Logo preview" style="width:100%;height:100%;object-fit:contain;padding:5px">`;}
+ else box.textContent=$('siteLogoText')?.value.trim()||'OR';
+}
 async function loadSiteBranding(){
  const message=$('siteBrandingMessage');
  try{
   const {data,error}=await sb.from('store_settings').select('value').eq('key','site_branding').maybeSingle();
   if(error)throw error;
   let cfg={};try{cfg=JSON.parse(data?.value||'{}')}catch(e){}
-  $('siteBrandName').value=String(cfg.name||'Outfit Reload 3.0');
-  if(message)message.textContent='Current website name loaded.';
- }catch(e){if(message)message.textContent='Could not load website name: '+(e.message||e);}
+  currentSiteBranding={name:String(cfg.name||'Outfit Reload 3.0'),logoText:String(cfg.logoText||'OR'),logoUrl:String(cfg.logoUrl||'')};
+  $('siteBrandName').value=currentSiteBranding.name;
+  $('siteLogoText').value=currentSiteBranding.logoText;
+  renderAdminLogoPreview();
+  if(message)message.textContent='Current website branding loaded.';
+ }catch(e){if(message)message.textContent='Could not load website branding: '+(e.message||e);}
 }
+$('siteLogoText')?.addEventListener('input',()=>{if(!currentSiteBranding.logoUrl)renderAdminLogoPreview()});
+$('siteLogoFile')?.addEventListener('change',()=>{
+ const file=$('siteLogoFile').files?.[0];if(!file)return;
+ if(file.size>2*1024*1024){$('siteBrandingMessage').textContent='Logo image must be 2 MB or smaller.';$('siteLogoFile').value='';return;}
+ if(!/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type)){ $('siteBrandingMessage').textContent='Use PNG, JPG, WEBP or SVG image.';$('siteLogoFile').value='';return; }
+ const previewUrl=URL.createObjectURL(file);$('siteLogoPreview').innerHTML=`<img src="${previewUrl}" alt="New logo preview" style="width:100%;height:100%;object-fit:contain;padding:5px">`;
+});
+$('removeSiteLogo')?.addEventListener('click',()=>{currentSiteBranding.logoUrl='';$('siteLogoFile').value='';renderAdminLogoPreview();$('siteBrandingMessage').textContent='Image removed from the preview. Save branding to apply.';});
 $('saveSiteBranding')?.addEventListener('click',async()=>{
  const button=$('saveSiteBranding'),message=$('siteBrandingMessage');
- const name=$('siteBrandName').value.trim();
+ const name=$('siteBrandName').value.trim(),logoText=$('siteLogoText').value.trim()||'OR',file=$('siteLogoFile').files?.[0];
  if(!name){message.textContent='Enter a website name first.';$('siteBrandName').focus();return;}
  if(name.length>60){message.textContent='Website name must be 60 characters or fewer.';return;}
- button.disabled=true;button.textContent='SAVING…';message.textContent='Saving global website name…';
+ if(logoText.length>6){message.textContent='Logo text must be 6 characters or fewer.';return;}
+ button.disabled=true;button.textContent='SAVING…';message.textContent='Saving website branding…';
  try{
-  const cfg={name,updatedAt:new Date().toISOString()};
+  let logoUrl=currentSiteBranding.logoUrl;
+  if(file){
+   const ext=(file.name.split('.').pop()||'png').toLowerCase().replace(/[^a-z0-9]/g,'');
+   const path=`branding/site-logo-${Date.now()}.${ext}`;
+   const {error:uploadError}=await sb.storage.from('product-images').upload(path,file,{upsert:true,contentType:file.type||'image/png',cacheControl:'3600'});
+   if(uploadError)throw uploadError;
+   logoUrl=sb.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+  }
+  const cfg={name,logoText,logoUrl,updatedAt:new Date().toISOString()};
   const {error}=await sb.from('store_settings').upsert({key:'site_branding',value:JSON.stringify(cfg)},{onConflict:'key'});
   if(error)throw error;
-  if(window.applySiteBranding)window.applySiteBranding(name);
-  message.textContent='Saved! Refresh the storefront pages to see the new name everywhere.';
+  currentSiteBranding=cfg;
+  if(window.applySiteBranding)window.applySiteBranding(name,cfg);
+  $('siteLogoFile').value='';renderAdminLogoPreview();
+  message.textContent='Saved! Header and footer logos will update across supported pages.';
  }catch(e){message.textContent='Save failed: '+(e.message||e);}
- finally{button.disabled=false;button.textContent='SAVE WEBSITE NAME';}
+ finally{button.disabled=false;button.textContent='SAVE BRANDING';}
 });
 loadSiteBranding();
 

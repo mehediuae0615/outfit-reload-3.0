@@ -7,8 +7,10 @@
   LEGACY_PATTERNS.forEach((re)=>{out=out.replace(re,name)});
   return out;
  }
- function apply(name){
+ function apply(name,config={}){
   name=String(name||'').trim();if(!name)return;
+  const logoText=String(config.logoText||'OR').slice(0,6);
+  const logoUrl=String(config.logoUrl||'').trim();
   const walker=document.createTreeWalker(document.body||document.documentElement,NodeFilter.SHOW_TEXT);
   const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
   nodes.forEach(node=>{
@@ -21,6 +23,12 @@
    ['content','alt','title','aria-label'].forEach(attr=>{if(el.hasAttribute(attr)){const v=el.getAttribute(attr),n=replaceBrand(v,name);if(n!==v)el.setAttribute(attr,n)}});
   });
   document.querySelectorAll('script[type="application/ld+json"]').forEach(el=>{el.textContent=replaceBrand(el.textContent,name)});
+  document.querySelectorAll('.brand-mark').forEach(mark=>{
+   if(logoUrl){
+    const img=document.createElement('img');img.src=logoUrl;img.alt=name+' logo';img.loading='eager';img.decoding='async';img.style.cssText='display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;padding:4px';
+    mark.replaceChildren(img);mark.setAttribute('aria-label',name+' logo');
+   }else{mark.textContent=logoText;mark.removeAttribute('aria-label')}
+  });
   document.documentElement.setAttribute('data-store-brand',name);
  }
  window.applySiteBranding=apply;
@@ -34,7 +42,7 @@
    const {data,error}=await client.from('store_settings').select('value').eq('key','site_branding').maybeSingle();
    if(error)throw error;
    let cfg={};try{cfg=JSON.parse(data?.value||'{}')}catch(e){}
-   if(cfg.name)apply(cfg.name);
+   if(cfg.name)apply(cfg.name,cfg);
   }catch(e){console.warn('Store branding could not be loaded:',e.message||e)}
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
