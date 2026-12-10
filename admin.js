@@ -629,3 +629,32 @@ $('savePurchaseNotifications')?.addEventListener('click',async()=>{
  catch(e){message.textContent='Could not save: '+e.message;}
  finally{button.disabled=false;}
 });
+
+// GLOBAL WEBSITE BRAND NAME — stored in the existing store_settings table.
+async function loadSiteBranding(){
+ const message=$('siteBrandingMessage');
+ try{
+  const {data,error}=await sb.from('store_settings').select('value').eq('key','site_branding').maybeSingle();
+  if(error)throw error;
+  let cfg={};try{cfg=JSON.parse(data?.value||'{}')}catch(e){}
+  $('siteBrandName').value=String(cfg.name||'Outfit Reload 3.0');
+  if(message)message.textContent='Current website name loaded.';
+ }catch(e){if(message)message.textContent='Could not load website name: '+(e.message||e);}
+}
+$('saveSiteBranding')?.addEventListener('click',async()=>{
+ const button=$('saveSiteBranding'),message=$('siteBrandingMessage');
+ const name=$('siteBrandName').value.trim();
+ if(!name){message.textContent='Enter a website name first.';$('siteBrandName').focus();return;}
+ if(name.length>60){message.textContent='Website name must be 60 characters or fewer.';return;}
+ button.disabled=true;button.textContent='SAVING…';message.textContent='Saving global website name…';
+ try{
+  const cfg={name,updatedAt:new Date().toISOString()};
+  const {error}=await sb.from('store_settings').upsert({key:'site_branding',value:JSON.stringify(cfg)},{onConflict:'key'});
+  if(error)throw error;
+  if(window.applySiteBranding)window.applySiteBranding(name);
+  message.textContent='Saved! Refresh the storefront pages to see the new name everywhere.';
+ }catch(e){message.textContent='Save failed: '+(e.message||e);}
+ finally{button.disabled=false;button.textContent='SAVE WEBSITE NAME';}
+});
+loadSiteBranding();
+
