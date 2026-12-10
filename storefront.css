@@ -697,3 +697,36 @@ body.homepage-redesign .header-user:hover .header-user-icon svg{transform:transl
 body.homepage-redesign .bag-trigger:hover .bag-icon{transform:rotate(-7deg) scale(1.08)}
 @media(hover:none){body.homepage-redesign .category-card:hover,body.homepage-redesign .product-card:hover,body.homepage-redesign .btn:hover{transform:none;box-shadow:none}}
 @media(prefers-reduced-motion:reduce){body.homepage-redesign .or-scroll-progress{display:none}body.homepage-redesign .or-vibe-ready .or-vibe-reveal{opacity:1;transform:none;filter:none;transition:none}body.homepage-redesign .category-card.or-vibe-visible{animation:none}body.homepage-redesign .or-cart-bounce,body.homepage-redesign .or-tap-pop{animation:none!important}}
+
+/* Commerce micro-interactions — 200–450ms, touch-safe */
+body.homepage-redesign .product-photo{position:relative;isolation:isolate}
+body.homepage-redesign .product-photo .product-image-primary,body.homepage-redesign .product-photo .product-image-secondary{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .38s ease,transform .55s cubic-bezier(.2,.7,.2,1)}
+body.homepage-redesign .product-photo .product-image-secondary{opacity:0;transform:scale(1.035)}
+@media(hover:hover){body.homepage-redesign .product-card:hover .product-image-secondary:not([hidden]){opacity:1;transform:scale(1)}body.homepage-redesign .product-card:hover .product-image-primary{opacity:0;transform:scale(1.045)}}
+body.homepage-redesign .wishlist-toggle{transform-origin:center;transition:transform .2s ease,color .2s ease,background .2s ease}
+body.homepage-redesign .wishlist-toggle.or-heart-pop{animation:orHeartPop .38s cubic-bezier(.2,.8,.25,1)}
+@keyframes orHeartPop{0%{transform:scale(1)}38%{transform:scale(1.42)}72%{transform:scale(.88)}100%{transform:scale(1)}}
+#bagButton.or-bag-bounce,#bagCount.or-bag-bounce{animation:orBagBounce .45s ease}
+@keyframes orBagBounce{0%,100%{transform:translateY(0) scale(1)}35%{transform:translateY(-5px) scale(1.12)}70%{transform:translateY(1px) scale(.96)}}
+.or-flying-product{box-shadow:0 12px 35px #0003}
+.checkout-stage{animation:orStageIn .28s ease both}
+@keyframes orStageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.checkout-progress-step{transition:color .25s ease,transform .25s ease}
+.checkout-progress-step.active{transform:scale(1.035)}
+.checkout-progress>i{position:relative;overflow:hidden}
+.checkout-progress>i:after{content:"";display:block;width:100%;height:100%;background:#43a568;transform:scaleX(0);transform-origin:left;transition:transform .32s ease}
+.checkout-progress-step.complete+ i:after{transform:scaleX(1)}
+.or-value-pop{animation:orValuePop .34s ease}
+@keyframes orValuePop{0%{transform:scale(1);color:inherit}45%{transform:scale(1.08);color:#e66b24}100%{transform:scale(1);color:inherit}}
+.discount-badge{animation:orBadgePulse 1.9s ease-in-out infinite;transform-origin:center}
+@keyframes orBadgePulse{0%,100%{box-shadow:0 0 0 0 #f5722440}50%{box-shadow:0 0 0 5px #f5722400}}
+.or-skeleton{height:78px;border-radius:9px;margin:9px 0;background:linear-gradient(100deg,#f0eee9 25%,#faf9f6 40%,#f0eee9 60%);background-size:220% 100%;animation:orShimmer 1.2s linear infinite}
+.or-skeleton.review-skeleton:nth-child(2){height:64px;width:88%}
+.or-loading-shimmer{color:transparent!important;min-width:145px;min-height:22px;border-radius:6px;background:linear-gradient(100deg,#f6e8ee 25%,#fff7fa 42%,#f6e8ee 60%);background-size:220% 100%;animation:orShimmer 1.15s linear infinite}
+@keyframes orShimmer{to{background-position-x:-220%}}
+.or-confetti-layer{position:fixed;inset:0;z-index:100000;pointer-events:none;overflow:hidden}
+.or-confetti-layer i{position:absolute;top:-14px;width:7px;height:11px;border-radius:2px;background:#f57224;animation:orConfettiFall 1.25s cubic-bezier(.2,.65,.35,1) var(--delay) forwards;transform:rotate(var(--spin))}
+.or-confetti-layer i:nth-child(3n){background:#43a568}.or-confetti-layer i:nth-child(3n + 1){background:#e8c99c}.or-confetti-layer i:nth-child(4n){width:5px;height:8px}
+@keyframes orConfettiFall{to{transform:translateY(var(--fall)) rotate(calc(var(--spin) + 520deg));opacity:0}}
+@media(hover:none){body.homepage-redesign .product-image-secondary{display:none}}
+@media(prefers-reduced-motion:reduce){.or-skeleton,.or-loading-shimmer,.discount-badge{animation:none!important}.checkout-stage{animation:none!important}}
