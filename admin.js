@@ -578,10 +578,33 @@ function renderAnalytics(){
  const best={};cachedOrders.filter(o=>o.status!=='cancelled').forEach(o=>(o.order_items||[]).forEach(i=>{const name=i.product_name||'Unknown product';best[name]=(best[name]||0)+Number(i.quantity||0)}));
  const bestRows=Object.entries(best).sort((a,b)=>b[1]-a[1]).slice(0,6),bestMax=Math.max(...bestRows.map(x=>x[1]),1);
  $('analyticsBestSellers').innerHTML=bestRows.map(([name,qty])=>`<div><div class="analytics-list-row"><span>${safe(name)}</span><b>${qty} sold</b></div><div class="analytics-track"><span style="width:${qty/bestMax*100}%"></span></div></div>`).join('')||'<p class="helper">No sales data yet.</p>';
- $('analyticsOrderSummary').innerHTML=`<table class="analytics-table"><tbody>${orderStatuses.map(s=>`<tr><td>${statusLabels[s]}</td><td>${counts[s]}</td></tr>`).join('')}<tr><td><b>Total orders</b></td><td>${cachedOrders.length}</td></tr></tbody></table>`;
- $('analyticsMessage').textContent=`Based on ${cachedOrders.length} orders currently available to your admin account.`;
+ const summary=$('analyticsOrderSummary');
+ if(summary){
+  const rows=orderStatuses.map(status=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid #eee7e1;color:#414638"><span>${statusLabels[status]}</span><strong style="min-width:32px;text-align:right;font-weight:800;color:#202319">${counts[status]}</strong></div>`).join('');
+  summary.innerHTML=rows+`<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:14px 4px 8px;color:#202319"><strong>Total orders</strong><strong style="min-width:32px;text-align:right;font-weight:800">${cachedOrders.length}</strong></div>`;
+ }
+ const message=$('analyticsMessage');
+ if(message)message.textContent=`Based on ${cachedOrders.length} orders currently available to your admin account.`;
 }
-async function loadAnalyticsInventory(){const host=$('analyticsLowStock');if(!host)return;const {data,error}=await sb.from('products').select('id,name,stock,is_active').order('stock',{ascending:true}).limit(100);if(error){host.innerHTML=`<p class="helper">Could not load inventory: ${safe(error.message)}</p>`;return}const low=(data||[]).filter(p=>p.is_active&&Number(p.stock)<=5);const stat=document.querySelectorAll('#overview .stat-card')[3];if(stat){stat.querySelector('strong').textContent=String(low.length);stat.querySelector('small').textContent='5 or fewer units'}host.innerHTML=low.map(p=>`<div class="analytics-list-row" style="padding:8px 0;border-bottom:1px solid #eee7e1"><span>${safe(p.name)}</span><b>${Number(p.stock)} left</b></div>`).join('')||'<p class="helper">No low-stock products. Inventory looks healthy.</p>'}
+async function loadAnalyticsInventory(){
+ const host=$('analyticsLowStock');if(!host)return;
+ host.innerHTML='<p class="helper">Checking product stock…</p>';
+ const [{data:products,error:productError},{data:variants,error:variantError}]=await Promise.all([
+  sb.from('products').select('id,name,stock,is_active').eq('is_active',true).limit(1000),
+  sb.from('product_variants').select('product_id,stock').limit(5000)
+ ]);
+ if(productError){host.innerHTML=`<p class="helper">Could not load inventory: ${safe(productError.message)}</p>`;return}
+ const variantTotals=new Map();
+ if(!variantError&&(variants||[]).length){
+  (variants||[]).forEach(v=>variantTotals.set(v.product_id,(variantTotals.get(v.product_id)||0)+Number(v.stock||0)));
+ }
+ const inventory=(products||[]).map(p=>({...p,availableStock:variantTotals.has(p.id)?variantTotals.get(p.id):Number(p.stock||0)}));
+ const low=inventory.filter(p=>p.availableStock<=5).sort((a,b)=>a.availableStock-b.availableStock);
+ const stat=document.querySelectorAll('#overview .stat-card')[3];
+ if(stat){stat.querySelector('strong').textContent=String(low.length);stat.querySelector('small').textContent='5 or fewer units'}
+ host.innerHTML=low.map(p=>`<div class="analytics-list-row" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 0;border-bottom:1px solid #eee7e1"><span>${safe(p.name)}</span><b>${p.availableStock} left</b></div>`).join('')||'<p class="helper">No low-stock products. Inventory looks healthy.</p>';
+ if(variantError)host.insertAdjacentHTML('beforeend',`<p class="helper" style="margin-top:8px">Note: variant stock could not be checked; showing product-level stock instead. ${safe(variantError.message)}</p>`);
+}
 $('analyticsRange')?.addEventListener('change',renderAnalytics);
 $('refreshAnalytics')?.addEventListener('click',async()=>{await loadOrders();await loadAnalyticsInventory();renderAnalytics()});
 
