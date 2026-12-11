@@ -61,7 +61,7 @@
       gtag('js', new Date());
       gtag('config', 'G-LW8W0FCHBH');
     </script>
-<script src="promotion-popup.js?v=20261123-1" defer></script><link rel="stylesheet" href="storefront-theme.css?v=20261211"></head>
+<script src="promotion-popup.js?v=20261123-1" defer></script><link rel="stylesheet" href="storefront-theme.css?v=20261211"><style>.free-delivery-progress{margin:0 0 12px;padding:11px 13px;border-radius:8px;background:#f1ebe3;color:#5a4031;font-size:12px;font-weight:700;line-height:1.5}.or-order-timeline{display:flex;justify-content:space-between;gap:5px;margin:18px 0 22px;padding:12px 10px;background:#fbf9f5;border:1px solid #e8e0d7;border-radius:10px}.or-timeline-step{display:flex;flex:1;align-items:center;flex-direction:column;gap:7px;text-align:center;color:#968a80;font-size:10px}.or-timeline-dot{width:25px;height:25px;border:1px solid #d8cec3;border-radius:50%;display:grid;place-items:center;background:#fff;font-size:10px}.or-timeline-step.done .or-timeline-dot,.or-timeline-step.active .or-timeline-dot{background:#5a4031;color:#fff;border-color:#5a4031}.or-timeline-step.done,.or-timeline-step.active{color:#30241d;font-weight:700}.or-order-timeline.cancelled{display:block;color:#9a342c;padding:14px;background:#fff4f2;border:1px solid #efd2cd;border-radius:8px}.or-order-timeline.cancelled p{margin:5px 0 0;font-size:12px}</style></head>
 <body class="homepage-redesign">
 <header class="site-header">
     <button class="menu-toggle" id="menuToggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
@@ -163,7 +163,7 @@
               <label class="full-field">Order note<textarea name="customer_note" rows="2" placeholder="Optional instructions"></textarea></label>
             </div>
             <div class="coupon-entry checkout-coupon"><label>Coupon code<input id="couponCode" placeholder="Enter promo code" autocomplete="off"></label><button type="button" class="btn btn-light" id="applyCoupon">APPLY</button><p id="couponMessage" class="helper" role="status"></p><p class="loyalty-checkout-hint">Sign in before ordering to earn Loyalty Points after delivery. <a href="account.html">Sign in / Create account ↗</a></p></div>
-            <div class="checkout-review checkout-shipping-total"><div><span>Subtotal</span><strong id="checkoutSubtotal">৳ 0</strong></div><div><span>Delivery</span><strong id="checkoutDelivery">৳ 80</strong></div><div id="couponDiscountRow" hidden><span>Coupon discount</span><strong id="checkoutDiscount">−৳ 0</strong></div><div class="checkout-total"><span>Order total</span><strong id="checkoutTotal">৳ 0</strong></div></div>
+            <div class="checkout-review checkout-shipping-total"><p id="freeDeliveryProgress" class="free-delivery-progress" hidden aria-live="polite"></p><div><span>Subtotal</span><strong id="checkoutSubtotal">৳ 0</strong></div><div><span>Delivery</span><strong id="checkoutDelivery">৳ 80</strong></div><div id="couponDiscountRow" hidden><span>Coupon discount</span><strong id="checkoutDiscount">−৳ 0</strong></div><div class="checkout-total"><span>Order total</span><strong id="checkoutTotal">৳ 0</strong></div></div>
             <div class="checkout-stage-actions"><button type="button" class="btn btn-light" data-checkout-back="1">← BACK</button><button type="button" class="btn btn-dark" id="checkoutToPayment">CONTINUE TO PAYMENT ↗</button></div>
           </section>
 
