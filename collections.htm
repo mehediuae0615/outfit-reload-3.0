@@ -305,7 +305,7 @@ footer{background:#171717}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>document.write('<script src="config.js?v='+Date.now()+'"><\/script>');</script>
 <script>document.write('<script src="app.js?v='+Date.now()+'"><\/script>');</script>
-<script>document.write('<script src="product-links.js?v='+Date.now()+'"><\/script>');</script>
+
 
 <script>
  const grid=document.getElementById('productGrid');
@@ -346,7 +346,7 @@ footer{background:#171717}
    // product-links.js handles navigation in the capture phase; this fallback keeps
    // the original quick-view behavior if that helper is unavailable.
    el.addEventListener('click',e=>{
-    if(e.target.closest('[data-wishlist]'))return;
+    if(e.target.closest('[data-wishlist],[data-card-action]'))return;
     if(typeof window.openProduct==='function')window.openProduct(el.dataset.product);
    });
    el.addEventListener('keydown',e=>{

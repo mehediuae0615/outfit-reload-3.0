@@ -698,19 +698,16 @@ body.homepage-redesign .bag-trigger:hover .bag-icon{transform:rotate(-7deg) scal
 @media(hover:none){body.homepage-redesign .category-card:hover,body.homepage-redesign .product-card:hover,body.homepage-redesign .btn:hover{transform:none;box-shadow:none}}
 @media(prefers-reduced-motion:reduce){body.homepage-redesign .or-scroll-progress{display:none}body.homepage-redesign .or-vibe-ready .or-vibe-reveal{opacity:1;transform:none;filter:none;transition:none}body.homepage-redesign .category-card.or-vibe-visible{animation:none}body.homepage-redesign .or-cart-bounce,body.homepage-redesign .or-tap-pop{animation:none!important}}
 
-/* Lively product cards: second photo crossfade + soft movement while in view. */
-body.homepage-redesign .product-photo{isolation:isolate}
-body.homepage-redesign .product-photo .product-image-primary,
-body.homepage-redesign .product-photo .product-image-secondary{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .55s ease,transform .85s cubic-bezier(.2,.7,.2,1);will-change:transform}
-body.homepage-redesign .product-photo .product-image-primary{opacity:1;z-index:0}
-body.homepage-redesign .product-photo .product-image-secondary{opacity:0;z-index:0;transform:scale(1.035)}
-body.homepage-redesign .product-card:hover .product-image-primary{opacity:0;transform:scale(1.07)}
-body.homepage-redesign .product-card:hover .product-image-secondary{opacity:1;transform:scale(1)}
-body.homepage-redesign .product-tag,body.homepage-redesign .quick-view{z-index:2}
-body.homepage-redesign .product-card.or-card-alive .product-photo{animation:or-card-float 5.6s ease-in-out infinite;animation-delay:var(--or-float-delay,0ms)}
-body.homepage-redesign .product-card.or-card-alive:nth-child(2n) .product-photo{animation-duration:6.3s}
-body.homepage-redesign .product-card.or-card-alive:nth-child(3n) .product-photo{animation-duration:5.1s}
-body.homepage-redesign .product-card:active{filter:brightness(.97)}
-@keyframes or-card-float{0%,100%{translate:0 0}50%{translate:0 -3px}}
-@media(hover:none){body.homepage-redesign .product-card .product-image-secondary{display:none}}
-@media(prefers-reduced-motion:reduce){body.homepage-redesign .product-card.or-card-alive .product-photo{animation:none!important}body.homepage-redesign .product-photo img{transition:none!important}}
+
+/* Product card purchase actions: explicit Add to Bag and Buy Now */
+body:not(.admin-body) .product-card-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:12px}
+body:not(.admin-body) .product-card-actions button{min-height:38px;border:1px solid #292929;border-radius:5px;padding:8px 5px;font:700 9px/1.2 "DM Sans",sans-serif;letter-spacing:.65px;cursor:pointer;transition:transform .18s ease,background .18s ease,color .18s ease,box-shadow .18s ease}
+body:not(.admin-body) .card-add-btn{background:#fff;color:#292929}
+body:not(.admin-body) .card-buy-btn{background:#292929;color:#fff}
+body:not(.admin-body) .product-card-actions button:active{transform:scale(.96)}
+body:not(.admin-body) .product-card-actions button:hover{box-shadow:0 5px 14px rgba(41,41,41,.14);transform:translateY(-1px)}
+body:not(.admin-body) #addToBag.buy-now-mode{background:#f57224;border-color:#f57224}
+#bagButton.bag-arrival-pop{animation:orBagArrival .48s cubic-bezier(.2,.8,.2,1)}
+@keyframes orBagArrival{0%{transform:scale(1)}38%{transform:scale(1.28) rotate(-7deg)}70%{transform:scale(.92) rotate(4deg)}100%{transform:scale(1) rotate(0)}}
+@media(max-width:700px){body:not(.admin-body) .product-card-actions{gap:6px;margin-top:10px}body:not(.admin-body) .product-card-actions button{min-height:36px;font-size:8px;letter-spacing:.35px;padding:7px 3px}}
+@media(prefers-reduced-motion:reduce){#bagButton.bag-arrival-pop{animation:none}.product-card-actions button{transition:none!important}}
