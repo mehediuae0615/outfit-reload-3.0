@@ -113,7 +113,7 @@ function flyProductToBag(){
 $('addToBag').onclick=async()=>{if(!activeProduct)return;const needSize=$('detailSizes').querySelector('[data-size]'),needColor=$('detailColors').querySelector('[data-color]');if((needSize&&!selectedSize)||(needColor&&!selectedColor)){alert('Please select size and colour first.');return}const variant=activeVariants.find(x=>(!needSize||x.size===selectedSize)&&(!needColor||x.color===selectedColor));const stock=variant?Number(variant.stock):Number(activeProduct.stock||0);const qty=Math.max(1,Number($('detailQty').value||1));if(qty>stock){alert('Only '+stock+' item(s) available.');return}const key=[activeProduct.id,selectedSize,selectedColor].join('|');const found=cart.find(x=>x.key===key);if(found)found.qty+=qty;else cart.push({key,id:activeProduct.id,name:activeProduct.name,price:effectivePrice(activeProduct),regularPrice:Number(activeProduct.price),salePrice:flashState(activeProduct).active?Number(activeProduct.sale_price):null,size:selectedSize,color:selectedColor,qty});
  const mode=activePurchaseMode;saveBag();
  if(mode==='buy'){closeDetail();openCheckout();return;}
- const flyPromise=flyProductToBag();closeDetail();await flyPromise;openBag();};
+ const flyPromise=flyProductToBag();closeDetail();await flyPromise;/* Keep the bag closed so the customer can enjoy the add-to-bag animation. */};
 // Product-card actions work on both the homepage and Collections page.
 document.addEventListener('click',e=>{const action=e.target.closest('[data-card-action]');if(!action)return;e.preventDefault();e.stopPropagation();const id=action.dataset.productId,mode=action.dataset.cardAction;if(!id)return;openProduct(id,mode);});
 function money(n){return '৳ '+Number(n||0).toLocaleString('en-BD')}
@@ -138,8 +138,12 @@ function renderBkashCheckout(){
 }
 function renderCheckoutCart(){
  const host=$('checkoutCartItems');if(!host)return;
- host.innerHTML=cart.map(x=>{const p=productsCache.find(v=>v.id===x.id);const img=p?.image_urls?.[0]||p?.image||'https://images.unsplash.com/photo-1598033129183-c4f50c736f10?auto=format&fit=crop&w=220&q=80';return `<article class="checkout-cart-item"><img src="${escapeHtml(img)}" alt="${escapeHtml(x.name)}"><div><b>${escapeHtml(x.name)}</b><small>${escapeHtml(x.size||'One Size')} · ${escapeHtml(x.color||'Standard')} · Qty ${Number(x.qty)}</small><strong>${money(Number(x.price)*Number(x.qty))}</strong></div></article>`}).join('');
+ host.innerHTML=cart.length?cart.map((x,i)=>{const p=productsCache.find(v=>v.id===x.id);const img=p?.image_urls?.[0]||p?.image||'https://images.unsplash.com/photo-1598033129183-c4f50c736f10?auto=format&fit=crop&w=220&q=80';return `<article class="checkout-cart-item"><img src="${escapeHtml(img)}" alt="${escapeHtml(x.name)}"><div class="checkout-cart-item-info"><b>${escapeHtml(x.name)}</b><small>${escapeHtml(x.size||'One Size')} · ${escapeHtml(x.color||'Standard')}</small><strong>${money(Number(x.price)*Number(x.qty))}</strong><div class="checkout-item-controls"><button type="button" data-checkout-minus="${i}" aria-label="Decrease quantity">−</button><span>Qty ${Number(x.qty)}</span><button type="button" data-checkout-plus="${i}" aria-label="Increase quantity">+</button><button type="button" class="checkout-item-remove" data-checkout-remove="${i}">Remove</button></div></div></article>`}).join(''):'<p class="checkout-empty-cart">Your cart is empty. Add a product to continue shopping.</p>';
  $('checkoutItemCount').textContent=cart.reduce((n,x)=>n+Number(x.qty),0)+' items';$('checkoutCartSubtotal').textContent=money(cart.reduce((n,x)=>n+Number(x.price)*Number(x.qty),0));
+ host.querySelectorAll('[data-checkout-minus]').forEach(b=>b.onclick=()=>{changeBagQty(Number(b.dataset.checkoutMinus),-1);renderCheckoutCart();updateCheckoutTotals();});
+ host.querySelectorAll('[data-checkout-plus]').forEach(b=>b.onclick=()=>{changeBagQty(Number(b.dataset.checkoutPlus),1);renderCheckoutCart();updateCheckoutTotals();});
+ host.querySelectorAll('[data-checkout-remove]').forEach(b=>b.onclick=()=>{cart.splice(Number(b.dataset.checkoutRemove),1);saveBag();renderCheckoutCart();updateCheckoutTotals();});
+ const next=$('checkoutToShipping');if(next)next.disabled=!cart.length;
 }
 function renderCheckoutReview(){
  const host=$('checkoutReviewItems');if(host)host.innerHTML=cart.map(x=>`<div><span>${escapeHtml(x.name)} × ${Number(x.qty)}</span><b>${money(Number(x.price)*Number(x.qty))}</b></div>`).join('');
