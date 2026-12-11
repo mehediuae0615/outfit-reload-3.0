@@ -385,3 +385,31 @@ body:not(.admin-body) #productGrid.category-filtered-grid{
     row-gap:21px !important;
   }
 }
+
+
+/* Outfit Reload 3.0 — shared Daraz-inspired palette across all customer pages */
+body:not(.admin-body){--ink:#292929;--brown:#292929;--cream:#e8e1d8;--paper:#f7f7f5;--muted:#77716b;--line:#e8e3dd;background:var(--paper);color:var(--ink)}
+body:not(.admin-body) .announcement{background:#f57224;color:#fff}
+body:not(.admin-body) .site-header{background:rgba(247,247,245,.97);border-bottom-color:#e8e3dd}
+body:not(.admin-body) .brand-mark{border-color:#f57224;color:#f57224}
+body:not(.admin-body) .site-header nav a:hover,body:not(.admin-body) .footer-links a:hover,body:not(.admin-body) .eyebrow{color:#f57224}
+body:not(.admin-body) .site-header nav a:after{background:#f57224}
+body:not(.admin-body) .btn-dark,body:not(.admin-body) .tracking-form button,body:not(.admin-body) .newsletter .btn-dark{background:#f57224;color:#fff}
+body:not(.admin-body) .btn-dark:hover,body:not(.admin-body) .tracking-form button:hover{background:#dc641b}
+body:not(.admin-body) .btn-light{background:#e8e1d8;color:#292929}
+body:not(.admin-body) .hero,body:not(.admin-body) .quote-section,body:not(.admin-body) .track-order-section{background:#e8e1d8}
+body:not(.admin-body) .trust-strip,body:not(.admin-body) .feature-band,body:not(.admin-body) footer{background:#292929}
+body:not(.admin-body) .hero h1 em,body:not(.admin-body) .feature-copy h2 em,body:not(.admin-body) .quote-section h2 em,body:not(.admin-body) .section-heading h2 span,body:not(.admin-body) .track-order-inner h2 span{color:#f57224}
+body:not(.admin-body) .product-photo,body:not(.admin-body) .category-card{background-color:#e8e1d8}
+body:not(.admin-body) .product-info p,body:not(.admin-body) .bag-item-info>strong{color:#f57224}
+body:not(.admin-body) .product-tag{background:#fff;color:#292929}
+body:not(.admin-body) .text-link{border-color:#f5b48d;color:#f57224}
+body:not(.admin-body) .bag-panel,body:not(.admin-body) .checkout-panel,body:not(.admin-body) .modal{background:#f7f7f5}
+body:not(.admin-body) .bag-summary,body:not(.admin-body) .checkout-review{border-color:#e8e3dd;background:#fff}
+body:not(.admin-body) .bag-controls button,body:not(.admin-body) .checkout-form input:focus,body:not(.admin-body) .checkout-form select:focus,body:not(.admin-body) .checkout-form textarea:focus,body:not(.admin-body) .tracking-form input:focus{border-color:#f57224;outline-color:#f57224}
+body:not(.admin-body) .bag-controls .bag-remove{color:#f57224}
+body:not(.admin-body) .checkout-review .checkout-total,body:not(.admin-body) .order-number-box strong{color:#292929}
+body:not(.admin-body) .order-number-box,body:not(.admin-body) .checkout-review,body:not(.admin-body) .tracking-meta div{background:#e8e1d8}
+body:not(.admin-body) .tracking-status{background:#fff1e8;color:#d85e17}
+body:not(.admin-body) .bag-checkout.is-ready{background:#f57224;color:#fff}
+@media(max-width:800px){body:not(.admin-body) .site-header nav{background:#f7f7f5}}

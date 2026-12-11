@@ -1,0 +1,25 @@
+/* Outfit Reload 3.0 — shared Daraz-inspired customer-page palette */
+:root{--or-orange:#f57224;--or-charcoal:#292929;--or-offwhite:#f7f7f5;--or-beige:#e8e1d8;--ink:#292929;--brown:#292929;--paper:#f7f7f5;--muted:#77716b;--line:#e8e3dd;--soft:#e8e1d8}
+body:not(.admin-body){background:var(--or-offwhite)!important;color:var(--or-charcoal)}
+body:not(.admin-body) .announcement{background:var(--or-orange)!important;color:#fff!important}
+body:not(.admin-body) .site-header,body:not(.admin-body) .head,body:not(.admin-body) .ca-header{background:rgba(247,247,245,.98)!important;border-color:#e8e3dd!important}
+body:not(.admin-body) .brand-mark,body:not(.admin-body) .mark,body:not(.admin-body) .ca-mark{border-color:var(--or-orange)!important;color:var(--or-orange)!important}
+body:not(.admin-body) .site-header nav a:hover,body:not(.admin-body) .footer-links a:hover,body:not(.admin-body) a:hover,body:not(.admin-body) .eyebrow{color:var(--or-orange)}
+body:not(.admin-body) .site-header nav a:after{background:var(--or-orange)!important}
+body:not(.admin-body) .hero,body:not(.admin-body) .page-hero,body:not(.admin-body) .quote-section,body:not(.admin-body) .track-order-section,body:not(.admin-body) .ca-hero{background:var(--or-beige)!important}
+body:not(.admin-body) .trust-strip,body:not(.admin-body) .feature-band,body:not(.admin-body) footer,body:not(.admin-body) .site-footer{background:var(--or-charcoal)!important;color:#fff}
+body:not(.admin-body) .hero h1 em,body:not(.admin-body) .feature-copy h2 em,body:not(.admin-body) .quote-section h2 em,body:not(.admin-body) .section-heading h2 span,body:not(.admin-body) .track-order-inner h2 span{color:var(--or-orange)!important}
+body:not(.admin-body) .btn-dark,body:not(.admin-body) .primary-btn,body:not(.admin-body) .contact-link,body:not(.admin-body) .order-actions button:not(.remove),body:not(.admin-body) .ca-primary,body:not(.admin-body) .primary-button{background:var(--or-orange)!important;border-color:var(--or-orange)!important;color:#fff!important}
+body:not(.admin-body) .btn-dark:hover,body:not(.admin-body) .primary-btn:hover,body:not(.admin-body) .contact-link:hover{background:#dc641b!important}
+body:not(.admin-body) .btn-light{background:var(--or-beige)!important;color:var(--or-charcoal)!important}
+body:not(.admin-body) .product-info p,body:not(.admin-body) .sale-price,body:not(.admin-body) .bag-item-info>strong{color:var(--or-orange)!important}
+body:not(.admin-body) .product-tag{background:#fff!important;color:var(--or-charcoal)!important}
+body:not(.admin-body) .text-link,body:not(.admin-body) .page-section a,body:not(.admin-body) .ca-back,body:not(.admin-body) .back{color:var(--or-orange)!important}
+body:not(.admin-body) .bag-panel,body:not(.admin-body) .checkout-panel,body:not(.admin-body) .modal,body:not(.admin-body) .orders-panel,body:not(.admin-body) .info-card{background:var(--or-offwhite)!important}
+body:not(.admin-body) input:focus,body:not(.admin-body) select:focus,body:not(.admin-body) textarea:focus{border-color:var(--or-orange)!important;outline-color:var(--or-orange)!important;box-shadow:0 0 0 3px #f5722418}
+body:not(.admin-body) .notice,body:not(.admin-body) .order-number-box,body:not(.admin-body) .checkout-review,body:not(.admin-body) .tracking-meta div{background:var(--or-beige)!important;border-left-color:var(--or-orange)!important}
+body:not(.admin-body) .tracking-status,body:not(.admin-body) .status{background:#fff1e8!important;color:#d85e17!important}
+body:not(.admin-body) .bag-checkout.is-ready{background:var(--or-orange)!important;color:#fff!important}
+body:not(.admin-body) .ca-sidebar,body:not(.admin-body) .account-sidebar{background:var(--or-charcoal)!important}
+body:not(.admin-body) .wishlist-heart.active,body:not(.admin-body) .wishlist-remove{color:var(--or-orange)!important}
+@media(max-width:800px){body:not(.admin-body) .site-header nav{background:var(--or-offwhite)!important}}
