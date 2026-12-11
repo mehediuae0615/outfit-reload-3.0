@@ -160,3 +160,9 @@ body.admin-body .sidebar-quick-menu{display:none}
  body.admin-body .sidebar-quick-menu:active{transform:scale(.94)}
  body.admin-body .sidebar.open~.sidebar-quick-menu{background:#fff200;color:#171914;border-color:#171914}
 }
+
+/* Loyalty activity and expanded sales KPI layout */
+body.admin-body .analytics-kpis-secondary{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:10px}
+body.admin-body .loyalty-positive{color:#287044}
+body.admin-body .loyalty-negative{color:#a33d31}
+@media(max-width:700px){body.admin-body .analytics-kpis-secondary{grid-template-columns:repeat(2,minmax(0,1fr))}}

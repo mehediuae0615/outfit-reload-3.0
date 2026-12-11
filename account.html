@@ -6,7 +6,7 @@
   <title>My Account | Outfit Reload 3.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="customer-account.css?v=20261122-dashboard3">
+  <link rel="stylesheet" href="customer-account.css?v=20261211-loyalty">
 <script src="promotion-popup.js?v=20261123-1" defer></script><link rel="stylesheet" href="storefront-theme.css?v=20261211"></head>
 <body>
 <header class="ca-header"><a class="ca-brand" href="index.html"><span class="ca-mark">OR</span><span>OUTFIT RELOAD <small>3.0 · MEN'S COLLECTION</small></span></a><a class="ca-back" href="index.html">← Back to store</a></header>
@@ -23,6 +23,15 @@
     <div class="ca-welcome-copy"><p class="ca-eyebrow">YOUR OUTFIT RELOAD ACCOUNT</p><h1 id="welcomeName">Welcome.</h1><p class="ca-intro" id="accountEmail"></p></div><button class="ca-logout" type="button" id="signOutButton"><span aria-hidden="true">↪</span> Logout</button>
   </div>
   <nav class="ca-shortcuts" aria-label="Account shortcuts"><a class="ca-shortcut" href="#ordersSection"><span class="ca-shortcut-icon">▢</span><span>My Orders</span></a><a class="ca-shortcut" href="#wishlistSection"><span class="ca-shortcut-icon">♡</span><span>Wishlist</span></a><a class="ca-shortcut" href="index.html#coupons"><span class="ca-shortcut-icon">％</span><span>Coupons</span></a><a class="ca-shortcut" href="index.html#track-order"><span class="ca-shortcut-icon">◎</span><span>Track Order</span></a></nav>
+
+  <section class="ca-section ca-loyalty-section" id="loyaltySection">
+    <div class="ca-section-head"><div><p class="ca-eyebrow">REWARDS · OUTFIT RELOAD</p><h2>My Loyalty Points</h2></div><button class="ca-outline" type="button" id="refreshLoyaltyButton">REFRESH ↻</button></div>
+    <div class="ca-loyalty-card"><div><small>AVAILABLE POINTS</small><strong id="loyaltyBalance">—</strong><span>100 points = ৳10 voucher</span></div><div class="ca-loyalty-stats"><span>Lifetime earned <b id="loyaltyEarned">0</b></span><span>Redeemed <b id="loyaltyRedeemed">0</b></span></div></div>
+    <p class="ca-muted ca-small">Earn 1 point for every ৳100 of product subtotal after discounts. Points are added after your order is marked Delivered.</p>
+    <form id="loyaltyRedeemForm" class="ca-loyalty-redeem"><label>Points to redeem<input id="loyaltyRedeemPoints" name="points" type="number" min="100" step="100" value="100" required></label><button class="ca-primary" type="submit" id="redeemLoyaltyButton">CREATE DISCOUNT VOUCHER</button><p id="loyaltyRedeemMessage" class="ca-message" role="status"></p></form>
+    <div id="loyaltyVoucherBox" class="ca-loyalty-voucher" hidden><div><small>YOUR ONE-TIME VOUCHER</small><strong id="loyaltyVoucherCode"></strong><span id="loyaltyVoucherValue"></span><small id="loyaltyVoucherExpiry"></small></div><button type="button" class="ca-outline" id="copyLoyaltyVoucher">COPY CODE</button><p class="ca-muted ca-small">Paste this code in the Coupon Code field during checkout. Minimum order ৳300 · One order only · Valid for 30 days.</p></div>
+    <h3 class="ca-loyalty-history-title">Points activity</h3><div id="loyaltyTransactions" class="ca-loyalty-transactions"><p class="ca-muted">Loading points activity…</p></div>
+  </section>
   <section class="ca-section" id="profileSection"><div class="ca-section-heading"><h2>Account Settings</h2><span></span></div>
     <div class="ca-settings-row"><span class="ca-row-icon">♙</span><a href="#personalDetailsPanel" class="ca-open-profile">Edit Profile</a><a class="ca-chevron ca-open-profile" href="#personalDetailsPanel" aria-label="Edit profile">›</a></div>
     <div class="ca-settings-row"><span class="ca-row-icon">▤</span><a href="#personalDetailsPanel" class="ca-open-profile">Saved Details</a><a class="ca-chevron ca-open-profile" href="#personalDetailsPanel" aria-label="Saved details">›</a></div>
@@ -39,7 +48,7 @@
 <nav class="ca-mobile-nav" aria-label="Main navigation"><a href="index.html"><span>⌂</span>Home</a><a href="wishlist.html"><span>♡</span>Wishlist</a><a href="index.html?openBag=1"><span>🛒</span>Cart</a><a href="#ordersSection"><span>▤</span>Orders</a><a class="active" href="#profileSection"><span>♙</span>Profile</a></nav>
 <div class="ca-modal-backdrop" id="orderDetailModal" hidden><section class="ca-order-modal" role="dialog" aria-modal="true" aria-labelledby="orderDetailTitle"><button type="button" class="ca-modal-close" id="closeOrderDetail" aria-label="Close">×</button><p class="ca-eyebrow">OUTFIT RELOAD 3.0 · ORDER DETAILS</p><h2 id="orderDetailTitle">Order details</h2><div id="orderDetailContent"></div></section></div>
 <footer class="ca-footer">© 2026 OUTFIT RELOAD 3.0 · BANGLADESH</footer>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="customer-account.js?v=20261122-dashboard3"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="customer-account.js?v=20261211-loyalty"></script>
 <script src="visitor-tracker.js?or-site=github"></script>
 
 <script src="site-branding.js?v=20261210-2" defer></script>
