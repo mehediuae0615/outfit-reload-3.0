@@ -46,12 +46,35 @@
   }
 
   prepare(document.body);
+  // Cards gently move only while they are in/near the viewport, then settle when scrolled away.
+  const cardMotionObserver = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      const card = entry.target;
+      if (entry.isIntersecting) {
+        const siblings = card.parentElement ? [...card.parentElement.children] : [];
+        card.style.setProperty('--or-float-delay', `${(Math.max(0, siblings.indexOf(card)) % 4) * -420}ms`);
+        card.classList.add('or-card-alive');
+      } else {
+        card.classList.remove('or-card-alive');
+      }
+    });
+  }, { threshold: 0.08, rootMargin: '70px 0px 70px 0px' });
+  const watchedCards = new WeakSet();
+  function prepareMovingCards(node) {
+    if (!node || node.nodeType !== 1) return;
+    const cards = [];
+    if (node.matches && node.matches('.homepage-dynamic-section .product-card, #new .product-card')) cards.push(node);
+    if (node.querySelectorAll) cards.push(...node.querySelectorAll('.homepage-dynamic-section .product-card, #new .product-card'));
+    cards.forEach(card => { if (!watchedCards.has(card)) { watchedCards.add(card); cardMotionObserver.observe(card); } });
+  }
+  prepareMovingCards(document.body);
+
   // Enable the hidden/reveal state only after the first batch is safely registered.
   body.classList.add('or-vibe-ready');
 
   // Product cards are rendered asynchronously from Supabase; observe them as they arrive.
   const mutations = new MutationObserver(records => {
-    records.forEach(record => record.addedNodes.forEach(node => prepare(node)));
+    records.forEach(record => record.addedNodes.forEach(node => { prepare(node); prepareMovingCards(node); }));
   });
   mutations.observe(body, { childList: true, subtree: true });
   window.setTimeout(() => mutations.disconnect(), 45000);
