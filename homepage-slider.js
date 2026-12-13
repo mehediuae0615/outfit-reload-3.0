@@ -2,14 +2,12 @@
   const track=document.getElementById('heroSlides');
   const dots=document.getElementById('heroDots');
   const root=document.getElementById('homeHero');
-  if(!track||!dots)return;
-  // Do not paint an old hard-coded hero while the current Admin-managed slides load.
-  let slides=[],index=0,timer=null,interval=5000,animation='fade',duration=850;
+  if(!track||!dots){document.documentElement.classList.remove('or-home-settings-loading');return;}
+  const fallback=[{image:'https://images.unsplash.com/photo-1617137968427-85924c800a22?auto=format&fit=crop&w=1800&q=88',link:'collections.htm',alt:"Men's premium fashion collection"}];
+  let slides=fallback,index=0,timer=null,interval=5000,animation='fade',duration=850;
   const safeUrl=(v)=>{try{const u=new URL(v,location.href);return ['http:','https:'].includes(u.protocol)?u.href:''}catch{return ''}};
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function render(){
-    if(!slides.length){root.hidden=true;return;}
-    root.hidden=false;
     root.dataset.animation=animation;
     root.style.setProperty('--or-hero-duration',`${duration}ms`);
     track.innerHTML=slides.map((s,n)=>`<a class="or-hero-slide${n===index?' is-active':''}" href="${safeUrl(s.link||'collections.htm')||'collections.htm'}" aria-label="${esc(s.alt||'Explore collection')}"><img src="${safeUrl(s.image)}" alt="${esc(s.alt||'Featured fashion')}" ${n===0?'fetchpriority="high"':'loading="lazy"'}></a>`).join('');
@@ -30,6 +28,16 @@
   root.addEventListener('mouseleave',restart);
   root.addEventListener('touchstart',()=>clearInterval(timer),{passive:true});
   root.addEventListener('touchend',restart,{passive:true});
+  // Compact horizontal category rail: native touch swipe plus accessible arrow controls.
+  const categoryViewport=document.querySelector('#shop-categories .or-category-viewport');
+  document.querySelectorAll('[data-category-scroll]').forEach(button=>button.addEventListener('click',()=>{
+    if(!categoryViewport)return;
+    const direction=Number(button.dataset.categoryScroll)||1;
+    const firstCard=categoryViewport.querySelector('.category-card:not([hidden])');
+    const step=firstCard?firstCard.getBoundingClientRect().width+12:140;
+    categoryViewport.scrollBy({left:direction*step*2,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  }));
+
   async function load(){
     try{
       const client=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY);
@@ -59,9 +67,8 @@
         }
       }
     }catch(e){console.warn('Homepage display settings could not be loaded:',e.message||e)}
-    // Reveal default category photos only after Admin settings have either loaded or failed.
-    document.querySelector('#shop-categories .category-grid')?.classList.add('or-settings-ready');
     render();restart();
+    document.documentElement.classList.remove('or-home-settings-loading');
   }
   load();
 })();
