@@ -807,5 +807,13 @@ body:not(.admin-body) #shop-categories .category-card.or-category-center{
 body:not(.admin-body) #shop-categories .category-card.or-category-center img{transform:scale(1.035)}
 @media(prefers-reduced-motion:reduce){
  #shop-categories .or-category-viewport{scroll-behavior:auto}
- body:not(.admin-body) #shop-categories .category-card{transition:none!important;transform:none!important}
+ /* Keep a gentle centre-focus cue even when the device requests reduced motion. */
+ body:not(.admin-body) #shop-categories .category-card{
+  transform:scale(.98)!important;
+  transition:transform .28s ease,box-shadow .28s ease,filter .28s ease!important;
+ }
+ body:not(.admin-body) #shop-categories .category-card.or-category-center{
+  transform:translateY(-3px) scale(1.07)!important;
+  box-shadow:0 10px 20px rgba(44,31,20,.18);
+ }
 }
