@@ -2,7 +2,7 @@
   const track=document.getElementById('heroSlides');
   const dots=document.getElementById('heroDots');
   const root=document.getElementById('homeHero');
-  if(!track||!dots){document.documentElement.classList.remove('or-home-settings-loading');return;}
+  if(!track||!dots)return;
   const fallback=[{image:'https://images.unsplash.com/photo-1617137968427-85924c800a22?auto=format&fit=crop&w=1800&q=88',link:'collections.htm',alt:"Men's premium fashion collection"}];
   let slides=fallback,index=0,timer=null,interval=5000,animation='fade',duration=850;
   const safeUrl=(v)=>{try{const u=new URL(v,location.href);return ['http:','https:'].includes(u.protocol)?u.href:''}catch{return ''}};
@@ -28,16 +28,6 @@
   root.addEventListener('mouseleave',restart);
   root.addEventListener('touchstart',()=>clearInterval(timer),{passive:true});
   root.addEventListener('touchend',restart,{passive:true});
-  // Compact horizontal category rail: native touch swipe plus accessible arrow controls.
-  const categoryViewport=document.querySelector('#shop-categories .or-category-viewport');
-  document.querySelectorAll('[data-category-scroll]').forEach(button=>button.addEventListener('click',()=>{
-    if(!categoryViewport)return;
-    const direction=Number(button.dataset.categoryScroll)||1;
-    const firstCard=categoryViewport.querySelector('.category-card:not([hidden])');
-    const step=firstCard?firstCard.getBoundingClientRect().width+12:140;
-    categoryViewport.scrollBy({left:direction*step*2,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
-  }));
-
   async function load(){
     try{
       const client=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY);
@@ -68,7 +58,20 @@
       }
     }catch(e){console.warn('Homepage display settings could not be loaded:',e.message||e)}
     render();restart();
-    document.documentElement.classList.remove('or-home-settings-loading');
   }
   load();
+})();
+
+/* Category rail controls only. Intentionally independent from the Hero Slider. */
+(()=>{
+ const viewport=document.querySelector('#shop-categories .or-category-viewport');
+ if(!viewport)return;
+ document.querySelectorAll('#shop-categories [data-category-scroll]').forEach(button=>{
+  button.addEventListener('click',()=>{
+   const card=viewport.querySelector('.category-card:not([hidden])');
+   const step=card?card.getBoundingClientRect().width+11:127;
+   const dir=Number(button.dataset.categoryScroll)||1;
+   viewport.scrollBy({left:dir*step*2,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  });
+ });
 })();
