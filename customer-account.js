@@ -59,7 +59,30 @@
     const active=Math.max(0,index[status]??0);
     return `<section class="ca-live-timeline"><div class="ca-timeline-title"><span>LIVE ORDER TIMELINE</span><small>${safe(status||'pending').toUpperCase()}</small></div><ol class="ca-timeline-steps">${steps.map((step,i)=>`<li class="${i<active?'is-done':i===active?'is-current':'is-upcoming'}"><span class="ca-timeline-dot">${i<active?'✓':i===active?'•':''}</span><span class="ca-timeline-copy"><b>${step[0]}</b><small>${step[1]}</small>${i===0&&createdAt?`<em>${safe(new Date(createdAt).toLocaleString('en-GB'))}</em>`:''}</span></li>`).join('')}</ol><p class="ca-timeline-refresh">Status updates automatically while this page is open.</p></section>`;
   }
-  function renderOrderDetails(o){if(!o)return;const labels={pending:'Pending',confirmed:'Confirmed',processing:'Preparing',shipped:'Shipped',delivered:'Delivered',cancelled:'Cancelled'};$('orderDetailTitle').textContent='Order '+(o.order_number||'');$('orderDetailContent').innerHTML=orderTimeline(o.status,o.created_at)+`<dl class="ca-order-detail-list"><div><dt>Order number</dt><dd>${safe(o.order_number||'—')}</dd></div><div><dt>Date</dt><dd>${safe(o.created_at?new Date(o.created_at).toLocaleString('en-GB'):'—')}</dd></div><div><dt>Status</dt><dd>${safe(labels[o.status]||o.status||'Pending')}</dd></div><div><dt>Delivery area</dt><dd>${o.delivery_area==='inside_dhaka'?'Inside Dhaka':'Outside Dhaka'}</dd></div><div><dt>Subtotal</dt><dd>${money(o.subtotal)}</dd></div><div><dt>Delivery fee</dt><dd>${money(o.delivery_fee)}</dd></div><div class="total"><dt>Total</dt><dd>${money(o.total)}</dd></div></dl>`;}
+  function renderOrderDetails(o){
+    if(!o)return;
+    const labels={pending:'Pending',confirmed:'Confirmed',processing:'Preparing',shipped:'Shipped',delivered:'Delivered',cancelled:'Cancelled'};
+    $('orderDetailTitle').textContent='Order '+(o.order_number||'');
+    const cancelAction=o.status==='pending'?`<section class="ca-cancel-order-box"><p>Changed your mind? You can cancel this order while it is still pending.</p><button type="button" class="ca-cancel-order-button" id="cancelMyOrderButton">CANCEL ORDER</button><p class="ca-cancel-order-message" id="cancelMyOrderMessage" role="status" aria-live="polite"></p></section>`:'';
+    $('orderDetailContent').innerHTML=orderTimeline(o.status,o.created_at)+`<dl class="ca-order-detail-list"><div><dt>Order number</dt><dd>${safe(o.order_number||'—')}</dd></div><div><dt>Date</dt><dd>${safe(o.created_at?new Date(o.created_at).toLocaleString('en-GB'):'—')}</dd></div><div><dt>Status</dt><dd>${safe(labels[o.status]||o.status||'Pending')}</dd></div><div><dt>Delivery area</dt><dd>${o.delivery_area==='inside_dhaka'?'Inside Dhaka':'Outside Dhaka'}</dd></div><div><dt>Subtotal</dt><dd>${money(o.subtotal)}</dd></div><div><dt>Delivery fee</dt><dd>${money(o.delivery_fee)}</dd></div><div class="total"><dt>Total</dt><dd>${money(o.total)}</dd></div></dl>`+cancelAction;
+    const cancelButton=$('cancelMyOrderButton');
+    if(cancelButton)cancelButton.addEventListener('click',()=>cancelPendingOrder(o,cancelButton));
+  }
+  async function cancelPendingOrder(order,button){
+    if(!currentUser||!order?.id||order.status!=='pending')return;
+    if(!window.confirm('Are you sure you want to cancel order '+(order.order_number||'')+'? This cannot be undone.'))return;
+    const result=$('cancelMyOrderMessage');
+    button.disabled=true;button.textContent='CANCELLING…';if(result)result.textContent='';
+    try{
+      const {error}=await sb.rpc('customer_cancel_my_pending_order',{p_order_id:order.id});
+      if(error)throw error;
+      if(result){result.textContent='Your order has been cancelled successfully.';result.classList.add('is-success');}
+      await loadOrders();
+    }catch(e){
+      if(result)result.textContent=e.message||'Could not cancel this order. Please refresh and try again.';
+      button.disabled=false;button.textContent='CANCEL ORDER';
+    }
+  }
   function openOrderDetails(o){if(!o)return;activeOrderId=o.id;renderOrderDetails(o);$('orderDetailModal').hidden=false;document.body.classList.add('ca-modal-open');}
   function closeOrderDetails(){activeOrderId=null;$('orderDetailModal').hidden=true;document.body.classList.remove('ca-modal-open');}
   $('closeOrderDetail').addEventListener('click',closeOrderDetails);$('orderDetailModal').addEventListener('click',e=>{if(e.target===$('orderDetailModal'))closeOrderDetails();});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('orderDetailModal').hidden)closeOrderDetails();});
