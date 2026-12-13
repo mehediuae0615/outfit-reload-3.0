@@ -38,3 +38,24 @@
 
 /* Live order timeline inside the Profile > Order Details modal */
 .ca-live-timeline{margin:0 0 18px;padding:17px 16px 12px;background:linear-gradient(145deg,#fbf6ef,#f5ede3);border:1px solid #eadbca;border-radius:10px}.ca-timeline-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;font-size:9px;font-weight:900;letter-spacing:.15em;color:#94704d}.ca-timeline-title small{font-size:9px;letter-spacing:.08em;color:#6f6255}.ca-timeline-steps{list-style:none;margin:0;padding:0}.ca-timeline-steps li{position:relative;display:flex;gap:12px;min-height:52px}.ca-timeline-steps li:not(:last-child):before{content:'';position:absolute;left:10px;top:22px;bottom:-1px;width:2px;background:#dfd2c4}.ca-timeline-steps li.is-done:not(:last-child):before{background:#9c7955}.ca-timeline-dot{position:relative;z-index:1;flex:0 0 22px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#e6ddd3;color:#8e7b68;font-size:12px;font-weight:900;border:1px solid #d9cabb}.ca-timeline-steps li.is-done .ca-timeline-dot,.ca-timeline-steps li.is-current .ca-timeline-dot{background:#2a211a;color:#f4d6b1;border-color:#2a211a}.ca-timeline-steps li.is-current .ca-timeline-dot{box-shadow:0 0 0 4px #e8d8c6}.ca-timeline-copy{display:grid;align-content:start;gap:2px;padding:1px 0 12px}.ca-timeline-copy b{font-size:12px;color:#30271f}.ca-timeline-copy small{font-size:10px;line-height:1.4;color:#958779}.ca-timeline-copy em{font-style:normal;font-size:9px;color:#9b7958;margin-top:3px}.ca-timeline-steps li.is-upcoming .ca-timeline-copy b{color:#9c9186;font-weight:600}.ca-timeline-refresh{margin:1px 0 0 34px;font-size:9px;color:#978979}.ca-live-timeline.is-cancelled{background:#fbf0ed;border-color:#ecd2ca}.ca-timeline-heading{display:flex;align-items:center;gap:11px}.ca-timeline-symbol{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#9e4337;color:white;font-size:19px}.ca-timeline-heading span:last-child{display:grid;gap:3px}.ca-timeline-heading b{font-size:13px;color:#8f382f}.ca-timeline-heading small{font-size:10px;color:#98766f}
+
+/* Premium live order timeline animations */
+@keyframes caTimelineStepIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes caTimelineCheckPop{0%{transform:scale(.45);opacity:.35}65%{transform:scale(1.18)}100%{transform:scale(1);opacity:1}}
+@keyframes caTimelineLineFill{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes caTimelinePulse{0%,100%{box-shadow:0 0 0 3px rgba(156,121,85,.12)}50%{box-shadow:0 0 0 7px rgba(156,121,85,.2)}}
+@keyframes caTimelineSuccess{0%{transform:scale(.7) rotate(-12deg);opacity:.4}70%{transform:scale(1.16) rotate(4deg)}100%{transform:scale(1) rotate(0);opacity:1}}
+.ca-live-timeline .ca-timeline-steps li{animation:caTimelineStepIn .42s cubic-bezier(.2,.75,.25,1) both}
+.ca-live-timeline .ca-timeline-steps li:nth-child(1){animation-delay:.04s}
+.ca-live-timeline .ca-timeline-steps li:nth-child(2){animation-delay:.11s}
+.ca-live-timeline .ca-timeline-steps li:nth-child(3){animation-delay:.18s}
+.ca-live-timeline .ca-timeline-steps li:nth-child(4){animation-delay:.25s}
+.ca-live-timeline .ca-timeline-steps li:nth-child(5){animation-delay:.32s}
+.ca-live-timeline .ca-timeline-steps li:not(:last-child):before{transform-origin:top;animation:caTimelineLineFill .65s ease-out both}
+.ca-live-timeline .ca-timeline-steps li.is-done .ca-timeline-dot{animation:caTimelineCheckPop .42s cubic-bezier(.2,.8,.25,1) both}
+.ca-live-timeline .ca-timeline-steps li.is-current .ca-timeline-dot{animation:caTimelinePulse 2s ease-in-out infinite}
+.ca-live-timeline .ca-timeline-steps li.is-current .ca-timeline-dot:empty{font-size:0}
+.ca-live-timeline .ca-timeline-steps li.is-current .ca-timeline-dot:after{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.ca-live-timeline .ca-timeline-steps li.is-done:last-child .ca-timeline-dot{animation:caTimelineSuccess .55s cubic-bezier(.2,.8,.25,1) both}
+.ca-live-timeline.is-cancelled .ca-timeline-symbol{animation:caTimelineCheckPop .45s ease-out both}
+@media(prefers-reduced-motion:reduce){.ca-live-timeline .ca-timeline-steps li,.ca-live-timeline .ca-timeline-steps li:before,.ca-live-timeline .ca-timeline-dot,.ca-live-timeline.is-cancelled .ca-timeline-symbol{animation:none!important;transition:none!important}}
