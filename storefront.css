@@ -769,3 +769,7 @@ body:not(.admin-body) #addToBag.buy-now-mode{background:#f57224;border-color:#f5
 @media(max-width:600px){.related-products-grid{gap:7px}.related-product-card{gap:7px;padding:6px}.related-product-card img{width:49px;height:60px}.related-product-card b{font-size:10px}}
 .loyalty-checkout-hint{grid-column:1/-1;margin:2px 0 0;font-size:10px;line-height:1.5;color:#81756b}
 .loyalty-checkout-hint a{color:#8b6039;font-weight:800;text-decoration:underline}
+
+/* Prevent stale default imagery flashing before Admin-managed homepage settings load. */
+#shop-categories .category-grid:not(.or-settings-ready) .category-card img{visibility:hidden}
+.or-hero-slider[hidden]{display:none!important}
