@@ -74,4 +74,18 @@
    viewport.scrollBy({left:dir*step*2,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   });
  });
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const cards=()=>Array.from(viewport.querySelectorAll('.category-card:not([hidden])'));
+  let raf=0;
+  function updateCenter(){
+   raf=0;const list=cards();if(!list.length)return;
+   const box=viewport.getBoundingClientRect(),center=box.left+box.width/2;
+   let best=null,bestDistance=Infinity;
+   list.forEach(card=>{const r=card.getBoundingClientRect(),d=Math.abs((r.left+r.width/2)-center);if(d<bestDistance){bestDistance=d;best=card;}});
+   list.forEach(card=>card.classList.toggle('or-category-center',card===best));
+  }
+  function scheduleCenter(){if(!raf)raf=requestAnimationFrame(updateCenter);}
+  viewport.addEventListener('scroll',scheduleCenter,{passive:true});
+  window.addEventListener('resize',scheduleCenter,{passive:true});
+  scheduleCenter();
 })();

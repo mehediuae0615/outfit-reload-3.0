@@ -244,7 +244,32 @@ function applyCategoryFilter(category){
  grid.querySelectorAll('[data-product]').forEach(el=>{if(el.dataset.productBound)return;el.dataset.productBound='1';const open=()=>openProduct(el.dataset.product);el.addEventListener('click',e=>{if(e.target.closest('[data-wishlist],[data-card-action]'))return;open()});el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}})});grid.querySelectorAll('[data-wishlist]').forEach(b=>{if(b.dataset.wishBound)return;b.dataset.wishBound='1';b.addEventListener('click',e=>{e.stopPropagation();toggleWishlist(b.dataset.wishlist)})});
  const heading=document.querySelector('#new .section-heading h2');if(heading)heading.innerHTML=activeCategoryFilter?escapeHtml(category)+'<span>.</span>':'New arrivals<span>.</span>';
  document.querySelectorAll('.product-grid').forEach(el=>{if(el.id!=='productGrid')el.closest('.section')?.classList.toggle('category-filter-hidden',!!activeCategoryFilter)});
- if(activeCategoryFilter){$('new').scrollIntoView({behavior:'smooth',block:'start'});}
+ if(activeCategoryFilter){
+  const target=$('new');
+  if(target){
+   const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+   const header=document.querySelector('.site-header');
+   const offset=(header?header.getBoundingClientRect().height:0)+12;
+   const start=window.scrollY;
+   const end=Math.max(0,target.getBoundingClientRect().top+start-offset);
+   if(window.__orCategoryScrollFrame)cancelAnimationFrame(window.__orCategoryScrollFrame);
+   if(reduce){window.scrollTo(0,end);}
+   else{
+    const duration=Math.min(1250,Math.max(850,Math.abs(end-start)*0.55));
+    const began=performance.now();
+    const root=document.documentElement,oldBehavior=root.style.scrollBehavior;
+    root.style.scrollBehavior='auto';
+    const step=(now)=>{
+     const p=Math.min(1,(now-began)/duration);
+     const eased=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;
+     window.scrollTo(0,start+(end-start)*eased);
+     if(p<1)window.__orCategoryScrollFrame=requestAnimationFrame(step);
+     else{root.style.scrollBehavior=oldBehavior;window.__orCategoryScrollFrame=0;}
+    };
+    window.__orCategoryScrollFrame=requestAnimationFrame(step);
+   }
+  }
+ }
 }
 document.querySelectorAll('.category-card[data-category]').forEach(tile=>tile.addEventListener('click',e=>{e.preventDefault();applyCategoryFilter(tile.dataset.category);}));
 

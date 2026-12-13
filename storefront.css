@@ -788,3 +788,24 @@ body:not(.admin-body) #shop-categories .category-card img{position:absolute!impo
 body:not(.admin-body) #shop-categories .category-card b{position:absolute;z-index:2;left:9px;right:7px;bottom:10px;color:#fff;font:700 10px/1.15 Arial,sans-serif;letter-spacing:1px;text-shadow:0 1px 8px rgba(0,0,0,.3)}
 @media(min-width:701px){body:not(.admin-body) #shop-categories .category-card{flex-basis:145px;width:145px}}
 @media(prefers-reduced-motion:reduce){#shop-categories .or-category-viewport{scroll-behavior:auto}#shop-categories .category-card img{transition:none}}
+
+
+/* Premium category rail focus: the card nearest the viewport centre gently lifts. */
+#shop-categories .or-category-viewport{padding-top:12px!important;padding-bottom:16px!important;scroll-padding-inline:calc(50% - 58px)}
+body:not(.admin-body) #shop-categories .category-card{
+ transform:translateY(0) scale(.965);
+ transform-origin:center center;
+ transition:transform .42s cubic-bezier(.2,.75,.25,1),box-shadow .42s ease,filter .42s ease;
+ will-change:transform;
+}
+body:not(.admin-body) #shop-categories .category-card.or-category-center{
+ transform:translateY(-5px) scale(1.105);
+ z-index:4;
+ box-shadow:0 13px 25px rgba(44,31,20,.23);
+ filter:saturate(1.08);
+}
+body:not(.admin-body) #shop-categories .category-card.or-category-center img{transform:scale(1.035)}
+@media(prefers-reduced-motion:reduce){
+ #shop-categories .or-category-viewport{scroll-behavior:auto}
+ body:not(.admin-body) #shop-categories .category-card{transition:none!important;transform:none!important}
+}
