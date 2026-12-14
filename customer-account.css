@@ -62,3 +62,22 @@
 
 /* Customer cancellation: available only for pending orders. */
 .ca-cancel-order-box{margin:18px 0 4px;padding:15px;border:1px solid #ead7d0;border-radius:9px;background:#fff8f6}.ca-cancel-order-box>p:first-child{margin:0 0 12px;color:#79665d;font-size:11px;line-height:1.5}.ca-cancel-order-button{width:100%;min-height:43px;border:1px solid #a8463d;border-radius:5px;background:#fff;color:#a13e35;font:800 10px/1 'DM Sans',sans-serif;letter-spacing:.12em;cursor:pointer;transition:background .2s,color .2s,transform .2s}.ca-cancel-order-button:hover{background:#a13e35;color:#fff;transform:translateY(-1px)}.ca-cancel-order-button:disabled{opacity:.55;cursor:wait;transform:none}.ca-cancel-order-message{min-height:0;margin:8px 0 0;color:#a13e35;font-size:11px;line-height:1.45}.ca-cancel-order-message:empty{display:none}.ca-cancel-order-message.is-success{color:#477346}
+
+
+/* Account authentication improvements */
+.ca-auth-loading{min-height:310px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px}
+.ca-auth-loading h1{margin:8px 0 0;font-size:27px}
+.ca-auth-loading .ca-intro{margin:0}
+.ca-loading-spinner{width:34px;height:34px;border:3px solid #e7d9ca;border-top-color:#8b6746;border-radius:50%;animation:ca-spin .8s linear infinite}
+@keyframes ca-spin{to{transform:rotate(360deg)}}
+.ca-password-field{position:relative;display:flex;align-items:center;width:100%}
+.ca-password-field input{width:100%;padding-right:66px!important}
+.ca-password-toggle{position:absolute;right:9px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#8b6746;font:800 10px "DM Sans",Arial,sans-serif;letter-spacing:.08em;padding:9px 5px;cursor:pointer}
+.ca-password-toggle:focus-visible{outline:2px solid #b18a61;outline-offset:2px;border-radius:4px}
+.ca-reset-panel{margin-top:18px;padding:18px;background:#fbf7f1;border:1px solid #e8daca}
+.ca-reset-panel h2{font-size:20px;margin:0 0 7px}
+.ca-reset-panel>.ca-muted{font-size:12px;margin:0 0 14px;line-height:1.6}
+.ca-reset-panel .ca-form{display:grid;gap:13px}
+.ca-text-button:disabled{opacity:.55;cursor:wait}
+@media(max-width:650px){.ca-auth-loading{min-height:270px;margin:22px 14px;padding:24px 19px}.ca-auth-loading h1{font-size:23px}.ca-reset-panel{padding:14px}}
+@media(prefers-reduced-motion:reduce){.ca-loading-spinner{animation:none}}
