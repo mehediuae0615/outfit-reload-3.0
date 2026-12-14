@@ -71,7 +71,7 @@
     mountCounter();
     try {
       await rpc('track_site_visit', { p_visitor_id: visitorId(), p_site: site });
-      const stats = await rpc('get_site_visitor_stats');
+      const stats = await rpc('get_public_site_visitor_stats');
       const today = document.getElementById('or-visitors-today');
       const month = document.getElementById('or-visitors-month');
       if (today) today.textContent = number(stats.today);
