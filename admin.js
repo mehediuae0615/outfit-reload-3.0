@@ -35,7 +35,7 @@ async function checkSession(){
  if(!session){login.hidden=false;app.hidden=true;return}
  const {data:owner,error}=await sb.from('admin_users').select('role,email').eq('user_id',session.user.id).maybeSingle();
  if(error||!owner){await sb.auth.signOut();login.hidden=false;app.hidden=true;msg.textContent='This account is not authorized as an admin.';return}
- login.hidden=true;app.hidden=false;$('adminEmail').textContent=owner.email||session.user.email;await loadProducts();await loadInventory();await loadAnalyticsInventory();await loadVisitorStats();await loadAnnouncement();await loadMaintenanceSettings();await loadPurchaseNotificationSettings();await loadHomepageSlides();await loadHomepageDisplaySettings();await loadPromoPopup();await loadBulkSaleStatus();await loadOrders();await loadWebsiteContent();await loadBkashSettings();await loadFreeDeliverySettings();await loadCoupons();await loadReviews();await loadCustomers();await loadLoyaltyOverview();
+ login.hidden=true;app.hidden=false;$('adminEmail').textContent=owner.email||session.user.email;await loadProducts();await loadInventory();await loadAnalyticsInventory();await loadVisitorStats();await loadAnnouncement();await loadMaintenanceSettings();await loadPurchaseNotificationSettings();await loadHomepageSlides();await loadHomepageDisplaySettings();await loadPromoPopup();await loadBulkSaleStatus();await loadOrders();await loadWebsiteContent();await loadBkashSettings();await loadFreeDeliverySettings();await loadCoupons();await loadReviews();await loadCustomers();await loadLoyaltyOverview();await loadPushStatus();
 }
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();msg.textContent='Signing in…';const {error}=await sb.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('loginPassword').value});if(error){msg.textContent=error.message;return}msg.textContent='';await checkSession()});
 $('logoutBtn').addEventListener('click',async()=>{await sb.auth.signOut();await checkSession()});
@@ -157,7 +157,7 @@ async function loadPromoPopup(){
  const {data,error}=await sb.from('store_settings').select('value').eq('key','promotion_popup').maybeSingle();
  if(error){$('promoMessage').textContent='Could not load popup: '+error.message;return}
  let c={};try{c=JSON.parse(data?.value||'{}')}catch{}
- $('promoTitle').value=c.title||'';$('promoText').value=c.text||'';$('promoButton').value=c.button||'';$('promoLink').value=c.link||'';$('promoEnabled').checked=c.enabled===true;$('promoStartsAt').value=c.startsAt||'';$('promoEndsAt').value=c.endsAt||'';
+ $('promoTitle').value=c.title||'';$('promoText').value=c.text||'';$('promoButton').value=c.button||'';$('promoLink').value=c.link||'';$('promoEnabled').checked=c.enabled===true;
  if(c.image){$('promoImagePreview').src=c.image;$('promoImagePreview').dataset.url=c.image;$('promoImagePreview').style.display='block'}
  $('promoMessage').textContent=data?'Saved popup settings loaded.':'No popup configured yet.';
 }
@@ -170,12 +170,11 @@ $('savePromoPopup')?.addEventListener('click',async()=>{
    const {error:upErr}=await sb.storage.from('promotion-popup').upload(path,file,{upsert:true,contentType:file.type});if(upErr)throw upErr;
    image=sb.storage.from('promotion-popup').getPublicUrl(path).data.publicUrl;
   }
-  const startsAt=$('promoStartsAt').value,endsAt=$('promoEndsAt').value;if(startsAt&&endsAt&&new Date(endsAt)<=new Date(startsAt))throw new Error('Campaign end must be later than its start.');
-  const cfg={enabled:$('promoEnabled').checked,title:$('promoTitle').value.trim(),text:$('promoText').value.trim(),button:$('promoButton').value.trim(),link:$('promoLink').value.trim(),image,startsAt,endsAt,updatedAt:new Date().toISOString()};
+  const cfg={enabled:$('promoEnabled').checked,title:$('promoTitle').value.trim(),text:$('promoText').value.trim(),button:$('promoButton').value.trim(),link:$('promoLink').value.trim(),image};
   if(cfg.enabled&&!cfg.title&&!cfg.text&&!cfg.image)throw new Error('Add a title, message, or image before enabling the popup.');
   const {error}=await sb.from('store_settings').upsert({key:'promotion_popup',value:JSON.stringify(cfg)},{onConflict:'key'});if(error)throw error;
   if(image){$('promoImagePreview').src=image;$('promoImagePreview').dataset.url=image;$('promoImagePreview').style.display='block'}
-  $('promoMessage').textContent=cfg.enabled?'Popup saved and enabled.':'Popup saved and disabled.';if(cfg.enabled&&cfg.startsAt&&new Date(cfg.startsAt)>new Date())$('promoMessage').textContent='Campaign saved. It will start automatically at the scheduled time.';
+  $('promoMessage').textContent=cfg.enabled?'Popup saved and enabled.':'Popup saved and disabled.';
  }catch(e){message.textContent='Save failed: '+(e.message||e)}finally{button.disabled=false;button.textContent='SAVE POPUP'}
 });
 
@@ -746,3 +745,27 @@ $('saveSiteBranding')?.addEventListener('click',async()=>{
 });
 loadSiteBranding();
 
+
+
+// GitHub-only Web Push admin controls. Delivery is performed by the Supabase Edge Function.
+async function callPushFunction(body){
+ const {data,error}=await sb.functions.invoke('push-notifications',{body});
+ if(error)throw error;
+ if(data?.error)throw new Error(data.error);
+ return data||{};
+}
+async function loadPushStatus(){
+ const message=$('pushAdminMessage');if(!message)return;
+ try{const data=await callPushFunction({action:'status'});$('pushSubscriberCount').textContent=String(data.subscribers??0);$('pushServiceStatus').textContent=data.configured?'Ready':'Setup required';message.textContent=data.configured?'Push service connected. Subscribers are from the GitHub storefront only.':'Add VAPID secrets and deploy the Edge Function to activate push.';}
+ catch(e){$('pushSubscriberCount').textContent='—';$('pushServiceStatus').textContent='Not connected';message.textContent='Push service is not deployed yet: '+(e.message||e);}
+}
+$('refreshPushStatus')?.addEventListener('click',loadPushStatus);
+$('sendPushNotification')?.addEventListener('click',async()=>{
+ const button=$('sendPushNotification'),message=$('pushAdminMessage');
+ const title=$('pushTitle').value.trim(),body=$('pushBody').value.trim(),url=$('pushUrl').value.trim()||'./';
+ if(!title||!body){message.textContent='Enter both a title and message first.';return;}
+ button.disabled=true;button.textContent='SENDING…';message.textContent='Sending push notification…';
+ try{const data=await callPushFunction({action:'send',title,body,url});message.textContent=`Sent: ${data.sent||0} · Failed/expired: ${data.failed||0}`;await loadPushStatus();}
+ catch(e){message.textContent='Could not send: '+(e.message||e);}
+ finally{button.disabled=false;button.textContent='SEND TO SUBSCRIBERS';}
+});
