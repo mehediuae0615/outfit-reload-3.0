@@ -18,16 +18,30 @@
    if(!parent||/^(SCRIPT|STYLE|TEXTAREA|INPUT|NOSCRIPT)$/.test(parent.tagName))return;
    const next=replaceBrand(node.nodeValue,name);if(next!==node.nodeValue)node.nodeValue=next;
   });
+  // Keep the small collection descriptor, but remove the old hard-coded version
+  // because the configured store name may already contain its own version.
+  document.querySelectorAll('.brand small, .ca-brand small').forEach(el=>{
+   el.textContent=el.textContent.replace(/^\\s*\\d+(?:\\.\\d+)?\\s*[·|—-]\\s*/,'');
+  });
   document.querySelectorAll('title,meta[content], [alt], [title], [aria-label]').forEach(el=>{
    if(el.tagName==='TITLE'){el.textContent=replaceBrand(el.textContent,name);return;}
    ['content','alt','title','aria-label'].forEach(attr=>{if(el.hasAttribute(attr)){const v=el.getAttribute(attr),n=replaceBrand(v,name);if(n!==v)el.setAttribute(attr,n)}});
   });
   document.querySelectorAll('script[type="application/ld+json"]').forEach(el=>{el.textContent=replaceBrand(el.textContent,name)});
-  document.querySelectorAll('.brand-mark').forEach(mark=>{
+  // Store logo locations vary slightly between older storefront pages.
+  // Never replace the bKash payment-guide mark: that belongs to bKash, not the store.
+  document.querySelectorAll('.brand-mark, .ca-mark, .mark').forEach(mark=>{
+   if(mark.closest('.topbar'))return;
    if(logoUrl){
-    const img=document.createElement('img');img.src=logoUrl;img.alt=name+' logo';img.loading='eager';img.decoding='async';img.style.cssText='display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;padding:4px';
-    mark.replaceChildren(img);mark.setAttribute('aria-label',name+' logo');
-   }else{mark.textContent=logoText;mark.removeAttribute('aria-label')}
+    const img=document.createElement('img');
+    img.src=logoUrl;img.alt=name+' logo';img.loading='eager';img.decoding='async';
+    img.style.cssText='display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;padding:4px';
+    mark.replaceChildren(img);
+    mark.setAttribute('aria-label',name+' logo');
+   }else{
+    mark.textContent=logoText;
+    mark.setAttribute('aria-label',name+' logo');
+   }
   });
   document.documentElement.setAttribute('data-store-brand',name);
  }
