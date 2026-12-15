@@ -10,7 +10,9 @@
    const {data,error}=await client.from('store_settings').select('value').eq('key','promotion_popup').maybeSingle();
    if(error||!data?.value)return;let c;try{c=JSON.parse(data.value)}catch{return}
    if(!c.enabled)return;
-   const sessionKey='or_promo_closed_'+(c.updated_at||c.title||'campaign');
+   const now=Date.now(),start=c.startsAt?new Date(c.startsAt).getTime():0,end=c.endsAt?new Date(c.endsAt).getTime():Infinity;
+   if((start&&now<start)||(end!==Infinity&&now>end))return;
+   const sessionKey='or_promo_closed_'+(c.updatedAt||c.title||'campaign');
    try{if(sessionStorage.getItem(sessionKey))return}catch{}
    const overlay=document.createElement('div');overlay.className='or-promo-overlay';overlay.setAttribute('role','presentation');
    const panel=document.createElement('section');panel.className='or-promo-panel';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',c.title||'Promotion');

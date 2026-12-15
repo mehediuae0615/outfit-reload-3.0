@@ -157,7 +157,7 @@ async function loadPromoPopup(){
  const {data,error}=await sb.from('store_settings').select('value').eq('key','promotion_popup').maybeSingle();
  if(error){$('promoMessage').textContent='Could not load popup: '+error.message;return}
  let c={};try{c=JSON.parse(data?.value||'{}')}catch{}
- $('promoTitle').value=c.title||'';$('promoText').value=c.text||'';$('promoButton').value=c.button||'';$('promoLink').value=c.link||'';$('promoEnabled').checked=c.enabled===true;
+ $('promoTitle').value=c.title||'';$('promoText').value=c.text||'';$('promoButton').value=c.button||'';$('promoLink').value=c.link||'';$('promoEnabled').checked=c.enabled===true;$('promoStartsAt').value=c.startsAt||'';$('promoEndsAt').value=c.endsAt||'';
  if(c.image){$('promoImagePreview').src=c.image;$('promoImagePreview').dataset.url=c.image;$('promoImagePreview').style.display='block'}
  $('promoMessage').textContent=data?'Saved popup settings loaded.':'No popup configured yet.';
 }
@@ -170,11 +170,12 @@ $('savePromoPopup')?.addEventListener('click',async()=>{
    const {error:upErr}=await sb.storage.from('promotion-popup').upload(path,file,{upsert:true,contentType:file.type});if(upErr)throw upErr;
    image=sb.storage.from('promotion-popup').getPublicUrl(path).data.publicUrl;
   }
-  const cfg={enabled:$('promoEnabled').checked,title:$('promoTitle').value.trim(),text:$('promoText').value.trim(),button:$('promoButton').value.trim(),link:$('promoLink').value.trim(),image};
+  const startsAt=$('promoStartsAt').value,endsAt=$('promoEndsAt').value;if(startsAt&&endsAt&&new Date(endsAt)<=new Date(startsAt))throw new Error('Campaign end must be later than its start.');
+  const cfg={enabled:$('promoEnabled').checked,title:$('promoTitle').value.trim(),text:$('promoText').value.trim(),button:$('promoButton').value.trim(),link:$('promoLink').value.trim(),image,startsAt,endsAt,updatedAt:new Date().toISOString()};
   if(cfg.enabled&&!cfg.title&&!cfg.text&&!cfg.image)throw new Error('Add a title, message, or image before enabling the popup.');
   const {error}=await sb.from('store_settings').upsert({key:'promotion_popup',value:JSON.stringify(cfg)},{onConflict:'key'});if(error)throw error;
   if(image){$('promoImagePreview').src=image;$('promoImagePreview').dataset.url=image;$('promoImagePreview').style.display='block'}
-  $('promoMessage').textContent=cfg.enabled?'Popup saved and enabled.':'Popup saved and disabled.';
+  $('promoMessage').textContent=cfg.enabled?'Popup saved and enabled.':'Popup saved and disabled.';if(cfg.enabled&&cfg.startsAt&&new Date(cfg.startsAt)>new Date())$('promoMessage').textContent='Campaign saved. It will start automatically at the scheduled time.';
  }catch(e){message.textContent='Save failed: '+(e.message||e)}finally{button.disabled=false;button.textContent='SAVE POPUP'}
 });
 

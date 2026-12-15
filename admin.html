@@ -109,6 +109,8 @@
 <label>Button link<input id="promoLink" type="url" placeholder="https://… or product.html"></label>
 <label>Popup image (upload)<input id="promoImageFile" type="file" accept="image/*"></label>
 <label style="grid-column:1/-1">Popup message<textarea id="promoText" rows="3" maxlength="300" placeholder="Write your offer or announcement…"></textarea></label>
+<label>Campaign starts (optional)<input id="promoStartsAt" type="datetime-local"></label>
+<label>Campaign ends (optional)<input id="promoEndsAt" type="datetime-local"></label>
 </div><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px"><img id="promoImagePreview" alt="Popup image preview" style="display:none;width:110px;height:75px;object-fit:cover;border:1px solid #ddd3c9;border-radius:6px"><label style="display:flex;align-items:center;gap:8px;font-weight:700"><input id="promoEnabled" type="checkbox" style="width:20px;height:20px"> Enable promotional popup</label><button class="btn btn-dark" id="savePromoPopup" type="button">SAVE POPUP</button></div><p class="helper" id="promoMessage" role="status">Loading popup settings…</p></div>
 </section>
 <section class="admin-panel" id="bulkSale">
