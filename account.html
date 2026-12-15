@@ -6,31 +6,24 @@
   <title>My Account | Outfit Reload 3.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="customer-account.css?v=20261214-authfix1">
+  <link rel="stylesheet" href="customer-account.css?v=20261215-password-recovery">
 <script src="promotion-popup.js?v=20261123-1" defer></script><link rel="stylesheet" href="storefront-theme.css?v=20261211"></head>
 <body>
 <header class="ca-header"><a class="ca-brand" href="index.html"><span class="ca-mark">OR</span><span>OUTFIT RELOAD <small>3.0 · MEN'S COLLECTION</small></span></a><a class="ca-back" href="index.html">← Back to store</a></header>
 <main class="ca-shell">
-<section class="ca-card ca-auth-card ca-auth-loading" id="authLoading" aria-live="polite">
-  <span class="ca-loading-spinner" aria-hidden="true"></span>
-  <h1>Checking your account…</h1>
-  <p class="ca-intro">Please wait while we securely restore your session.</p>
-</section>
-<section class="ca-card ca-auth-card" id="authPanel" hidden>
+<section class="ca-card ca-auth-card" id="authPanel">
   <p class="ca-eyebrow">OUTFIT RELOAD 3.0 · CUSTOMER ACCOUNT</p><h1 id="authTitle">Welcome back.</h1><p class="ca-intro" id="authIntro">Sign in to view your orders and manage your details.</p>
   <div class="ca-tabs" role="tablist" aria-label="Account options"><button type="button" class="active" id="loginTab">Sign in</button><button type="button" id="signupTab">Create account</button></div>
-  <form id="loginForm" class="ca-form"><label>Email address<input name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label><label>Password<span class="ca-password-field"><input id="loginPassword" name="password" type="password" autocomplete="current-password" required minlength="6" placeholder="Your password"><button class="ca-password-toggle" type="button" data-password-toggle="loginPassword" aria-label="Show password" aria-pressed="false">SHOW</button></span></label><button class="ca-primary" type="submit" id="loginButton">SIGN IN ↗</button><button class="ca-text-button" type="button" id="forgotButton">Forgot password?</button></form>
-  <form id="signupForm" class="ca-form" hidden><label>Full name<input name="full_name" autocomplete="name" required minlength="2" maxlength="100" placeholder="Your full name"></label><label>Email address<input name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label><label>Password<span class="ca-password-field"><input id="signupPassword" name="password" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters"><button class="ca-password-toggle" type="button" data-password-toggle="signupPassword" aria-label="Show password" aria-pressed="false">SHOW</button></span></label><label>Confirm password<span class="ca-password-field"><input id="signupConfirmPassword" name="confirm_password" type="password" autocomplete="new-password" required minlength="8" placeholder="Enter password again"><button class="ca-password-toggle" type="button" data-password-toggle="signupConfirmPassword" aria-label="Show confirm password" aria-pressed="false">SHOW</button></span></label><button class="ca-primary" type="submit" id="signupButton">CREATE ACCOUNT ↗</button></form>
-  <section id="passwordResetPanel" class="ca-reset-panel" hidden>
+  <form id="loginForm" class="ca-form"><label>Email address<input name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label><label>Password<input name="password" type="password" autocomplete="current-password" required minlength="6" placeholder="Your password"></label><button class="ca-primary" type="submit" id="loginButton">SIGN IN ↗</button><button class="ca-text-button" type="button" id="forgotButton">Forgot password?</button></form>
+  <form id="signupForm" class="ca-form" hidden><label>Full name<input name="full_name" autocomplete="name" required minlength="2" maxlength="100" placeholder="Your full name"></label><label>Email address<input name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label><label>Password<input name="password" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters"></label><label>Confirm password<input name="confirm_password" type="password" autocomplete="new-password" required minlength="8" placeholder="Enter password again"></label><button class="ca-primary" type="submit" id="signupButton">CREATE ACCOUNT ↗</button></form>
+  <form id="recoveryForm" class="ca-form" hidden novalidate>
+    <p class="ca-eyebrow">SECURE ACCOUNT RECOVERY</p>
     <h2>Choose a new password</h2>
-    <p class="ca-muted">Your reset link is verified. Enter a new password for your account.</p>
-    <form id="passwordResetForm" class="ca-form">
-      <label>New password<span class="ca-password-field"><input id="resetPassword" name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters"><button class="ca-password-toggle" type="button" data-password-toggle="resetPassword" aria-label="Show new password" aria-pressed="false">SHOW</button></span></label>
-      <label>Confirm new password<span class="ca-password-field"><input id="resetConfirmPassword" name="confirm_password" type="password" autocomplete="new-password" minlength="8" required placeholder="Enter it again"><button class="ca-password-toggle" type="button" data-password-toggle="resetConfirmPassword" aria-label="Show confirm password" aria-pressed="false">SHOW</button></span></label>
-      <button class="ca-primary" type="submit" id="resetPasswordButton">UPDATE PASSWORD</button>
-      <button class="ca-text-button" type="button" id="cancelPasswordReset">Back to sign in</button>
-    </form>
-  </section>
+    <label>New password<input name="new_password" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters"></label>
+    <label>Confirm new password<input name="confirm_new_password" type="password" autocomplete="new-password" required minlength="8" placeholder="Enter it again"></label>
+    <button class="ca-primary" type="submit" id="recoveryButton">UPDATE PASSWORD ↗</button>
+    <button class="ca-text-button" type="button" id="cancelRecoveryButton">Back to sign in</button>
+  </form>
   <p class="ca-message" id="authMessage" role="status" aria-live="polite"></p><p class="ca-footnote">Free email and password account. No paid SMS or OTP is required.</p>
 </section>
 <section class="ca-card ca-dashboard" id="dashboardPanel" hidden>
@@ -63,7 +56,7 @@
 <nav class="ca-mobile-nav" aria-label="Main navigation"><a href="index.html"><span>⌂</span>Home</a><a href="wishlist.html"><span>♡</span>Wishlist</a><a href="index.html?openBag=1"><span>🛒</span>Cart</a><a href="#ordersSection"><span>▤</span>Orders</a><a class="active" href="#profileSection"><span>♙</span>Profile</a></nav>
 <div class="ca-modal-backdrop" id="orderDetailModal" hidden><section class="ca-order-modal" role="dialog" aria-modal="true" aria-labelledby="orderDetailTitle"><button type="button" class="ca-modal-close" id="closeOrderDetail" aria-label="Close">×</button><p class="ca-eyebrow">OUTFIT RELOAD 3.0 · ORDER DETAILS</p><h2 id="orderDetailTitle">Order details</h2><div id="orderDetailContent"></div></section></div>
 <footer class="ca-footer">© 2026 OUTFIT RELOAD 3.0 · BANGLADESH</footer>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="customer-account.js?v=20261214-authfix1"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="customer-account.js?v=20261215-password-recovery"></script>
 <script src="visitor-tracker.js?or-site=github"></script>
 
 <script src="site-branding.js?v=20261210-2" defer></script>
