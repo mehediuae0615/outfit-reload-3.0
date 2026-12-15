@@ -2,11 +2,12 @@
   const sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
   const $ = id => document.getElementById(id);
   const authPanel = $('authPanel'), dashboardPanel = $('dashboardPanel');
-  let currentUser = null, currentOrders = [], wishlistBusy = false, activeOrderId = null, recoveryMode = false;
+  let currentUser = null, currentOrders = [], wishlistBusy = false, activeOrderId = null;
   const AVATAR_BUCKET = 'customer-avatars';
   function message(id, text, type = '') { const el=$(id); if(el){el.textContent=text||'';el.className='ca-message'+(type?' '+type:'');} }
   function setBusy(button,busy,label){if(!button)return;button.disabled=busy;if(busy)button.dataset.originalLabel=button.textContent;button.textContent=busy?label:(button.dataset.originalLabel||label);}
-  function showAuth(mode='login'){recoveryMode=false;authPanel.hidden=false;dashboardPanel.hidden=true;$('loginForm').hidden=mode!=='login';$('signupForm').hidden=mode!=='signup';$('recoveryForm').hidden=true;$('loginTab').hidden=false;$('signupTab').hidden=false;$('loginTab').classList.toggle('active',mode==='login');$('signupTab').classList.toggle('active',mode==='signup');$('authTitle').textContent=mode==='signup'?'Create your account.':'Welcome back.';$('authIntro').textContent=mode==='signup'?'Create a free account to keep your orders together.':'Sign in to view your orders and manage your details.';message('authMessage','');}
+  function showAuth(mode='login'){authPanel.hidden=false;dashboardPanel.hidden=true;$('loginForm').hidden=mode!=='login';$('signupForm').hidden=mode!=='signup';$('recoveryForm').hidden=true;$('loginTab').classList.toggle('active',mode==='login');$('signupTab').classList.toggle('active',mode==='signup');$('loginTab').hidden=false;$('signupTab').hidden=false;$('authTitle').textContent=mode==='signup'?'Create your account.':'Welcome back.';$('authIntro').textContent=mode==='signup'?'Create a free account to keep your orders together.':'Sign in to view your orders and manage your details.';message('authMessage','');}
+  function showRecovery(){authPanel.hidden=false;dashboardPanel.hidden=true;$('loginForm').hidden=true;$('signupForm').hidden=true;$('recoveryForm').hidden=false;$('loginTab').hidden=true;$('signupTab').hidden=true;$('authTitle').textContent='Choose a new password.';$('authIntro').textContent='Your recovery link is verified. Create a new password for your account.';message('authMessage','');window.scrollTo({top:0,behavior:'smooth'});}
   function showDashboard(){authPanel.hidden=true;dashboardPanel.hidden=false;}
   function money(value){return '৳ '+Number(value||0).toLocaleString('en-BD');}
   function safe(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -15,46 +16,9 @@
   $('loginTab').addEventListener('click',()=>showAuth('login'));$('signupTab').addEventListener('click',()=>showAuth('signup'));
   $('signupForm').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget,v=Object.fromEntries(new FormData(form).entries()),button=$('signupButton');if(v.password!==v.confirm_password){message('authMessage','Your passwords do not match.','error');return;}if(v.password.length<8){message('authMessage','Use a password with at least 8 characters.','error');return;}setBusy(button,true,'CREATING ACCOUNT…');message('authMessage','');try{const {data,error}=await sb.auth.signUp({email:v.email.trim(),password:v.password,options:{emailRedirectTo:window.location.href,data:{full_name:v.full_name.trim()}}});if(error)throw error;if(data.user&&data.session){const {error:e}=await sb.from('customer_profiles').update({full_name:v.full_name.trim()}).eq('id',data.user.id);if(e)throw e;message('authMessage','Your account is ready. Opening your dashboard…','success');await loadAccount(data.user);}else{form.reset();showAuth('login');message('authMessage','Account created. Please confirm your email, then sign in.','success');}}catch(e){message('authMessage',e.message||'Could not create your account.','error');}finally{setBusy(button,false,'CREATE ACCOUNT ↗');}});
   $('loginForm').addEventListener('submit',async event=>{event.preventDefault();const v=Object.fromEntries(new FormData(event.currentTarget).entries()),button=$('loginButton');setBusy(button,true,'SIGNING IN…');message('authMessage','');try{const {data,error}=await sb.auth.signInWithPassword({email:v.email.trim(),password:v.password});if(error)throw error;await loadAccount(data.user);}catch(e){message('authMessage',e.message||'Could not sign in.','error');}finally{setBusy(button,false,'SIGN IN ↗');}});
-  $('forgotButton').addEventListener('click',async()=>{
-    const email=$('loginForm').elements.email.value.trim();
-    if(!email){message('authMessage','Enter your email address first, then choose Forgot password.','error');return;}
-    const button=$('forgotButton');button.disabled=true;button.textContent='SENDING…';
-    try{
-      const redirectTo=window.location.origin+window.location.pathname;
-      const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo});
-      if(error)throw error;
-      message('authMessage','If an account exists for this email, a password reset link has been sent. Check Inbox and Spam.','success');
-    }catch(e){message('authMessage',e.message||'Could not send the reset email.','error');}
-    finally{button.disabled=false;button.textContent='Forgot password?';}
-  });
-  function showRecoveryForm(){
-    recoveryMode=true;currentUser=null;authPanel.hidden=false;dashboardPanel.hidden=true;
-    $('loginForm').hidden=true;$('signupForm').hidden=true;$('recoveryForm').hidden=false;
-    $('loginTab').hidden=true;$('signupTab').hidden=true;
-    $('authTitle').textContent='Create a new password.';
-    $('authIntro').textContent='Your recovery link is verified. Choose a new password for your account.';
-    message('authMessage','');
-    window.scrollTo({top:0,behavior:'smooth'});
-  }
-  $('cancelRecoveryButton').addEventListener('click',async()=>{
-    recoveryMode=false;await sb.auth.signOut();showAuth('login');
-  });
-  $('recoveryForm').addEventListener('submit',async event=>{
-    event.preventDefault();
-    const form=event.currentTarget,values=Object.fromEntries(new FormData(form).entries());
-    const button=$('recoveryButton');
-    if(values.new_password.length<8){message('authMessage','Use a password with at least 8 characters.','error');return;}
-    if(values.new_password!==values.confirm_new_password){message('authMessage','The passwords do not match.','error');return;}
-    setBusy(button,true,'UPDATING PASSWORD…');message('authMessage','');
-    try{
-      const {error}=await sb.auth.updateUser({password:values.new_password});
-      if(error)throw error;
-      form.reset();recoveryMode=false;
-      await sb.auth.signOut();showAuth('login');
-      message('authMessage','Password updated successfully. Please sign in with your new password.','success');
-    }catch(e){message('authMessage',e.message||'Could not update your password. Please request a fresh reset email.','error');}
-    finally{setBusy(button,false,'UPDATE PASSWORD ↗');}
-  });
+  $('forgotButton').addEventListener('click',async()=>{const email=$('loginForm').elements.email.value.trim(),button=$('forgotButton');if(!email){message('authMessage','Enter your email address first, then choose Forgot password.','error');return;}button.disabled=true;message('authMessage','Sending password reset email…');try{const redirectTo=window.location.origin+window.location.pathname;const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo});if(error)throw error;message('authMessage','If an account exists for this email, a password reset link has been sent. Check Inbox and Spam.','success');}catch(e){message('authMessage',e.message||'Could not send the reset email.','error');}finally{button.disabled=false;}});
+  $('cancelRecoveryButton').addEventListener('click',async()=>{await sb.auth.signOut();showAuth('login');});
+  $('recoveryForm').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget,v=Object.fromEntries(new FormData(form).entries()),button=$('recoveryButton');if(v.new_password.length<8){message('authMessage','Use a password with at least 8 characters.','error');return;}if(v.new_password!==v.confirm_new_password){message('authMessage','Your passwords do not match.','error');return;}setBusy(button,true,'UPDATING PASSWORD…');message('authMessage','');try{const {data,error}=await sb.auth.updateUser({password:v.new_password});if(error)throw error;form.reset();message('authMessage','Password updated successfully. You can now sign in with your new password.','success');await sb.auth.signOut();showAuth('login');message('authMessage','Password updated successfully. Please sign in with your new password.','success');}catch(e){message('authMessage',e.message||'Could not update your password. Request a new recovery email and try again.','error');}finally{setBusy(button,false,'UPDATE PASSWORD ↗');}});
   async function loadAccount(user){currentUser=user;const {data:profile,error}=await sb.from('customer_profiles').select('id,email,full_name,phone,address,is_enabled,disable_reason').eq('id',user.id).maybeSingle();if(error)throw error;if(profile&&profile.is_enabled===false){await sb.auth.signOut();currentUser=null;showAuth('login');message('authMessage',profile.disable_reason?'Your account has been disabled.\nReason: '+profile.disable_reason:'This customer account is currently disabled. Please contact the store.','error');$('authMessage').style.whiteSpace='pre-wrap';return;}if(!profile)throw new Error('Your customer profile is not ready yet. Please contact the store for help.');const name=profile.full_name||user.user_metadata?.full_name||user.email||'Customer';showDashboard();$('welcomeName').textContent='Welcome back, '+name.split(' ')[0]+'.';$('accountEmail').textContent=user.email||'';updateAvatar(user.user_metadata?.avatar_url,name);const f=$('profileForm');f.elements.full_name.value=profile.full_name||user.user_metadata?.full_name||'';f.elements.phone.value=profile.phone||'';f.elements.address.value=profile.address||'';await Promise.all([loadOrders(),loadWishlist(),loadLoyalty()]);}
   $('profileForm').addEventListener('submit',async event=>{event.preventDefault();if(!currentUser)return;const f=event.currentTarget,v=Object.fromEntries(new FormData(f).entries()),b=$('saveProfileButton');setBusy(b,true,'SAVING…');message('profileMessage','');try{const {error}=await sb.from('customer_profiles').update({full_name:v.full_name.trim(),phone:v.phone.trim()||null,address:v.address.trim()||null}).eq('id',currentUser.id);if(error)throw error;const {error:metaError}=await sb.auth.updateUser({data:{full_name:v.full_name.trim()}});if(metaError)console.warn('Could not update auth display metadata:',metaError);message('profileMessage','Your details have been saved.','success');$('welcomeName').textContent='Welcome, '+v.full_name.trim().split(' ')[0]+'.';updateAvatar(currentUser.user_metadata?.avatar_url,v.full_name);}catch(e){message('profileMessage',e.message||'Could not save your details.','error');}finally{setBusy(b,false,'SAVE DETAILS');}});
   // Personal Details accordion: closed by default; only opens after a deliberate click.
@@ -106,6 +70,9 @@
   $('refreshOrdersButton').addEventListener('click',loadOrders);window.setInterval(()=>{if(currentUser)loadOrders();},60000);$('refreshWishlistButton').addEventListener('click',loadWishlist);window.addEventListener('storage',e=>{if(e.key==='or_wishlist')loadWishlist();});
   document.querySelector('.ca-mobile-nav').addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;if((a.hash==='#ordersSection'||a.hash==='#profileSection'||a.hash==='#wishlistSection')&&!currentUser){e.preventDefault();showAuth('login');window.scrollTo({top:0,behavior:'smooth'});message('authMessage','Please sign in to view your account.','error');}});
   $('signOutButton').addEventListener('click',async()=>{const {error}=await sb.auth.signOut();if(error){message('profileMessage',error.message,'error');return;}currentUser=null;showAuth('login');});
-  sb.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){showRecoveryForm();return;}if(recoveryMode)return;if(session?.user&&!currentUser){Promise.resolve().then(()=>loadAccount(session.user)).catch(e=>{showAuth('login');message('authMessage',e.message||'Could not load your account.','error');});}else if(!session?.user){currentUser=null;showAuth('login');}});
+  let recoveryMode=false;
+  sb.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){recoveryMode=true;showRecovery();return;}if(recoveryMode)return;if(session?.user&&!currentUser){queueMicrotask(async()=>{try{await loadAccount(session.user);}catch(e){showAuth('login');message('authMessage',e.message||'Could not load your account.','error');}});}else if(!session?.user){currentUser=null;showAuth('login');}});
+  // Supabase may return the recovery token in the URL before the auth event callback runs.
+  if(/(?:^|[&#])type=recovery(?:&|$)/i.test(location.hash)){recoveryMode=true;showRecovery();}
   sb.auth.getSession().then(({data,error})=>{if(recoveryMode)return;if(error){showAuth('login');message('authMessage',error.message,'error');}else if(data.session?.user){loadAccount(data.session.user).catch(e=>{showAuth('login');message('authMessage',e.message||'Could not load your account.','error');});}else showAuth('login');});
 })();
