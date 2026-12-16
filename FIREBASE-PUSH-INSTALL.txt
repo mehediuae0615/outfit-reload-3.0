@@ -1,0 +1,9 @@
+OUTFIT RELOAD 3.0 - FIREBASE PUSH UPDATE
+
+Upload/replace these root files on GitHub Pages: index.html, admin.html, admin.js, push-client.js, firebase-messaging-sw.js. Keep config.js and the existing firebase-push Edge Function. Do not upload any service-account JSON or private key.
+
+IMPORTANT BACKEND FIX REQUIRED BEFORE CUSTOMER SUBSCRIBE: the deployed firebase-push function currently uses withSupabase({auth:'user'}) for all actions. That blocks guest customers because subscribe is called with the public anon key. Update the function so subscribe is safely public (validate token string and upsert only the token), while send remains authenticated and checks admin_users. Also check push_notifications_enabled server-side before sending.
+
+iOS: iOS/iPadOS 16.4+ requires adding the GitHub Pages site to Home Screen, then opening the installed app and tapping the enable button. Notification permission must be requested from that button.
+
+The Firebase client config and VAPID key are public web-app values. Never publish FIREBASE_SERVICE_ACCOUNT_JSON or its private key. Blogger is excluded by hostname check.

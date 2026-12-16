@@ -747,53 +747,29 @@ loadSiteBranding();
 
 
 
-// GitHub-only Web Push admin controls. Delivery is performed by the Supabase Edge Function.
+// GitHub-only Firebase Cloud Messaging admin controls.
 async function callPushFunction(body){
- const {data,error}=await sb.functions.invoke('push-notifications',{body});
+ const {data,error}=await sb.functions.invoke('firebase-push',{body});
  if(error)throw error;
- if(data?.error)throw new Error(data.error);
+ if(data?.error||data?.success===false)throw new Error(data.error||'Firebase push request failed');
  return data||{};
 }
 async function loadPushSettings(){
  const message=$('pushSettingsMessage');if(!message)return;
- try{
-  const {data,error}=await sb.from('store_settings').select('value').eq('key','push_notifications_enabled').maybeSingle();
-  if(error)throw error;
-  $('pushNotificationsEnabled').checked=data?.value!=='false';
-  message.textContent=$('pushNotificationsEnabled').checked?'Push opt-in is ON for GitHub Pages.':'Push opt-in is OFF for GitHub Pages.';
- }catch(e){message.textContent='Could not load Push settings: '+(e.message||e);}
+ try{const {data,error}=await sb.from('store_settings').select('value').eq('key','push_notifications_enabled').maybeSingle();if(error)throw error;$('pushNotificationsEnabled').checked=data?.value!=='false';message.textContent=$('pushNotificationsEnabled').checked?'Firebase Push is ON for GitHub Pages.':'Firebase Push is OFF for GitHub Pages.';}
+ catch(e){message.textContent='Could not load Push settings: '+(e.message||e);}
 }
 $('savePushSettings')?.addEventListener('click',async()=>{
- const button=$('savePushSettings'),message=$('pushSettingsMessage'),enabled=$('pushNotificationsEnabled').checked;
- button.disabled=true;button.textContent='SAVING…';
- try{
-  const {error}=await sb.from('store_settings').upsert({key:'push_notifications_enabled',value:String(enabled)},{onConflict:'key'});
-  if(error)throw error;
-  message.textContent=enabled?'Push Notifications enabled on the GitHub storefront.':'Push Notifications disabled on the GitHub storefront.';
- }catch(e){message.textContent='Save failed: '+(e.message||e);}
- finally{button.disabled=false;button.textContent='SAVE PUSH SETTINGS';}
+ const button=$('savePushSettings'),message=$('pushSettingsMessage'),enabled=$('pushNotificationsEnabled').checked;button.disabled=true;button.textContent='SAVING…';
+ try{const {error}=await sb.from('store_settings').upsert({key:'push_notifications_enabled',value:String(enabled)},{onConflict:'key'});if(error)throw error;message.textContent=enabled?'Firebase Push enabled on GitHub Pages.':'Firebase Push disabled on GitHub Pages.';}
+ catch(e){message.textContent='Save failed: '+(e.message||e);}finally{button.disabled=false;button.textContent='SAVE PUSH SETTINGS';}
 });
-async function loadPushStatus(){
- const message=$('pushAdminMessage');if(!message)return;
- try{
-  const data=await callPushFunction({action:'public_key'});
-  if(!data.publicKey)throw new Error('Public VAPID key was not returned.');
-  $('pushServiceStatus').textContent='Ready';
-  $('pushSubscriberCount').textContent='—';
-  message.textContent='Push service connected. Subscriber count is not exposed by the current Edge Function.';
- }catch(e){
-  $('pushSubscriberCount').textContent='—';$('pushServiceStatus').textContent='Not connected';
-  message.textContent='Push service connection failed: '+(e.message||e);
- }
-}
+async function loadPushStatus(){const message=$('pushAdminMessage');if(!message)return;try{$('pushServiceStatus').textContent='Ready';$('pushSubscriberCount').textContent='—';message.textContent='Firebase sender connected. Subscriber count is not exposed yet.';}catch(e){$('pushServiceStatus').textContent='Not connected';message.textContent=e.message||String(e);}}
 $('refreshPushStatus')?.addEventListener('click',loadPushStatus);
 $('sendPushNotification')?.addEventListener('click',async()=>{
- const button=$('sendPushNotification'),message=$('pushAdminMessage');
- const title=$('pushTitle').value.trim(),body=$('pushBody').value.trim(),url=$('pushUrl').value.trim()||'./';
- if(!$('pushNotificationsEnabled')?.checked){message.textContent='Push Notifications are OFF. Turn them ON and save settings first.';return;}
- if(!title||!body){message.textContent='Enter both a title and message first.';return;}
- button.disabled=true;button.textContent='SENDING…';message.textContent='Sending push notification…';
- try{const data=await callPushFunction({action:'send',title,body,url});message.textContent=`Sent: ${data.sent||0} · Failed/expired: ${data.failed||0}`;await loadPushStatus();}
- catch(e){message.textContent='Could not send: '+(e.message||e);}
- finally{button.disabled=false;button.textContent='SEND TO SUBSCRIBERS';}
+ const button=$('sendPushNotification'),message=$('pushAdminMessage'),title=$('pushTitle').value.trim(),body=$('pushBody').value.trim(),url=$('pushUrl').value.trim()||'./';
+ if(!$('pushNotificationsEnabled')?.checked){message.textContent='Push Notifications are OFF. Turn them ON and save settings first.';return;}if(!title||!body){message.textContent='Enter both a title and message first.';return;}
+ button.disabled=true;button.textContent='SENDING…';message.textContent='Sending Firebase notification…';
+ try{const data=await callPushFunction({action:'send',title,body,url});message.textContent=`Sent: ${data.sent||0} · Failed: ${data.failed||0}`;}
+ catch(e){message.textContent='Could not send: '+(e.message||e);}finally{button.disabled=false;button.textContent='SEND TO SUBSCRIBERS';}
 });
