@@ -5,6 +5,30 @@ let editingId=null, existingImages=[], currentBulkPercent=0;
 function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function splitList(v){return [...new Set(String(v||'').split(',').map(x=>x.trim()).filter(Boolean))]}
 
+// Compress admin-uploaded images before sending them to Supabase Storage.
+// Keeps originals untouched; uploads optimized WebP copies.
+async function optimizeStoreImage(file, maxWidth=1400, maxHeight=1400, quality=0.82){
+ if(!file || !file.type?.startsWith('image/')) throw new Error('Please select a valid image.');
+ if(file.type==='image/gif' || file.type==='image/svg+xml') return file;
+ const bitmap=await createImageBitmap(file);
+ const scale=Math.min(1,maxWidth/bitmap.width,maxHeight/bitmap.height);
+ const width=Math.max(1,Math.round(bitmap.width*scale));
+ const height=Math.max(1,Math.round(bitmap.height*scale));
+ const canvas=document.createElement('canvas');
+ canvas.width=width;canvas.height=height;
+ const ctx=canvas.getContext('2d',{alpha:false});
+ ctx.fillStyle='#ffffff';ctx.fillRect(0,0,width,height);
+ ctx.drawImage(bitmap,0,0,width,height);
+ bitmap.close?.();
+ const blob=await new Promise((resolve,reject)=>{
+  canvas.toBlob(value=>value?resolve(value):reject(new Error('Image compression failed.')),'image/webp',quality);
+ });
+ if(blob.size>=file.size && file.type==='image/webp') return file;
+ const base=(file.name||'image').replace(/\.[^.]+$/,'').replace(/[^a-z0-9_-]/gi,'-')||'image';
+ return new File([blob],base+'.webp',{type:'image/webp',lastModified:Date.now()});
+}
+
+
 const CATEGORY_FIELDS={
  'Shirts':[{key:'fit',label:'Fit',placeholder:'Regular / Slim / Oversized'},{key:'sleeve_type',label:'Sleeve Type',placeholder:'Full Sleeve / Half Sleeve'},{key:'collar_type',label:'Collar Type',placeholder:'Oxford / Spread / Button-down'}],
  'Pants':[{key:'fit',label:'Fit',placeholder:'Slim / Regular / Relaxed'},{key:'waist_type',label:'Waist Type',placeholder:'Mid Rise / High Rise'},{key:'length',label:'Length',placeholder:'Full Length / Cropped'}],
@@ -83,7 +107,7 @@ $('productForm').addEventListener('submit',async e=>{
    if(sale_starts_at&&new Date(sale_ends_at)<=new Date(sale_starts_at))throw new Error('Flash Sale end time must be after its start time.');
   const {data:cat,error:ce}=await sb.from('categories').select('id').eq('name',category).single();if(ce)throw ce;
   const files=[...$('pImages').files], urls=[...existingImages];
-  for(const file of files){const ext=(file.name.split('.').pop()||'jpg').toLowerCase(),filePath=`${crypto.randomUUID()}.${ext}`;const {error:ue}=await sb.storage.from('product-images').upload(filePath,file,{upsert:false,contentType:file.type});if(ue)throw ue;const {data}=sb.storage.from('product-images').getPublicUrl(filePath);urls.push(data.publicUrl)}
+  for(const originalFile of files){const file=await optimizeStoreImage(originalFile,1200,1400,0.82);const filePath=`${crypto.randomUUID()}.webp`;const {error:ue}=await sb.storage.from('product-images').upload(filePath,file,{upsert:false,contentType:'image/webp'});if(ue)throw ue;const {data}=sb.storage.from('product-images').getPublicUrl(filePath);urls.push(data.publicUrl)}
   const payload={name,slug:name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+Date.now().toString().slice(-5),category_id:cat.id,price,sale_price,sale_starts_at,sale_ends_at,stock,description:$('pDescription').value.trim(),material:$('pMaterial').value.trim(),size_guide:$('pSizeGuide').value.trim(),attributes:collectCategoryAttributes(),image_urls:urls,sizes:splitList($('pSizes').value),colors:splitList($('pColors').value),new_arrival:$('pNewArrival').checked,best_seller:$('pBestSeller').checked,featured:$('pFeatured').checked,trending:$('pTrending').checked,is_active:$('pActive').checked,updated_at:new Date().toISOString()};
   if(editingId&&currentBulkPercent>0){payload.sale_price=Math.round(price*(1-currentBulkPercent/100)*100)/100;payload.sale_starts_at=null;payload.sale_ends_at=null;}
   let productId=editingId;
@@ -266,9 +290,9 @@ $('saveHomepageSlides')?.addEventListener('click',async()=>{
    if(file){
     if(!file.type.startsWith('image/'))throw new Error(`Slide ${n+1}: choose an image file.`);
     if(file.size>7*1024*1024)throw new Error(`Slide ${n+1}: image must be 7 MB or smaller.`);
-    const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
-    const path=`homepage-slides/slide-${n+1}-${Date.now()}.${ext}`;
-    const {error:uploadError}=await sb.storage.from('product-images').upload(path,file,{upsert:true,contentType:file.type});
+    const optimizedFile=await optimizeStoreImage(file,1800,1000,0.82);
+    const path=`homepage-slides/slide-${n+1}-${Date.now()}.webp`;
+    const {error:uploadError}=await sb.storage.from('product-images').upload(path,optimizedFile,{upsert:true,contentType:'image/webp'});
     if(uploadError)throw uploadError;
     image=sb.storage.from('product-images').getPublicUrl(path).data.publicUrl;
    }

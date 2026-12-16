@@ -10,7 +10,7 @@
   function render(){
     root.dataset.animation=animation;
     root.style.setProperty('--or-hero-duration',`${duration}ms`);
-    track.innerHTML=slides.map((s,n)=>`<a class="or-hero-slide${n===index?' is-active':''}" href="${safeUrl(s.link||'collections.htm')||'collections.htm'}" aria-label="${esc(s.alt||'Explore collection')}"><img src="${safeUrl(s.image)}" alt="${esc(s.alt||'Featured fashion')}" ${n===0?'fetchpriority="high"':'loading="lazy"'}></a>`).join('');
+    track.innerHTML=slides.map((s,n)=>`<a class="or-hero-slide${n===index?' is-active':''}" href="${safeUrl(s.link||'collections.htm')||'collections.htm'}" aria-label="${esc(s.alt||'Explore collection')}"><img src="${safeUrl(s.image)}" alt="${esc(s.alt||'Featured fashion')}" ${n===0?'fetchpriority="high" decoding="async"':'loading="lazy" decoding="async"'}></a>`).join('');
     dots.innerHTML=slides.map((s,n)=>`<button type="button" class="or-hero-dot${n===index?' is-active':''}" aria-label="Go to slide ${n+1}" data-slide="${n}"></button>`).join('');
     dots.querySelectorAll('[data-slide]').forEach(b=>b.addEventListener('click',()=>{show(Number(b.dataset.slide));restart()}));
   }
