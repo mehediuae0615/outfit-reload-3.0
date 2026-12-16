@@ -188,7 +188,13 @@
 
 <section class="admin-panel" id="pushNotifications">
  <div class="panel-heading"><div><p class="eyebrow">GITHUB PAGES ONLY</p><h2>Push notifications</h2><p class="helper">Send a browser notification to customers who explicitly subscribed on the GitHub storefront.</p></div><span class="pill">GitHub only</span></div>
- <div class="cms-group" style="margin-top:14px"><div class="analytics-kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+ <div class="cms-group" style="margin-top:14px">
+  <div class="cms-fields" style="align-items:center">
+   <label style="display:flex;flex-direction:row;align-items:center;gap:10px"><input id="pushNotificationsEnabled" type="checkbox" checked style="width:18px;height:18px"> Enable customer Push Notifications</label>
+   <button class="btn btn-light" id="savePushSettings" type="button">SAVE PUSH SETTINGS</button>
+  </div>
+  <p id="pushSettingsMessage" class="helper">Control whether the GitHub storefront shows the notification opt-in prompt.</p>
+  <div class="analytics-kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))">
   <div class="analytics-kpi"><span>Active subscribers</span><strong id="pushSubscriberCount">—</strong></div>
   <div class="analytics-kpi"><span>Service status</span><strong id="pushServiceStatus" style="font-size:14px">Setup required</strong></div>
  </div><div class="cms-fields" style="margin-top:14px">

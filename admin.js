@@ -5,30 +5,6 @@ let editingId=null, existingImages=[], currentBulkPercent=0;
 function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function splitList(v){return [...new Set(String(v||'').split(',').map(x=>x.trim()).filter(Boolean))]}
 
-// Compress admin-uploaded images before sending them to Supabase Storage.
-// Keeps originals untouched; uploads optimized WebP copies.
-async function optimizeStoreImage(file, maxWidth=1400, maxHeight=1400, quality=0.82){
- if(!file || !file.type?.startsWith('image/')) throw new Error('Please select a valid image.');
- if(file.type==='image/gif' || file.type==='image/svg+xml') return file;
- const bitmap=await createImageBitmap(file);
- const scale=Math.min(1,maxWidth/bitmap.width,maxHeight/bitmap.height);
- const width=Math.max(1,Math.round(bitmap.width*scale));
- const height=Math.max(1,Math.round(bitmap.height*scale));
- const canvas=document.createElement('canvas');
- canvas.width=width;canvas.height=height;
- const ctx=canvas.getContext('2d',{alpha:false});
- ctx.fillStyle='#ffffff';ctx.fillRect(0,0,width,height);
- ctx.drawImage(bitmap,0,0,width,height);
- bitmap.close?.();
- const blob=await new Promise((resolve,reject)=>{
-  canvas.toBlob(value=>value?resolve(value):reject(new Error('Image compression failed.')),'image/webp',quality);
- });
- if(blob.size>=file.size && file.type==='image/webp') return file;
- const base=(file.name||'image').replace(/\.[^.]+$/,'').replace(/[^a-z0-9_-]/gi,'-')||'image';
- return new File([blob],base+'.webp',{type:'image/webp',lastModified:Date.now()});
-}
-
-
 const CATEGORY_FIELDS={
  'Shirts':[{key:'fit',label:'Fit',placeholder:'Regular / Slim / Oversized'},{key:'sleeve_type',label:'Sleeve Type',placeholder:'Full Sleeve / Half Sleeve'},{key:'collar_type',label:'Collar Type',placeholder:'Oxford / Spread / Button-down'}],
  'Pants':[{key:'fit',label:'Fit',placeholder:'Slim / Regular / Relaxed'},{key:'waist_type',label:'Waist Type',placeholder:'Mid Rise / High Rise'},{key:'length',label:'Length',placeholder:'Full Length / Cropped'}],
@@ -59,7 +35,7 @@ async function checkSession(){
  if(!session){login.hidden=false;app.hidden=true;return}
  const {data:owner,error}=await sb.from('admin_users').select('role,email').eq('user_id',session.user.id).maybeSingle();
  if(error||!owner){await sb.auth.signOut();login.hidden=false;app.hidden=true;msg.textContent='This account is not authorized as an admin.';return}
- login.hidden=true;app.hidden=false;$('adminEmail').textContent=owner.email||session.user.email;await loadProducts();await loadInventory();await loadAnalyticsInventory();await loadVisitorStats();await loadAnnouncement();await loadMaintenanceSettings();await loadPurchaseNotificationSettings();await loadHomepageSlides();await loadHomepageDisplaySettings();await loadPromoPopup();await loadBulkSaleStatus();await loadOrders();await loadWebsiteContent();await loadBkashSettings();await loadFreeDeliverySettings();await loadCoupons();await loadReviews();await loadCustomers();await loadLoyaltyOverview();await loadPushStatus();
+ login.hidden=true;app.hidden=false;$('adminEmail').textContent=owner.email||session.user.email;await loadProducts();await loadInventory();await loadAnalyticsInventory();await loadVisitorStats();await loadAnnouncement();await loadMaintenanceSettings();await loadPurchaseNotificationSettings();await loadHomepageSlides();await loadHomepageDisplaySettings();await loadPromoPopup();await loadBulkSaleStatus();await loadOrders();await loadWebsiteContent();await loadBkashSettings();await loadFreeDeliverySettings();await loadCoupons();await loadReviews();await loadCustomers();await loadLoyaltyOverview();await loadPushSettings();await loadPushStatus();
 }
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();msg.textContent='Signing in…';const {error}=await sb.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('loginPassword').value});if(error){msg.textContent=error.message;return}msg.textContent='';await checkSession()});
 $('logoutBtn').addEventListener('click',async()=>{await sb.auth.signOut();await checkSession()});
@@ -107,7 +83,7 @@ $('productForm').addEventListener('submit',async e=>{
    if(sale_starts_at&&new Date(sale_ends_at)<=new Date(sale_starts_at))throw new Error('Flash Sale end time must be after its start time.');
   const {data:cat,error:ce}=await sb.from('categories').select('id').eq('name',category).single();if(ce)throw ce;
   const files=[...$('pImages').files], urls=[...existingImages];
-  for(const originalFile of files){const file=await optimizeStoreImage(originalFile,1200,1400,0.82);const filePath=`${crypto.randomUUID()}.webp`;const {error:ue}=await sb.storage.from('product-images').upload(filePath,file,{upsert:false,contentType:'image/webp'});if(ue)throw ue;const {data}=sb.storage.from('product-images').getPublicUrl(filePath);urls.push(data.publicUrl)}
+  for(const file of files){const ext=(file.name.split('.').pop()||'jpg').toLowerCase(),filePath=`${crypto.randomUUID()}.${ext}`;const {error:ue}=await sb.storage.from('product-images').upload(filePath,file,{upsert:false,contentType:file.type});if(ue)throw ue;const {data}=sb.storage.from('product-images').getPublicUrl(filePath);urls.push(data.publicUrl)}
   const payload={name,slug:name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+Date.now().toString().slice(-5),category_id:cat.id,price,sale_price,sale_starts_at,sale_ends_at,stock,description:$('pDescription').value.trim(),material:$('pMaterial').value.trim(),size_guide:$('pSizeGuide').value.trim(),attributes:collectCategoryAttributes(),image_urls:urls,sizes:splitList($('pSizes').value),colors:splitList($('pColors').value),new_arrival:$('pNewArrival').checked,best_seller:$('pBestSeller').checked,featured:$('pFeatured').checked,trending:$('pTrending').checked,is_active:$('pActive').checked,updated_at:new Date().toISOString()};
   if(editingId&&currentBulkPercent>0){payload.sale_price=Math.round(price*(1-currentBulkPercent/100)*100)/100;payload.sale_starts_at=null;payload.sale_ends_at=null;}
   let productId=editingId;
@@ -290,9 +266,9 @@ $('saveHomepageSlides')?.addEventListener('click',async()=>{
    if(file){
     if(!file.type.startsWith('image/'))throw new Error(`Slide ${n+1}: choose an image file.`);
     if(file.size>7*1024*1024)throw new Error(`Slide ${n+1}: image must be 7 MB or smaller.`);
-    const optimizedFile=await optimizeStoreImage(file,1800,1000,0.82);
-    const path=`homepage-slides/slide-${n+1}-${Date.now()}.webp`;
-    const {error:uploadError}=await sb.storage.from('product-images').upload(path,optimizedFile,{upsert:true,contentType:'image/webp'});
+    const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+    const path=`homepage-slides/slide-${n+1}-${Date.now()}.${ext}`;
+    const {error:uploadError}=await sb.storage.from('product-images').upload(path,file,{upsert:true,contentType:file.type});
     if(uploadError)throw uploadError;
     image=sb.storage.from('product-images').getPublicUrl(path).data.publicUrl;
    }
@@ -778,15 +754,43 @@ async function callPushFunction(body){
  if(data?.error)throw new Error(data.error);
  return data||{};
 }
+async function loadPushSettings(){
+ const message=$('pushSettingsMessage');if(!message)return;
+ try{
+  const {data,error}=await sb.from('store_settings').select('value').eq('key','push_notifications_enabled').maybeSingle();
+  if(error)throw error;
+  $('pushNotificationsEnabled').checked=data?.value!=='false';
+  message.textContent=$('pushNotificationsEnabled').checked?'Push opt-in is ON for GitHub Pages.':'Push opt-in is OFF for GitHub Pages.';
+ }catch(e){message.textContent='Could not load Push settings: '+(e.message||e);}
+}
+$('savePushSettings')?.addEventListener('click',async()=>{
+ const button=$('savePushSettings'),message=$('pushSettingsMessage'),enabled=$('pushNotificationsEnabled').checked;
+ button.disabled=true;button.textContent='SAVING…';
+ try{
+  const {error}=await sb.from('store_settings').upsert({key:'push_notifications_enabled',value:String(enabled)},{onConflict:'key'});
+  if(error)throw error;
+  message.textContent=enabled?'Push Notifications enabled on the GitHub storefront.':'Push Notifications disabled on the GitHub storefront.';
+ }catch(e){message.textContent='Save failed: '+(e.message||e);}
+ finally{button.disabled=false;button.textContent='SAVE PUSH SETTINGS';}
+});
 async function loadPushStatus(){
  const message=$('pushAdminMessage');if(!message)return;
- try{const data=await callPushFunction({action:'status'});$('pushSubscriberCount').textContent=String(data.subscribers??0);$('pushServiceStatus').textContent=data.configured?'Ready':'Setup required';message.textContent=data.configured?'Push service connected. Subscribers are from the GitHub storefront only.':'Add VAPID secrets and deploy the Edge Function to activate push.';}
- catch(e){$('pushSubscriberCount').textContent='—';$('pushServiceStatus').textContent='Not connected';message.textContent='Push service is not deployed yet: '+(e.message||e);}
+ try{
+  const data=await callPushFunction({action:'public_key'});
+  if(!data.publicKey)throw new Error('Public VAPID key was not returned.');
+  $('pushServiceStatus').textContent='Ready';
+  $('pushSubscriberCount').textContent='—';
+  message.textContent='Push service connected. Subscriber count is not exposed by the current Edge Function.';
+ }catch(e){
+  $('pushSubscriberCount').textContent='—';$('pushServiceStatus').textContent='Not connected';
+  message.textContent='Push service connection failed: '+(e.message||e);
+ }
 }
 $('refreshPushStatus')?.addEventListener('click',loadPushStatus);
 $('sendPushNotification')?.addEventListener('click',async()=>{
  const button=$('sendPushNotification'),message=$('pushAdminMessage');
  const title=$('pushTitle').value.trim(),body=$('pushBody').value.trim(),url=$('pushUrl').value.trim()||'./';
+ if(!$('pushNotificationsEnabled')?.checked){message.textContent='Push Notifications are OFF. Turn them ON and save settings first.';return;}
  if(!title||!body){message.textContent='Enter both a title and message first.';return;}
  button.disabled=true;button.textContent='SENDING…';message.textContent='Sending push notification…';
  try{const data=await callPushFunction({action:'send',title,body,url});message.textContent=`Sent: ${data.sent||0} · Failed/expired: ${data.failed||0}`;await loadPushStatus();}
