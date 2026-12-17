@@ -187,7 +187,7 @@
 </section>
 
 <section class="admin-panel" id="pushNotifications">
- <div class="panel-heading"><div><p class="eyebrow">GITHUB PAGES ONLY</p><h2>Push notifications</h2><p class="helper">Send a browser notification to customers who explicitly subscribed on the GitHub storefront.</p></div><span class="pill">GitHub only</span></div>
+ <div class="panel-heading"><div><p class="eyebrow">GITHUB PAGES ONLY</p><h2>Push notifications</h2><p class="helper">Manage and send browser notifications to customers subscribed on the GitHub storefront using OneSignal.</p></div><span class="pill">GitHub only</span></div>
  <div class="cms-group" style="margin-top:14px">
   <div class="cms-fields" style="align-items:center">
    <label style="display:flex;flex-direction:row;align-items:center;gap:10px"><input id="pushNotificationsEnabled" type="checkbox" checked style="width:18px;height:18px"> Enable customer Push Notifications</label>
@@ -201,7 +201,7 @@
   <label>Notification title<input id="pushTitle" maxlength="80" value="Outfit Reload 3.0"></label>
   <label>Open link after click<input id="pushUrl" type="text" maxlength="300" value="./"></label>
   <label style="grid-column:1/-1">Message<textarea id="pushBody" rows="3" maxlength="180" placeholder="নতুন অফার চলে এসেছে! এখনই দেখে নিন।"></textarea></label>
- </div><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-light" id="refreshPushStatus" type="button">REFRESH STATUS</button><button class="btn btn-dark" id="sendPushNotification" type="button">SEND TO SUBSCRIBERS</button></div><p id="pushAdminMessage" class="helper" role="status">VAPID key ও Supabase Edge Function setup করার পর চালু হবে।</p></div>
+ </div><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-light" id="refreshPushStatus" type="button">REFRESH STATUS</button><a class="btn btn-dark" href="https://dashboard.onesignal.com/" target="_blank" rel="noopener">OPEN ONESIGNAL DASHBOARD</a></div><p id="pushAdminMessage" class="helper" role="status">OneSignal Dashboard থেকে notification পাঠান।</p></div>
 </section>
 
 <section class="admin-panel" id="purchaseNotifications">

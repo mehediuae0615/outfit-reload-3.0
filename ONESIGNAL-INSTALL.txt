@@ -1,0 +1,22 @@
+OUTFIT RELOAD 3.0 — ONESIGNAL WEB PUSH UPDATE
+Based on the uploaded outfit-reload-3.0-main 37.zip.
+
+UPLOAD
+1. Extract this ZIP.
+2. Upload/replace all included files at the ROOT of the existing GitHub repository.
+3. Keep OneSignalSDKWorker.js in the same root as index.html.
+4. Do not upload the folder containing the files; upload the files themselves.
+
+ONESIGNAL
+App ID: 7d753fc1-71d5-453b-8446-78678170e893
+Site URL: https://mehediuae0615.github.io/outfit-reload-3.0/
+
+The homepage loads OneSignal Web SDK v16. The customer prompt is enabled/disabled using the existing store_settings key push_notifications_enabled. Notifications are sent from the OneSignal Dashboard for now; this ZIP does not expose the OneSignal REST API key in the browser.
+
+IMPORTANT
+- Never put a OneSignal REST API Key in GitHub files or send it in chat.
+- The OneSignal site configuration must be saved in Dashboard > Push Platforms > Web > Custom Code.
+- Test using the GitHub Pages website. Blogger is intentionally excluded.
+- On iPhone/iPad, Web Push requires iOS/iPadOS 16.4+, Add to Home Screen, and opening the installed web app before subscribing.
+- Remove/replace old Firebase push-client.js behavior by uploading the included push-client.js and index.html.
+- firebase-push Edge Function and Firebase secrets are no longer used by this frontend integration; do not delete them yet until the OneSignal test succeeds.
