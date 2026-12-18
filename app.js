@@ -274,7 +274,15 @@ function applyCategoryFilter(category){
 document.querySelectorAll('.category-card[data-category]').forEach(tile=>tile.addEventListener('click',e=>{e.preventDefault();applyCategoryFilter(tile.dataset.category);}));
 
 const nav=$('mainNav');const menuToggle=$('menuToggle');if(!document.querySelector('.category-links')&&nav&&menuToggle){menuToggle.addEventListener('click',()=>{const open=nav.classList.toggle('open');menuToggle.setAttribute('aria-expanded',String(open));menuToggle.setAttribute('aria-label',open?'Close menu':'Open menu')});nav.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>{nav.classList.remove('open');menuToggle.setAttribute('aria-expanded','false')}));}
-$('newsletterForm')?.addEventListener('submit',e=>{e.preventDefault();alert('Thank you for subscribing!')});
+$('newsletterForm')?.addEventListener('submit',async e=>{
+ e.preventDefault();const form=e.currentTarget,button=form.querySelector('button'),message=$('newsletterMessage'),email=$('newsletterEmail')?.value.trim().toLowerCase();
+ if(!$('newsletterConsent')?.checked){message.textContent='Please agree to receive email updates.';return}
+ if(!email){message.textContent='Enter a valid email address.';return}
+ button.disabled=true;button.textContent='SUBSCRIBING…';message.textContent='';
+ try{const {error}=await supabaseClient.from('or_email_subscribers').insert({email,consent:true,source:'website-newsletter',status:'subscribed'});
+  if(error&&error.code==='23505')message.textContent='This email is already subscribed.';else if(error)throw error;else{message.textContent='You’re subscribed! Watch your inbox for new arrivals and offers.';form.reset()}
+ }catch(err){message.textContent='Subscription failed. Please try again later.';console.error('Newsletter subscription:',err)}finally{button.disabled=false;button.textContent='SUBSCRIBE ↗'}
+});
 document.addEventListener('outfit:content-loaded',()=>{if($('deliveryArea'))updateCheckoutTotals()});
 (async()=>{const {data}=await supabaseClient.from('store_settings').select('value').eq('key','announcement').maybeSingle();const target=$('announcementText')||$('announcement');if(data?.value&&target)target.textContent=data.value;})();
 loadBkashDeliveryConfig();

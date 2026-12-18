@@ -1,0 +1,19 @@
+OUTFIT RELOAD 3.0 — EMAIL MARKETING INSTALL
+
+1) Run SUPABASE-MARKETING-EMAIL.sql once in Supabase Dashboard > SQL Editor.
+2) Deploy the new Edge Function folder: supabase/functions/send-marketing-email/index.ts
+   Function name: send-marketing-email
+   Deploy with JWT gateway verification OFF so the public unsubscribe endpoint can work; the function itself strictly verifies admin JWTs for all sending actions:
+   supabase functions deploy send-marketing-email --no-verify-jwt
+3) Add these Edge Function secrets (do not put them in website files):
+   BREVO_API_KEY = your current valid Brevo API key
+   BREVO_SENDER_EMAIL = the sender address verified in your Brevo account
+   BREVO_SENDER_NAME = Outfit Reload
+   UNSUBSCRIBE_SECRET = a long random secret (at least 32 random characters)
+   SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY should already be available in the Supabase Edge Function environment.
+4) Upload the changed website files from this ZIP to the root of the existing GitHub Pages repository, keeping the existing folder structure. New files: unsubscribe.html and supabase/functions/send-marketing-email/index.ts. Replace: index.html, app.js, admin.html, admin.js.
+5) In Admin > Store Content > Customer email marketing, enable email marketing and choose automatic new-product emails and/or offer campaigns. Save.
+
+Existing send-email function and signup verification flow are not changed. New product emails run only when a NEW product is created as visible/active, and the automatic setting is ON. Editing a product never triggers a campaign. Offer emails require a deliberate admin click and confirmation. Only consented subscribed addresses are used. Duplicate new-product campaigns are blocked by campaign_key.
+
+IMPORTANT: Supabase website uploads do not deploy Edge Functions automatically. Deploy the new function separately in Supabase. Do not paste Brevo API keys into GitHub or this ZIP.
