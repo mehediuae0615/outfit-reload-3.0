@@ -1,15 +1,16 @@
-OUTFIT RELOAD 3.0 - ONESIGNAL SUBSCRIPTION FIX
+OUTFIT RELOAD 3.0 — ACCOUNT EMAIL MARKETING CONSENT PATCH
 
-1) Replace the existing push-client.js in the GitHub repository root with this file.
-2) In index.html, find the script reference for push-client.js. Change only its version query to a new value, for example:
-   push-client.js?v=20261217-onesignal2
-   Keep the existing script tag and other attributes unchanged.
-3) Commit the changes. Wait for GitHub Pages to publish.
-4) On iPhone, close the installed Outfit Reload app completely, reopen it from the Home Screen, and wait a few seconds.
-5) If the panel says permission exists but device is not connected, tap "আবার সংযোগ" once.
-6) Check OneSignal Audience > Subscriptions. A subscription should appear only after OneSignal successfully creates it.
+Files:
+- account.html
+- customer-account.js
 
-This file uses the existing OneSignal App ID and the GitHub Pages worker path:
-/outfit-reload-3.0/OneSignalSDKWorker.js
+Upload/replace these two files in the website root on GitHub.
+Then run ACCOUNT-MARKETING-CONSENT.sql in Supabase SQL Editor.
 
-Do not put a OneSignal REST API key in this file.
+How it works:
+- The signup form has one optional consent checkbox.
+- Only customers who tick it are added automatically to or_email_subscribers.
+- Existing customers are not enrolled.
+- Signup email verification remains unchanged.
+- The existing signup flow and customer profile update remain unchanged.
+- Unsubscribe status is respected by the subscriber system; this trigger only runs for new auth.users inserts.
