@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#3b2b22">
+<title>Outfit Reload · Email Test</title>
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#f7f4f0;color:#2b211b;font:15px/1.5 Arial,sans-serif;display:grid;place-items:center;padding:18px}.card{width:min(100%,520px);background:#fff;border:1px solid #e8e0d8;border-radius:16px;padding:22px;box-shadow:0 10px 35px #38271912}.brand{font-size:12px;letter-spacing:2px;color:#9a755d;font-weight:700}.title{font-size:25px;margin:8px 0}.muted{color:#75685e}.details{background:#f8f5f1;padding:13px;border-radius:10px;margin:18px 0;font-size:14px}.details div{margin:4px 0;overflow-wrap:anywhere}button{width:100%;border:0;border-radius:9px;background:#3b2b22;color:#fff;padding:14px 16px;font-weight:700;font-size:15px;cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}.status{margin-top:16px;padding:12px;border-radius:9px;background:#f8f5f1;white-space:pre-wrap;overflow-wrap:anywhere;min-height:44px;font:13px/1.5 ui-monospace,monospace}.back{display:inline-block;margin-top:16px;color:#6c4c38;text-decoration:none}.warning{font-size:12px;color:#80604b;margin-top:12px}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<main class="card">
+<div class="brand">OUTFIT RELOAD 3.0</div>
+<h1 class="title">Email system test</h1>
+<p class="muted">This temporary page sends one test email from your signed-in admin session.</p>
+<div class="details"><div><b>Recipient:</b> outfitreload.official@gmail.com</div><div><b>Subject:</b> Outfit Reload Email Test</div><div><b>Sender:</b> Outfit Reload</div></div>
+<button id="send" type="button">Send one test email</button>
+<div id="status" class="status" role="status" aria-live="polite">Checking your admin session…</div>
+<p class="warning">Do not share screenshots containing private tokens. This page never displays your access token or Brevo API key.</p>
+<a class="back" href="admin.html">← Back to Admin Panel</a>
+</main>
+<script>
+(async()=>{
+ const status=document.getElementById('status');
+ const button=document.getElementById('send');
+ let client=null,ready=false,attempted=false;
+ const show=value=>{status.textContent=typeof value==='string'?value:JSON.stringify(value,null,2)};
+ try{
+  if(!window.supabase?.createClient||!window.SUPABASE_URL||!window.SUPABASE_ANON_KEY)throw new Error('Supabase configuration could not be loaded. Check config.js.');
+  client=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY);
+  const {data:{session},error:sessionError}=await client.auth.getSession();
+  if(sessionError)throw sessionError;
+  if(!session?.access_token){button.disabled=true;show('Not signed in. Open admin.html, sign in as an admin, then return to this page.');return;}
+  const {data:{user},error:userError}=await client.auth.getUser();
+  if(userError)throw userError;
+  if(!user||user.id!==session.user.id)throw new Error('Could not verify the signed-in user.');
+  const {data:admin,error:adminError}=await client.from('admin_users').select('user_id').eq('user_id',user.id).maybeSingle();
+  if(adminError)throw new Error('Admin verification failed: '+adminError.message);
+  if(!admin){button.disabled=true;show('This account is not listed as an admin. Sign in with the Outfit Reload admin account.');return;}
+  ready=true;show('Admin verified. Ready to send exactly one test email.');
+ }catch(error){button.disabled=true;show({success:false,error:error?.message||String(error)});}
+ button.addEventListener('click',async()=>{
+  if(!ready||attempted)return;
+  if(!window.confirm('Send exactly one test email to outfitreload.official@gmail.com?'))return;
+  attempted=true;button.disabled=true;show('Sending request to send-email… Please wait. Do not refresh or click again.');
+  try{
+   const {data,error}=await client.functions.invoke('send-email',{
+    body:{recipientEmail:'outfitreload.official@gmail.com',subject:'Outfit Reload Email Test',htmlContent:'Your Outfit Reload email system is working successfully.',textContent:'Outfit Reload email test successful.'}
+   });
+   if(error){
+    let response=null;const ctx=error.context;
+    if(ctx&&typeof ctx.clone==='function'){
+     const raw=await ctx.clone().text().catch(()=> '');
+     if(raw){try{response=JSON.parse(raw)}catch{response=raw}}
+    }
+    show({success:false,error:error.message,status:ctx?.status??null,response});return;
+   }
+   show({functionResponse:data,confirmedByFunction:data?.success===true,notice:data?.success===true?'Function reports success. Check Inbox and Spam.':'Inspect the function response; it did not explicitly confirm success.'});
+  }catch(error){show({success:false,error:error?.message||String(error),notice:'The result may be ambiguous. Check Supabase Function logs and Brevo activity before trying again.'});}
+ });
+})();
+</script>
+</body>
+</html>
