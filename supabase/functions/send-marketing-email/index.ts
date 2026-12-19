@@ -1,45 +1,174 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-const cors = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'};
-const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json'}});
-const esc=(v:string)=>v.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
-function b64url(bytes:Uint8Array){return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
-async function sign(value:string,secret:string){const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);return b64url(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(value))))}
-Deno.serve(async req=>{
- if(req.method==='OPTIONS')return new Response('ok',{headers:cors});if(req.method!=='POST')return json({error:'Method not allowed'},405);
- try{
-  const url=Deno.env.get('SUPABASE_URL')!,service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,anon=Deno.env.get('SUPABASE_ANON_KEY')!,brevo=Deno.env.get('BREVO_API_KEY')!,sender=Deno.env.get('BREVO_SENDER_EMAIL')!,senderName=Deno.env.get('BREVO_SENDER_NAME')||'Outfit Reload',unsubSecret=Deno.env.get('UNSUBSCRIBE_SECRET')!;
-  if(!url||!service||!brevo||!sender||!unsubSecret)throw new Error('Missing function secrets. Configure BREVO_API_KEY, BREVO_SENDER_EMAIL and UNSUBSCRIBE_SECRET.');
-  const body=await req.json();const admin=createClient(url,service,{auth:{persistSession:false}});
-  if(body.type==='unsubscribe'){
-   const token=String(body.token||'');const [encoded,signature]=token.split('.');if(!encoded||!signature)return json({error:'Invalid unsubscribe link.'},400);
-   const email=atob(encoded.replace(/-/g,'+').replace(/_/g,'/'));if(await sign(email,unsubSecret)!==signature)return json({error:'Invalid unsubscribe link.'},400);
-   const {error}=await admin.from('or_email_subscribers').update({status:'unsubscribed',unsubscribed_at:new Date().toISOString()}).eq('email',email);if(error)throw error;return json({success:true,message:'You have been unsubscribed.'});
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS'
+};
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors, 'Content-Type': 'application/json' }
+  });
+
+const esc = (value: unknown) =>
+  String(value ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]!));
+
+const statusNames: Record<string, string> = {
+  pending: 'Pending',
+  confirmed: 'Confirmed',
+  processing: 'Processing',
+  shipped: 'Shipped',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled'
+};
+
+Deno.serve(async req => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (req.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
+
+  try {
+    const url = Deno.env.get('SUPABASE_URL')!;
+    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const brevoKey = Deno.env.get('BREVO_API_KEY')!;
+    const senderEmail = Deno.env.get('BREVO_SENDER_EMAIL')!;
+    const senderName = Deno.env.get('BREVO_SENDER_NAME') || 'Outfit Reload';
+    if (!url || !serviceKey || !brevoKey || !senderEmail) {
+      throw new Error('Missing Supabase or Brevo function secrets.');
+    }
+
+    const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+    const body = await req.json();
+    const type = String(body.type || '');
+    let recipient = '';
+    let subject = '';
+    let heading = '';
+    let message = '';
+    let emailKey = '';
+    let userId: string | null = null;
+    let orderId: string | null = null;
+
+    if (type === 'welcome') {
+      userId = String(body.user_id || '');
+      const requestedEmail = String(body.email || '').trim().toLowerCase();
+      const fullName = String(body.full_name || '').trim().slice(0, 100);
+      if (!userId || !requestedEmail) return json({ error: 'Missing signup details.' }, 400);
+
+      // Only a newly-created Supabase Auth user can request their own welcome email.
+      const { data, error } = await admin.auth.admin.getUserById(userId);
+      const user = data?.user;
+      if (error || !user || String(user.email || '').toLowerCase() !== requestedEmail) {
+        return json({ error: 'Signup could not be verified.' }, 403);
+      }
+      const created = new Date(user.created_at).getTime();
+      if (!Number.isFinite(created) || Date.now() - created > 30 * 60 * 1000 || created > Date.now() + 60000) {
+        return json({ error: 'Welcome email is only available shortly after signup.' }, 403);
+      }
+
+      recipient = requestedEmail;
+      subject = 'Welcome to Outfit Reload';
+      heading = `Welcome${fullName ? `, ${fullName}` : ''}!`;
+      message = 'Your Outfit Reload account has been created. You can now sign in to view your orders, manage your account and explore the latest styles.';
+      emailKey = `welcome:${userId}`;
+
+    } else if (type === 'order_status') {
+      const auth = req.headers.get('Authorization') || '';
+      const token = auth.replace(/^Bearer\s+/i, '');
+      if (!token) return json({ error: 'Admin sign-in required.' }, 401);
+
+      const { data: authData, error: authError } = await admin.auth.getUser(token);
+      if (authError || !authData.user) return json({ error: 'Invalid admin session.' }, 401);
+
+      const { data: adminRow, error: adminError } = await admin
+        .from('admin_users').select('user_id')
+        .eq('user_id', authData.user.id).maybeSingle();
+      if (adminError || !adminRow) return json({ error: 'Admin access required.' }, 403);
+
+      orderId = String(body.order_id || '');
+      const status = String(body.status || '');
+      if (!orderId || !statusNames[status]) return json({ error: 'Invalid order or status.' }, 400);
+
+      const { data: order, error: orderError } = await admin
+        .from('orders')
+        .select('id,order_number,customer_name,customer_email,status,total,order_items(product_name,quantity,size,color)')
+        .eq('id', orderId).single();
+      if (orderError || !order) return json({ error: 'Order not found.' }, 404);
+      if (!order.customer_email) return json({ success: true, skipped: true, reason: 'No customer email on this order.' });
+
+      recipient = String(order.customer_email).trim();
+      subject = `Order ${order.order_number}: ${statusNames[status]} | Outfit Reload`;
+      heading = `Your order is ${statusNames[status]}`;
+      const itemLines = (order.order_items || []).map((item: any) =>
+        `${item.product_name} × ${item.quantity}${item.size ? ` · Size ${item.size}` : ''}${item.color ? ` · ${item.color}` : ''}`
+      ).join('\n');
+      message = `Hello ${order.customer_name || 'Customer'},\n\nThe status of your Outfit Reload order ${order.order_number} has been updated to ${statusNames[status]}.\n\n${itemLines ? `Items:\n${itemLines}\n\n` : ''}Order total: ৳${Number(order.total || 0).toLocaleString('en-BD')}\n\nThank you for shopping with Outfit Reload.`;
+      emailKey = `order:${orderId}:${status}`;
+    } else {
+      return json({ error: 'Unsupported email type.' }, 400);
+    }
+
+    const { data: previous, error: lookupError } = await admin
+      .from('or_transactional_email_log').select('status')
+      .eq('email_key', emailKey).maybeSingle();
+    if (lookupError) throw lookupError;
+    if (previous?.status === 'sent') return json({ success: true, duplicate: true });
+
+    const { error: logError } = await admin.from('or_transactional_email_log').upsert({
+      email_key: emailKey,
+      user_id: userId,
+      order_id: orderId,
+      recipient_email: recipient,
+      email_type: type,
+      status: 'sending',
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'email_key' });
+    if (logError) throw logError;
+
+    const safeHeading = esc(heading);
+    const safeMessage = esc(message).replace(/\n/g, '<br>');
+    const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
+<body style="margin:0;padding:28px 12px;background:#f5f2ee;font-family:Arial,Helvetica,sans-serif;color:#30241d">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">
+<table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;background:#fff;border-radius:14px;overflow:hidden">
+<tr><td align="center" style="padding:25px 18px;background:#30241d;color:#fff;font-size:23px;font-weight:800;letter-spacing:2px">OUTFIT RELOAD</td></tr>
+<tr><td style="padding:32px 28px"><div style="font-size:11px;letter-spacing:2px;color:#a16b43;font-weight:bold;margin-bottom:12px">ACCOUNT & ORDER UPDATE</div>
+<h1 style="font-size:26px;line-height:1.3;margin:0 0 18px;color:#30241d">${safeHeading}</h1>
+<div style="font-size:15px;line-height:1.8;color:#5b514a">${safeMessage}</div>
+${type === 'welcome' ? '<p style="margin:26px 0 0"><a href="https://mehediuae0615.github.io/outfit-reload-3.0/account.html" style="display:inline-block;background:#30241d;color:#fff;text-decoration:none;padding:14px 24px;border-radius:5px;font-weight:bold">MY ACCOUNT</a></p>' : ''}
+</td></tr>
+<tr><td style="padding:20px 24px;background:#faf8f5;text-align:center;color:#81766d;font-size:12px;line-height:1.6">This is an account or order service email from Outfit Reload. It is not a marketing subscription.<br>© Outfit Reload</td></tr>
+</table></td></tr></table></body></html>`;
+
+    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: { 'api-key': brevoKey, 'accept': 'application/json', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        sender: { name: senderName, email: senderEmail },
+        to: [{ email: recipient }],
+        subject,
+        htmlContent: html,
+        textContent: `${heading}\n\n${message}\n\nOutfit Reload`
+      })
+    });
+
+    if (!response.ok) {
+      const detail = await response.text();
+      await admin.from('or_transactional_email_log')
+        .update({ status: 'failed', updated_at: new Date().toISOString() }).eq('email_key', emailKey);
+      console.error('Brevo transactional email failed:', response.status, detail);
+      return json({ error: 'Email provider rejected the message.', provider_status: response.status }, 502);
+    }
+
+    await admin.from('or_transactional_email_log').update({
+      status: 'sent', sent_at: new Date().toISOString(), updated_at: new Date().toISOString()
+    }).eq('email_key', emailKey);
+
+    return json({ success: true, sent: true });
+  } catch (error) {
+    console.error(error);
+    return json({ error: error instanceof Error ? error.message : 'Unexpected error.' }, 500);
   }
-  const auth=req.headers.get('Authorization')||'';const token=auth.replace(/^Bearer\s+/i,'');if(!token)return json({error:'Sign in as an admin first.'},401);
-  const {data:userData,error:userError}=await admin.auth.getUser(token);if(userError||!userData.user)return json({error:'Invalid admin session.'},401);
-  const {data:adminRow,error:adminError}=await admin.from('admin_users').select('user_id').eq('user_id',userData.user.id).maybeSingle();if(adminError||!adminRow)return json({error:'Admin access required.'},403);
-  const {data:settings,error:settingsError}=await admin.from('store_settings').select('key,value').in('key',['email_marketing_enabled','email_new_product_enabled','email_offer_enabled']);if(settingsError)throw settingsError;
-  const cfg=Object.fromEntries((settings||[]).map(x=>[x.key,x.value]));if(cfg.email_marketing_enabled!=='true')return json({error:'Email marketing is disabled.'},403);
-  let subject='',headline='',message='',link='',heroImage='',campaignKey='',type=String(body.type||'');
-  if(type==='new_product'){
-   if(cfg.email_new_product_enabled!=='true')return json({error:'Automatic new-product emails are disabled.'},403);
-   const {data:p,error}=await admin.from('products').select('id,name,price,sale_price,description,image_urls,is_active').eq('id',body.product_id).single();if(error||!p||!p.is_active)return json({error:'Active product not found.'},404);
-   subject=`New arrival: ${p.name} | Outfit Reload`;headline=p.name;message=p.description||'Discover our latest addition.';link=`https://mehediuae0615.github.io/outfit-reload-3.0/product.html?id=${encodeURIComponent(p.id)}`;const images=Array.isArray(p.image_urls)?p.image_urls:(typeof p.image_urls==='string'?[p.image_urls]:[]);heroImage=String(images.find((x:unknown)=>typeof x==='string'&&/^https:\/\//i.test(x))||'');campaignKey=`new-product:${p.id}`;
-  }else if(type==='offer'){
-   if(cfg.email_offer_enabled!=='true')return json({error:'Offer email campaigns are disabled.'},403);
-   subject=String(body.subject||'').trim().slice(0,120);headline=subject;message=String(body.message||'').trim().slice(0,1500);link=String(body.link||'').trim();campaignKey=`offer:${String(body.campaign_id||'').replace(/[^a-zA-Z0-9-]/g,'').slice(0,80)}`;
-   if(!subject||!message||campaignKey==='offer:')return json({error:'Offer subject, message and campaign ID are required.'},400);
-  }else return json({error:'Unsupported campaign type.'},400);
-  const {data:existing}=await admin.from('or_email_campaigns').select('id').eq('campaign_key',campaignKey).maybeSingle();if(existing)return json({error:'This campaign was already processed.'},409);
-  const {data:campaign,error:campaignError}=await admin.from('or_email_campaigns').insert({campaign_key:campaignKey,campaign_type:type,subject,status:'sending',product_id:type==='new_product'?body.product_id:null,created_by:userData.user.id}).select('id').single();if(campaignError)throw campaignError;
-  const {data:subs,error:subsError}=await admin.from('or_email_subscribers').select('email').eq('status','subscribed').eq('consent',true);if(subsError)throw subsError;
-  let sent=0,failed=0;for(const sub of (subs||[])){
-   const encoded=btoa(sub.email).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');const unsubToken=`${encoded}.${await sign(sub.email,unsubSecret)}`;const unsubUrl=`https://mehediuae0615.github.io/outfit-reload-3.0/unsubscribe.html?t=${encodeURIComponent(unsubToken)}`;
-   const safeImage=heroImage&&/^https:\/\//i.test(heroImage)?`<img src="${esc(heroImage)}" alt="${esc(headline)}" width="560" style="display:block;width:100%;max-width:560px;height:auto;border:0;border-radius:14px;margin:0 auto 22px">`:'';
-   const html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head><body style="margin:0;padding:0;background:#f4f1ed;font-family:Arial,Helvetica,sans-serif;color:#29231f"><div style="display:none;max-height:0;overflow:hidden;opacity:0">A special update from Outfit Reload.</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f4f1ed;padding:28px 12px"><tr><td align="center"><table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden"><tr><td align="center" style="background:#30241d;padding:25px 20px"><div style="font-size:25px;line-height:30px;font-weight:800;letter-spacing:2px;color:#ffffff">OUTFIT RELOAD</div><div style="font-size:10px;letter-spacing:3px;color:#e7d8c9;margin-top:7px">STYLE THAT MOVES WITH YOU</div></td></tr><tr><td style="padding:34px 28px 12px">${safeImage}<div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#a16b43;font-weight:700;margin-bottom:12px">A MESSAGE FROM OUTFIT RELOAD</div><h1 style="font-size:27px;line-height:1.25;margin:0 0 17px;color:#30241d">${esc(headline)}</h1><div style="font-size:16px;line-height:1.75;color:#5b514a;white-space:pre-line">${esc(message)}</div>${link?`<div style="padding:28px 0 22px"><a href="${esc(link)}" style="display:inline-block;background:#30241d;color:#ffffff;text-decoration:none;font-size:13px;font-weight:700;letter-spacing:1px;padding:16px 30px;border-radius:5px">SHOP NOW&nbsp; &#8594;</a></div>`:''}</td></tr><tr><td style="padding:22px 28px;background:#faf8f5;border-top:1px solid #eee7df"><div style="font-size:13px;line-height:1.6;color:#6f655d;text-align:center">Thank you for being part of the Outfit Reload community.</div><div style="font-size:12px;line-height:1.6;color:#8b8179;text-align:center;margin-top:12px">You received this email because you subscribed to Outfit Reload updates.<br><a href="${unsubUrl}" style="color:#806044;text-decoration:underline">Unsubscribe</a></div><div style="font-size:11px;color:#aaa;text-align:center;margin-top:18px">© Outfit Reload. All rights reserved.</div></td></tr></table></td></tr></table></body></html>`;
-   try{const resp=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':brevo,'accept':'application/json','content-type':'application/json'},body:JSON.stringify({sender:{name:senderName,email:sender},to:[{email:sub.email}],subject,htmlContent:html,headers:{'List-Unsubscribe':`<${unsubUrl}>`}})});if(resp.ok)sent++;else{failed++;console.error('Brevo send failed',resp.status,await resp.text())}}catch(e){failed++;console.error('Brevo request failed',e)}
-  }
-  await admin.from('or_email_campaigns').update({status:failed?'completed_with_errors':'sent',sent_at:new Date().toISOString(),recipient_count:subs?.length||0,sent_count:sent,failed_count:failed}).eq('id',campaign.id);
-  return json({success:true,sent,failed,total:subs?.length||0});
- }catch(e){console.error(e);return json({error:e instanceof Error?e.message:'Unexpected error'},500)}
 });
