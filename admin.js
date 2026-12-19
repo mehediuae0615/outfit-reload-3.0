@@ -507,7 +507,8 @@ async function saveOrderStatus(id,btn){
  btn.disabled=true;btn.textContent='Saving…';
  const {error}=await sb.rpc('admin_update_order_status',{p_order_id:id,p_new_status:status});
  if(error){alert('Could not update order: '+error.message);btn.disabled=false;btn.textContent='Save';return}
- $('ordersMessage').textContent='Order status updated successfully.';await loadOrders();
+ let emailNotice='';try{const {data:mailResult,error:mailError}=await sb.functions.invoke('send-transactional-email',{body:{type:'order_status',order_id:id,status}});if(mailError||mailResult?.error)emailNotice=' Order updated, but email could not be sent.';else if(mailResult?.duplicate)emailNotice=' Customer email was already sent for this status.';else if(mailResult?.sent)emailNotice=' Customer notification email sent.';}catch(mailError){console.warn('Order status email failed:',mailError);emailNotice=' Order updated, but email could not be sent.';}
+ $('ordersMessage').textContent='Order status updated successfully.'+emailNotice;await loadOrders();
 }
 async function saveBkashPaymentStatus(id,btn){
  const select=document.querySelector(`[data-bkash-status-select="${id}"]`);

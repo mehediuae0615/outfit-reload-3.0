@@ -1,0 +1,33 @@
+OUTFIT RELOAD 3.0 — WELCOME + ORDER STATUS EMAIL
+
+1) SUPABASE SQL
+Run TRANSACTIONAL-EMAIL-SETUP.sql once in Supabase SQL Editor.
+This creates a private idempotency log. It does not change marketing subscribers or consent.
+
+2) DEPLOY
+Upload the included files to the existing GitHub repository, preserving paths:
+- customer-account.js
+- admin.js
+- supabase/config.toml
+- supabase/functions/send-transactional-email/index.ts
+- .github/workflows/deploy-send-transactional-email.yml
+- TRANSACTIONAL-EMAIL-SETUP.sql
+GitHub Actions deploys the new function separately. The existing send-email and send-marketing-email functions are not replaced.
+
+3) SECRETS
+The new function uses the existing Supabase built-in secrets plus:
+- BREVO_API_KEY
+- BREVO_SENDER_EMAIL
+- optional BREVO_SENDER_NAME (defaults to Outfit Reload)
+Do not add secrets to GitHub or website files.
+
+4) BEHAVIOUR
+- Welcome email is requested after Supabase creates an account, including accounts waiting for email confirmation. The function verifies the matching newly-created Auth user.
+- Order status email is requested only after the existing admin_update_order_status RPC succeeds, and only an authenticated admin can send it.
+- Transactional emails do not check or change marketing consent.
+- Duplicate status notifications are suppressed per order/status.
+- Gmail inbox placement cannot be guaranteed; Gmail decides Primary/Updates/Spam.
+
+5) TEST
+Create a new test account using an email you control, then check inbox/spam.
+Change a test order's status in Admin and check the customer's email.
