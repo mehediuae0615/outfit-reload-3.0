@@ -75,3 +75,92 @@
 @media(max-width:480px){
   .ca-form .ca-marketing-consent{padding:13px 12px;font-size:12px;gap:10px}
 }
+
+
+/* Outfit Reload — refined email verification panel */
+.ca-email-verify, #emailVerifyForm {
+  margin: 22px auto 0;
+  width: 100%;
+  max-width: 440px;
+  padding: clamp(20px, 5vw, 30px);
+  border: 1px solid rgba(126, 91, 62, .18);
+  border-radius: 22px;
+  background: linear-gradient(145deg, #fffdf9 0%, #f7f0e7 100%);
+  box-shadow: 0 16px 42px rgba(49, 34, 22, .09);
+  text-align: center;
+}
+#emailVerifyForm h2, #emailVerifyForm h3 {
+  margin: 0 0 9px;
+  color: #29231e;
+  font-size: clamp(22px, 5vw, 28px);
+  line-height: 1.2;
+  letter-spacing: -.035em;
+}
+#emailVerifyForm p {
+  margin: 0 auto 18px;
+  max-width: 34ch;
+  color: #75695f;
+  font-size: 14px;
+  line-height: 1.6;
+}
+#emailVerifyForm input,
+#emailOtpInput,
+#emailVerificationCode {
+  display: block;
+  width: 100%;
+  min-height: 58px;
+  margin: 16px 0 12px;
+  padding: 10px 14px;
+  border: 1px solid #d9c9b8;
+  border-radius: 14px;
+  outline: none;
+  background: #fff;
+  color: #241d18;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: .28em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+}
+#emailVerifyForm input:focus,
+#emailOtpInput:focus,
+#emailVerificationCode:focus {
+  border-color: #8b6242;
+  box-shadow: 0 0 0 4px rgba(139, 98, 66, .12);
+}
+#emailVerifyForm button {
+  min-height: 48px;
+  border-radius: 13px;
+  font-weight: 700;
+}
+#emailVerifyForm button[type="submit"] {
+  width: 100%;
+  background: #29231e;
+  color: #fff;
+  border: 1px solid #29231e;
+}
+#emailVerifyForm button:not([type="submit"]) {
+  background: transparent;
+}
+#emailVerifyForm .ca-otp-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+@media (max-width: 520px) {
+  #emailVerifyForm {
+    margin-top: 16px;
+    padding: 21px 17px;
+    border-radius: 18px;
+  }
+  #emailVerifyForm input,
+  #emailOtpInput,
+  #emailVerificationCode {
+    min-height: 56px;
+    font-size: 25px;
+    letter-spacing: .24em;
+  }
+}

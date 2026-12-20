@@ -1,0 +1,13 @@
+OUTFIT RELOAD — WELCOME EMAIL + OTP PAGE POLISH
+
+Upload/replace the files in this ZIP, keeping the folder paths.
+
+This patch:
+- removes the stale signup helper sentence from account.html;
+- improves the email OTP verification panel on mobile and desktop;
+- adds the separate send-transactional-email Edge Function and GitHub Actions deploy workflow;
+- keeps the existing signup/OTP JavaScript and admin order-status hooks from version 43 unchanged.
+
+After commit, check GitHub Actions for the send-transactional-email workflow. Confirm that the Supabase function is deployed before testing welcome mail.
+The welcome email is sent only after successful OTP verification. It does not require marketing consent.
+Do not change existing signup confirmation settings or email templates.
