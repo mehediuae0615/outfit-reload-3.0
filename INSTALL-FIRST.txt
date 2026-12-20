@@ -1,0 +1,21 @@
+OUTFIT RELOAD — EMAIL OTP + WELCOME EMAIL PATCH
+
+Replace these two files in the GitHub repository root, keeping the exact names:
+- account.html
+- customer-account.js
+
+REQUIRED SUPABASE SETTING:
+Supabase Dashboard → Authentication → Sign In / Providers → Email
+Turn ON "Confirm email" and save.
+
+EMAIL OTP TEMPLATE:
+Supabase Dashboard → Authentication → Email Templates → Confirm signup
+The email body must include this variable:
+{{ .Token }}
+
+Example body:
+Your Outfit Reload verification code is {{ .Token }}.
+
+After GitHub Pages finishes deploying, test with a NEW email address.
+The welcome email is requested only after the signup code is successfully verified.
+If Supabase email sending is not configured or sender limits are reached, the code email may not arrive.
