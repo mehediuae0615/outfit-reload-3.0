@@ -7,7 +7,6 @@ on:
       - main
     paths:
       - "supabase/functions/send-transactional-email/**"
-      - "supabase/config.toml"
       - ".github/workflows/deploy-send-transactional-email.yml"
 
 jobs:
@@ -26,9 +25,8 @@ jobs:
         with:
           version: 2.20.3
 
-      - name: Deploy transactional email function
+      - name: Deploy transactional email
         run: |
           supabase functions deploy send-transactional-email \
             --project-ref hhvpajotquhhatrraamx \
-            --use-api \
-            --yes
+            --use-api
