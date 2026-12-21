@@ -395,8 +395,44 @@ $('saveBkashSettings')?.addEventListener('click',async()=>{
 // Full bKash/Nagad payment settings and optional QR codes.
 let checkoutAdminPaymentCfg={bkash:{enabled:true,number:'',qr_enabled:false,qr_url:''},nagad:{enabled:true,number:'',qr_enabled:false,qr_url:''}};
 async function loadCheckoutPaymentOptions(){const msg=$('checkoutPaymentOptionsMessage');try{const {data,error}=await sb.from('store_settings').select('value').eq('key','checkout_payment_options').maybeSingle();if(error)throw error;const cfg=data?.value?JSON.parse(data.value):{};checkoutAdminPaymentCfg={bkash:{enabled:cfg.bkash?.enabled!==false,number:cfg.bkash?.number||$('bkashPaymentNumber')?.value||'',qr_enabled:cfg.bkash?.qr_enabled===true,qr_url:cfg.bkash?.qr_url||''},nagad:{enabled:cfg.nagad?.enabled!==false,number:cfg.nagad?.number||'',qr_enabled:cfg.nagad?.qr_enabled===true,qr_url:cfg.nagad?.qr_url||''}};$('fullBkashEnabled').checked=checkoutAdminPaymentCfg.bkash.enabled;$('fullBkashNumber').value=checkoutAdminPaymentCfg.bkash.number;$('fullBkashQrEnabled').checked=checkoutAdminPaymentCfg.bkash.qr_enabled;$('fullNagadEnabled').checked=checkoutAdminPaymentCfg.nagad.enabled;$('fullNagadNumber').value=checkoutAdminPaymentCfg.nagad.number;$('fullNagadQrEnabled').checked=checkoutAdminPaymentCfg.nagad.qr_enabled;$('fullBkashQrStatus').textContent=checkoutAdminPaymentCfg.bkash.qr_url?'QR image uploaded.':'No QR image uploaded.';$('fullNagadQrStatus').textContent=checkoutAdminPaymentCfg.nagad.qr_url?'QR image uploaded.':'No QR image uploaded.';msg.textContent='Payment options loaded.';}catch(e){msg.textContent='Could not load payment options: '+(e.message||e)}}
-async function uploadCheckoutQr(file,method){if(!file)return checkoutAdminPaymentCfg[method].qr_url;if(!file.type.startsWith('image/'))throw new Error('Choose an image file.');if(file.size>5*1024*1024)throw new Error('QR image must be 5 MB or smaller.');const ext=(file.name.split('.').pop()||'png').toLowerCase().replace(/[^a-z0-9]/g,'')||'png';const path=`payment-qr/${method}-${Date.now()}.${ext}`;const {error}=await sb.storage.from('product-images').upload(path,file,{upsert:true,contentType:file.type});if(error)throw error;return sb.storage.from('product-images').getPublicUrl(path).data.publicUrl;}
-$('saveCheckoutPaymentOptions')?.addEventListener('click',async()=>{const button=$('saveCheckoutPaymentOptions'),msg=$('checkoutPaymentOptionsMessage');button.disabled=true;button.textContent='SAVING…';msg.textContent='Saving payment options…';try{const bkashNumber=$('fullBkashNumber').value.trim(),nagadNumber=$('fullNagadNumber').value.trim();if($('fullBkashEnabled').checked&&!/^\+?[0-9][0-9\s-]{7,17}$/.test(bkashNumber))throw new Error('Enter a valid bKash number.');if($('fullNagadEnabled').checked&&!/^\+?[0-9][0-9\s-]{7,17}$/.test(nagadNumber))throw new Error('Enter a valid Nagad number.');const bkashQr=await uploadCheckoutQr($('fullBkashQrFile').files[0],'bkash'),nagadQr=await uploadCheckoutQr($('fullNagadQrFile').files[0],'nagad');const cfg={bkash:{enabled:$('fullBkashEnabled').checked,number:bkashNumber,qr_enabled:$('fullBkashQrEnabled').checked&&!!bkashQr,qr_url:bkashQr||''},nagad:{enabled:$('fullNagadEnabled').checked,number:nagadNumber,qr_enabled:$('fullNagadQrEnabled').checked&&!!nagadQr,qr_url:nagadQr||''}};const {error}=await sb.from('store_settings').upsert({key:'checkout_payment_options',value:JSON.stringify(cfg)},{onConflict:'key'});if(error)throw error;checkoutAdminPaymentCfg=cfg;$('fullBkashQrFile').value='';$('fullNagadQrFile').value='';$('fullBkashQrStatus').textContent=cfg.bkash.qr_url?'QR image saved.':'No QR image uploaded.';$('fullNagadQrStatus').textContent=cfg.nagad.qr_url?'QR image saved.':'No QR image uploaded.';msg.textContent='bKash and Nagad settings saved successfully.';}catch(e){msg.textContent='Save failed: '+(e.message||e)}finally{button.disabled=false;button.textContent='SAVE FULL PAYMENT OPTIONS'}});
+async function uploadCheckoutQr(file,method){
+ if(!file)return checkoutAdminPaymentCfg[method].qr_url;
+ if(!file.type.startsWith('image/'))throw new Error('Choose an image file.');
+ if(file.size>5*1024*1024)throw new Error('QR image must be 5 MB or smaller.');
+ const {data:{session},error:sessionError}=await sb.auth.getSession();
+ if(sessionError)throw new Error('Could not verify admin session: '+sessionError.message);
+ if(!session?.user?.id)throw new Error('Admin session expired. Sign in to Admin Panel again.');
+ const {data:admin,error:adminError}=await sb.from('admin_users').select('user_id').eq('user_id',session.user.id).maybeSingle();
+ if(adminError||!admin)throw new Error('This signed-in account is not confirmed as an admin. Please sign in again.');
+ const ext=(file.name.split('.').pop()||'png').toLowerCase().replace(/[^a-z0-9]/g,'')||'png';
+ const path=`payment-qr/${method}-${crypto.randomUUID()}.${ext}`;
+ const {error}=await sb.storage.from('product-images').upload(path,file,{upsert:false,contentType:file.type});
+ if(error)throw new Error('QR STORAGE UPLOAD: '+error.message);
+ return sb.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+}
+$('saveCheckoutPaymentOptions')?.addEventListener('click',async()=>{
+ const button=$('saveCheckoutPaymentOptions'),msg=$('checkoutPaymentOptionsMessage');
+ button.disabled=true;button.textContent='SAVING…';msg.textContent='Saving payment options…';
+ let stage='Checking admin session';
+ try{
+  const bkashNumber=$('fullBkashNumber').value.trim(),nagadNumber=$('fullNagadNumber').value.trim();
+  if($('fullBkashEnabled').checked&&!/^\+?[0-9][0-9\s-]{7,17}$/.test(bkashNumber))throw new Error('Enter a valid bKash number.');
+  if($('fullNagadEnabled').checked&&!/^\+?[0-9][0-9\s-]{7,17}$/.test(nagadNumber))throw new Error('Enter a valid Nagad number.');
+  stage='Uploading bKash QR';
+  const bkashQr=await uploadCheckoutQr($('fullBkashQrFile').files[0],'bkash');
+  stage='Uploading Nagad QR';
+  const nagadQr=await uploadCheckoutQr($('fullNagadQrFile').files[0],'nagad');
+  const cfg={bkash:{enabled:$('fullBkashEnabled').checked,number:bkashNumber,qr_enabled:$('fullBkashQrEnabled').checked&&!!bkashQr,qr_url:bkashQr||''},nagad:{enabled:$('fullNagadEnabled').checked,number:nagadNumber,qr_enabled:$('fullNagadQrEnabled').checked&&!!nagadQr,qr_url:nagadQr||''}};
+  stage='Saving QR links and payment settings';
+  const {error}=await sb.from('store_settings').upsert({key:'checkout_payment_options',value:JSON.stringify(cfg)},{onConflict:'key'});
+  if(error)throw new Error('STORE SETTINGS SAVE: '+error.message);
+  checkoutAdminPaymentCfg=cfg;$('fullBkashQrFile').value='';$('fullNagadQrFile').value='';
+  $('fullBkashQrStatus').textContent=cfg.bkash.qr_url?'QR image saved.':'No QR image uploaded.';
+  $('fullNagadQrStatus').textContent=cfg.nagad.qr_url?'QR image saved.':'No QR image uploaded.';
+  msg.textContent='bKash and Nagad settings saved successfully.';
+ }catch(e){msg.textContent=stage+' failed: '+(e.message||e)}
+ finally{button.disabled=false;button.textContent='SAVE FULL PAYMENT OPTIONS'}
+});
 // Free delivery promotion settings.
 async function loadFreeDeliverySettings(){
  const message=$('freeDeliverySettingsMessage');
