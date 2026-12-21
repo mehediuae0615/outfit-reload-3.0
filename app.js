@@ -228,6 +228,14 @@ $('checkoutForm').addEventListener('submit',async e=>{
   const result=Array.isArray(data)?data[0]:data;
   if(!result?.order_number)throw new Error('Order response was incomplete. Please contact the store before trying again.');
   const total=result.order_total;
+  // Send a transactional confirmation to the email address saved with this order.
+  // Email failure must never undo or block a successfully placed order.
+  if(String(values.customer_email||'').trim()){
+   try{
+    const {data:confirmationMail,error:confirmationError}=await supabaseClient.functions.invoke('send-transactional-email',{body:{type:'order_confirmation',order_number:result.order_number,customer_phone:values.customer_phone}});
+    if(confirmationError||confirmationMail?.error||(!confirmationMail?.sent&&!confirmationMail?.duplicate)) console.warn('Order confirmation email was not sent:',confirmationError||confirmationMail);
+   }catch(mailError){console.warn('Order confirmation email failed:',mailError)}
+  }
   const finalDeliveryFee=checkoutDeliveryFee(selectedCartSubtotal(),Number(appliedCoupon?.discount_amount||0));
   cart=cart.filter(x=>!isCartItemSelected(x));saveBag();
   $('checkoutFormWrap').hidden=true;
