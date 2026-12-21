@@ -57,7 +57,15 @@ Deno.serve(async req => {
       const fullName = String(body.full_name || '').trim().slice(0, 100);
       if (!userId || !requestedEmail) return json({ error: 'Missing signup details.' }, 400);
 
-      // Only a newly-created Supabase Auth user can request their own welcome email.
+      // Require the just-verified customer session and only allow it to send its own welcome email.
+      const auth = req.headers.get('Authorization') || '';
+      const token = auth.replace(/^Bearer\s+/i, '');
+      if (!token) return json({ error: 'Customer sign-in required.' }, 401);
+      const { data: authData, error: authError } = await admin.auth.getUser(token);
+      if (authError || !authData.user || authData.user.id !== userId ||
+          String(authData.user.email || '').toLowerCase() !== requestedEmail) {
+        return json({ error: 'Signup session could not be verified.' }, 403);
+      }
       const { data, error } = await admin.auth.admin.getUserById(userId);
       const user = data?.user;
       if (error || !user || String(user.email || '').toLowerCase() !== requestedEmail) {
