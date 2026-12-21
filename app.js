@@ -136,6 +136,8 @@ function closeBag(){$('bagDrawer').classList.remove('open');$('bagDrawer').setAt
 $('bagButton').onclick=openBag;$('closeBag').onclick=closeBag;$('bagDrawer').addEventListener('click',e=>{if(e.target===$('bagDrawer'))closeBag()});
 let checkoutStep=1;
 let bkashDeliveryConfig={enabled:false,number:''};
+let checkoutPaymentConfig={bkash:{enabled:true,number:'',qr_enabled:false,qr_url:''},nagad:{enabled:true,number:'',qr_enabled:false,qr_url:''}};
+let selectedPaymentMethod='cod';
 let freeDeliveryConfig={enabled:false,threshold:1500};
 async function loadFreeDeliveryConfig(){try{const {data,error}=await supabaseClient.from('store_settings').select('value').eq('key','free_delivery_settings').maybeSingle();if(error)throw error;const cfg=data?.value?JSON.parse(data.value):{};freeDeliveryConfig={enabled:cfg.enabled===true,threshold:Math.max(1,Number(cfg.threshold)||1500)};}catch(e){console.warn('Free delivery settings unavailable; standard charges remain active.',e);freeDeliveryConfig={enabled:false,threshold:1500};}updateCheckoutTotals();}
 function checkoutDeliveryFee(subtotal,discount=0){const normal=$('deliveryArea')?.value==='inside_dhaka'?Number((window.OUTFIT_RELOAD_SETTINGS||{}).deliveryInside??80):Number((window.OUTFIT_RELOAD_SETTINGS||{}).deliveryOutside??130);return freeDeliveryConfig.enabled&&Math.max(0,subtotal-discount)>=freeDeliveryConfig.threshold?0:normal;}
@@ -143,15 +145,32 @@ function updateFreeDeliveryMessage(subtotal,discount=0){const el=$('freeDelivery
 async function loadBkashDeliveryConfig(){
  try{const {data,error}=await supabaseClient.from('store_settings').select('value').eq('key','bkash_delivery_payment').maybeSingle();if(error)throw error;const raw=data?.value;bkashDeliveryConfig=raw?JSON.parse(raw):{enabled:false,number:''};if(typeof bkashDeliveryConfig.enabled!=='boolean')bkashDeliveryConfig.enabled=false;if(!bkashDeliveryConfig.enabled)bkashDeliveryConfig.number='';renderBkashCheckout();}catch(error){console.error('Could not load bKash settings:',error);bkashDeliveryConfig={enabled:false,number:''};renderBkashCheckout();}
 }
-function renderBkashCheckout(){
- const panel=$('bkashDeliveryPanel'),choice=$('bkashPaymentChoice');if(!panel||!choice)return;
- const needsBkash=!!bkashDeliveryConfig.enabled&&checkoutDeliveryFee(selectedCartSubtotal(),Number(appliedCoupon?.discount_amount||0))>0;
- panel.hidden=!needsBkash;choice.hidden=!needsBkash;
- const number=$('bkashPayNumber');if(number)number.textContent=bkashDeliveryConfig.number||'Contact store';
- const sender=$('bkashSenderNumber'),trx=$('bkashTrxId');if(sender){sender.required=needsBkash;sender.disabled=!needsBkash;}if(trx){trx.required=needsBkash;trx.disabled=!needsBkash;}
- const cod=$('codPaymentChoice');if(cod){cod.querySelector('small').textContent=needsBkash?'Pay the product amount after delivery. Delivery charge is paid by bKash.':'Pay the full order amount when your parcel arrives';}
- const button=$('placeOrderButton');if(button)button.textContent=needsBkash?'SUBMIT ORDER · DELIVERY PAID BY BKASH ↗':'PLACE ORDER · FULL COD ↗';
+async function loadCheckoutPaymentConfig(){
+ try{const {data,error}=await supabaseClient.from('store_settings').select('value').eq('key','checkout_payment_options').maybeSingle();if(error)throw error;const cfg=data?.value?JSON.parse(data.value):{};checkoutPaymentConfig={bkash:{enabled:cfg.bkash?.enabled!==false,number:cfg.bkash?.number||bkashDeliveryConfig.number||'',qr_enabled:cfg.bkash?.qr_enabled===true,qr_url:cfg.bkash?.qr_url||''},nagad:{enabled:cfg.nagad?.enabled!==false,number:cfg.nagad?.number||'',qr_enabled:cfg.nagad?.qr_enabled===true,qr_url:cfg.nagad?.qr_url||''}};
+ }catch(error){console.warn('Payment options settings unavailable:',error);checkoutPaymentConfig={bkash:{enabled:true,number:bkashDeliveryConfig.number||'',qr_enabled:false,qr_url:''},nagad:{enabled:true,number:'',qr_enabled:false,qr_url:''}};}
+ renderPaymentCheckout();
 }
+function renderPaymentCheckout(){
+ const panel=$('paymentDetailsPanel');if(!panel)return;
+ const fee=checkoutDeliveryFee(selectedCartSubtotal(),Number(appliedCoupon?.discount_amount||0));
+ const total=Math.max(0,selectedCartSubtotal()-Number(appliedCoupon?.discount_amount||0))+fee;
+ const needsDeliveryPrepay=selectedPaymentMethod==='cod'&&bkashDeliveryConfig.enabled&&fee>0;
+ const fullPrepay=selectedPaymentMethod==='bkash'||selectedPaymentMethod==='nagad';
+ const needsDetails=needsDeliveryPrepay||fullPrepay;
+ panel.hidden=!needsDetails;
+ document.querySelectorAll('[data-payment-method]').forEach(card=>{const method=card.dataset.paymentMethod;const cfg=method==='bkash'?checkoutPaymentConfig.bkash:method==='nagad'?checkoutPaymentConfig.nagad:null;const unavailable=!!cfg&&(!cfg.enabled||!String(cfg.number||'').trim());card.disabled=unavailable;card.classList.toggle('payment-unavailable',unavailable);if(unavailable)card.setAttribute('aria-label',method==='bkash'?'bKash payment not configured':'Nagad payment not configured');const active=method===selectedPaymentMethod;card.classList.toggle('selected',active);card.setAttribute('aria-checked',active?'true':'false');const radio=card.querySelector('.payment-radio');if(radio)radio.textContent=active?'✓':'';});
+ const cfg=selectedPaymentMethod==='nagad'?checkoutPaymentConfig.nagad:checkoutPaymentConfig.bkash;
+ const amount=needsDeliveryPrepay?fee:total;
+ const method=selectedPaymentMethod==='nagad'?'Nagad':'bKash';
+ if(needsDetails){$('paymentDetailsEyebrow').textContent=needsDeliveryPrepay?'DELIVERY PAYMENT':'FULL ORDER PAYMENT';$('paymentDetailsTitle').textContent=needsDeliveryPrepay?'Pay delivery charge by bKash':`Pay full amount by ${method}`;$('paymentInstructions').innerHTML=needsDeliveryPrepay?`Send <b>${money(amount)}</b> via bKash (Send Money) to this number:`:`Send <b>${money(amount)}</b> via ${method} (Send Money) to this number:`;$('paymentAccountNumber').textContent=(needsDeliveryPrepay?bkashDeliveryConfig.number:cfg.number)||'Payment number not configured';
+  const qrUrl=cfg.qr_enabled?cfg.qr_url:'';const qrWrap=$('paymentQrWrap'),qr=$('paymentQrImage');qrWrap.hidden=!qrUrl;if(qrUrl){qr.src=qrUrl;qr.alt=method+' QR code';}else qr.removeAttribute('src');
+ }
+ const sender=$('bkashSenderNumber'),trx=$('bkashTrxId');if(sender){sender.required=needsDetails;sender.disabled=!needsDetails;sender.placeholder='01XXXXXXXXX';}if(trx){trx.required=needsDetails;trx.disabled=!needsDetails;trx.placeholder='Enter transaction ID';}
+ const label=$('paymentSenderLabel');if(label)label.firstChild.textContent=(selectedPaymentMethod==='nagad'?'Nagad':'bKash')+' sender mobile number';
+ const cod=$('codPaymentChoice');
+ const button=$('placeOrderButton');if(button){button.textContent=selectedPaymentMethod==='cod'?(needsDeliveryPrepay?'PLACE ORDER · DELIVERY PAID BY BKASH':'PLACE ORDER · CASH ON DELIVERY'):selectedPaymentMethod==='bkash'?'PLACE ORDER · PAID BY BKASH':'PLACE ORDER · PAID BY NAGAD';}
+}
+function renderBkashCheckout(){renderPaymentCheckout()}
 function renderCheckoutCart(){
  const host=$('checkoutCartItems');if(!host)return;
  host.innerHTML=cart.length?cart.map((x,i)=>{const p=productsCache.find(v=>v.id===x.id),img=p?.image_urls?.[0]||p?.image||'https://images.unsplash.com/photo-1598033129183-c4f50c736f10?auto=format&fit=crop&w=220&q=80';return `<article class="checkout-cart-item ${isCartItemSelected(x)?'is-selected':''}"><label class="checkout-item-select"><input type="checkbox" data-checkout-select="${i}" ${isCartItemSelected(x)?'checked':''} aria-label="Select ${escapeHtml(x.name)} for this order"><span></span></label><img src="${escapeHtml(img)}" alt="${escapeHtml(x.name)}"><div class="checkout-cart-item-info"><b>${escapeHtml(x.name)}</b><small>${escapeHtml(x.size||'One Size')} · ${escapeHtml(x.color||'Standard')}</small><strong>${money(Number(x.price)*Number(x.qty))}</strong><div class="checkout-item-controls"><button type="button" data-checkout-minus="${i}" aria-label="Decrease quantity">−</button><span>Qty ${Number(x.qty)}</span><button type="button" data-checkout-plus="${i}" aria-label="Increase quantity">+</button><button type="button" class="checkout-item-remove" data-checkout-remove="${i}">Remove</button></div></div></article>`}).join(''):'<p class="checkout-empty-cart">Your cart is empty. Add a product to continue shopping.</p>';
@@ -164,17 +183,23 @@ function renderCheckoutCart(){
 }
 function renderCheckoutReview(){
  const chosen=selectedCartItems(),host=$('checkoutReviewItems');if(host)host.innerHTML=chosen.map(x=>`<div><span>${escapeHtml(x.name)} × ${Number(x.qty)}</span><b>${money(Number(x.price)*Number(x.qty))}</b></div>`).join('');
- const subtotal=selectedCartSubtotal(),discount=Number(appliedCoupon?.discount_amount||0),fee=checkoutDeliveryFee(subtotal,discount),total=subtotal+fee-discount;updateFreeDeliveryMessage(subtotal,discount);
- $('reviewSubtotal').textContent=money(subtotal);$('reviewDelivery').textContent=money(fee);$('reviewTotal').textContent=money(bkashDeliveryConfig.enabled&&fee>0?Math.max(0,total-fee):total);$('reviewDiscountRow').hidden=!appliedCoupon;$('reviewDiscount').textContent='−'+money(discount);const totalLabel=$('reviewTotalLabel');if(totalLabel)totalLabel.textContent=bkashDeliveryConfig.enabled&&fee>0?'Remaining Cash on Delivery':'Total payable on delivery';const deliveryLabel=$('reviewDeliveryLabel');if(deliveryLabel)deliveryLabel.textContent=bkashDeliveryConfig.enabled&&fee>0?'Delivery charge · bKash':'Delivery';
+ const subtotal=selectedCartSubtotal(),discount=Number(appliedCoupon?.discount_amount||0),fee=checkoutDeliveryFee(subtotal,discount),total=Math.max(0,subtotal-discount)+fee;updateFreeDeliveryMessage(subtotal,discount);
+ $('reviewSubtotal').textContent=money(subtotal);$('reviewDelivery').textContent=money(fee);$('reviewDiscountRow').hidden=!appliedCoupon;$('reviewDiscount').textContent='−'+money(discount);
+ const deliveryLabel=$('reviewDeliveryLabel');if(deliveryLabel)deliveryLabel.textContent='Delivery';
+ let due=total,label='Total payable on delivery';
+ if(selectedPaymentMethod==='cod'&&bkashDeliveryConfig.enabled&&fee>0){due=Math.max(0,total-fee);label='Remaining Cash on Delivery';}
+ else if(selectedPaymentMethod==='bkash'||selectedPaymentMethod==='nagad'){label='Total to pay now';}
+ $('reviewTotalLabel').textContent=label;$('reviewTotal').textContent=money(due);
 }
 function setCheckoutStep(step){checkoutStep=step;document.querySelectorAll('[data-checkout-stage]').forEach(el=>el.hidden=Number(el.dataset.checkoutStage)!==step);document.querySelectorAll('[data-progress]').forEach(el=>{const n=Number(el.dataset.progress);el.classList.toggle('active',n===step);el.classList.toggle('complete',n<step)});if(step===1)renderCheckoutCart();if(step===3)renderCheckoutReview();$('checkoutTitle').textContent=step===1?'Your cart':step===2?'Shipping details':'Payment & review';}
-async function openCheckout(){if(!selectedCartItems().length)return;closeBag();$('checkoutForm').reset();appliedCoupon=null;if($('couponMessage'))$('couponMessage').textContent='';$('checkoutError').textContent='';$('checkoutFormWrap').hidden=false;$('orderSuccess').hidden=true;/* Always load the latest admin bKash setting before deciding which payment options to show. Direct Buy can reach checkout before the page's background settings request finishes. */await loadBkashDeliveryConfig();updateCheckoutTotals();setCheckoutStep(1);$('checkoutModal').classList.add('open');$('checkoutModal').setAttribute('aria-hidden','false');document.body.classList.add('no-scroll')}
+async function openCheckout(){if(!selectedCartItems().length)return;closeBag();$('checkoutForm').reset();appliedCoupon=null;if($('couponMessage'))$('couponMessage').textContent='';$('checkoutError').textContent='';$('checkoutFormWrap').hidden=false;$('orderSuccess').hidden=true;/* Always load the latest admin bKash setting before deciding which payment options to show. Direct Buy can reach checkout before the page's background settings request finishes. */await loadBkashDeliveryConfig();await loadCheckoutPaymentConfig();selectedPaymentMethod='cod';updateCheckoutTotals();setCheckoutStep(1);$('checkoutModal').classList.add('open');$('checkoutModal').setAttribute('aria-hidden','false');document.body.classList.add('no-scroll')}
 function closeCheckout(){$('checkoutModal').classList.remove('open');$('checkoutModal').setAttribute('aria-hidden','true');document.body.classList.remove('no-scroll')}
 function updateCheckoutTotals(){const subtotal=selectedCartSubtotal(),discount=Number(appliedCoupon?.discount_amount||0),fee=checkoutDeliveryFee(subtotal,discount);updateFreeDeliveryMessage(subtotal,discount);$('checkoutSubtotal').textContent=money(subtotal);$('checkoutDelivery').textContent=money(fee);$('checkoutTotal').textContent=money(subtotal+fee-discount);$('couponDiscountRow').hidden=!appliedCoupon;$('checkoutDiscount').textContent='−'+money(appliedCoupon?.discount_amount||0);renderBkashCheckout();if(checkoutStep===3)renderCheckoutReview()}
 $('trackSuccessOrder')?.addEventListener('click',()=>{const orderInput=document.querySelector('#trackingForm input[name="order_number"]');if(orderInput)orderInput.value=$('successOrderNumber').textContent.trim();closeCheckout();const section=$('track-order');section?.scrollIntoView({behavior:'smooth',block:'start'});document.querySelector('#trackingForm input[name="phone"]')?.focus({preventScroll:true});});
 $('bagCheckout').onclick=openCheckout;$('closeCheckout').onclick=closeCheckout;$('checkoutModal').addEventListener('click',e=>{if(e.target===$('checkoutModal'))closeCheckout()});$('deliveryArea').addEventListener('change',updateCheckoutTotals);$('continueShopping').onclick=()=>{closeCheckout();window.scrollTo({top:0,behavior:'smooth'})};
 $('checkoutToShipping').onclick=()=>setCheckoutStep(2);
 $('checkoutToPayment').onclick=()=>{const form=$('checkoutForm');for(const field of form.querySelectorAll('[data-checkout-stage="2"] input,[data-checkout-stage="2"] select,[data-checkout-stage="2"] textarea')){if(!field.checkValidity()){field.reportValidity();return}}setCheckoutStep(3)};
+document.querySelectorAll('[data-payment-method]').forEach(card=>card.addEventListener('click',()=>{if(card.disabled)return;selectedPaymentMethod=card.dataset.paymentMethod;renderPaymentCheckout();if(checkoutStep===3)renderCheckoutReview()}));
 document.querySelectorAll('[data-checkout-back]').forEach(b=>b.addEventListener('click',()=>setCheckoutStep(Number(b.dataset.checkoutBack))));
 $('checkoutForm').addEventListener('submit',async e=>{
  e.preventDefault();
@@ -182,7 +207,7 @@ $('checkoutForm').addEventListener('submit',async e=>{
  const form=e.currentTarget;
  const values=Object.fromEntries(new FormData(form).entries());
  const button=$('placeOrderButton');
- if(bkashDeliveryConfig.enabled&&checkoutDeliveryFee(selectedCartSubtotal(),Number(appliedCoupon?.discount_amount||0))>0){const sender=String(values.bkash_sender_number||'').trim(),trx=String(values.bkash_trxid||'').trim();if(sender.replace(/\D/g,'').length<10){$('checkoutError').textContent='Enter the bKash sender number used to make the payment.';return}if(trx.length<6){$('checkoutError').textContent='Enter the bKash Transaction ID (TrxID).';return}}
+ const feeNow=checkoutDeliveryFee(selectedCartSubtotal(),Number(appliedCoupon?.discount_amount||0));const needsPrepay=(selectedPaymentMethod==='cod'&&bkashDeliveryConfig.enabled&&feeNow>0)||selectedPaymentMethod==='bkash'||selectedPaymentMethod==='nagad';if(needsPrepay){const sender=String(values.bkash_sender_number||'').trim(),trx=String(values.bkash_trxid||'').trim();if(sender.replace(/\D/g,'').length<10){$('checkoutError').textContent='Enter the sender mobile number used to make the payment.';return}if(trx.length<6||trx.length>40){$('checkoutError').textContent='Enter a valid Transaction ID (at least 6 characters).';return}}
  button.disabled=true;button.textContent='SUBMITTING YOUR ORDER…';$('checkoutError').textContent='';
  try{
   const items=selectedCartItems().map(x=>({product_id:x.id,quantity:Number(x.qty),size:x.size||'One Size',color:x.color||'Default'}));
@@ -195,8 +220,9 @@ $('checkoutForm').addEventListener('submit',async e=>{
    p_customer_note:values.customer_note||null,
    p_items:items,
    p_coupon_code:appliedCoupon?.code||null,
-   p_bkash_sender_number:bkashDeliveryConfig.enabled&&checkoutDeliveryFee(selectedCartSubtotal(),Number(appliedCoupon?.discount_amount||0))>0?String(values.bkash_sender_number||'').trim():null,
-   p_bkash_trxid:bkashDeliveryConfig.enabled&&checkoutDeliveryFee(selectedCartSubtotal(),Number(appliedCoupon?.discount_amount||0))>0?String(values.bkash_trxid||'').trim():null
+   p_bkash_sender_number:needsPrepay?String(values.bkash_sender_number||'').trim():null,
+   p_bkash_trxid:needsPrepay?String(values.bkash_trxid||'').trim():null,
+   p_payment_method:selectedPaymentMethod
   });
   if(error)throw error;
   const result=Array.isArray(data)?data[0]:data;
@@ -209,12 +235,12 @@ $('checkoutForm').addEventListener('submit',async e=>{
   $('successOrderNumber').textContent=result.order_number;
   saveMyOrder(result.order_number, values.customer_phone);
   const deliveryFee=finalDeliveryFee;
-  $('successOrderTotal').textContent=bkashDeliveryConfig.enabled&&deliveryFee>0?'Delivery charge paid by bKash: '+money(deliveryFee)+' · Remaining COD: '+money(Math.max(0,Number(total)-deliveryFee)):'Total payable on delivery: '+money(total);
+  $('successPaymentMethod').textContent=selectedPaymentMethod==='bkash'?'bKash · Full payment':selectedPaymentMethod==='nagad'?'Nagad · Full payment':(bkashDeliveryConfig.enabled&&deliveryFee>0?'Cash on Delivery · Delivery paid by bKash':'Cash on Delivery');$('successOrderTotal').textContent=selectedPaymentMethod==='bkash'?'Paid by bKash: '+money(total):selectedPaymentMethod==='nagad'?'Paid by Nagad: '+money(total):(bkashDeliveryConfig.enabled&&deliveryFee>0?'Delivery charge paid by bKash: '+money(deliveryFee)+' · Remaining COD: '+money(Math.max(0,Number(total)-deliveryFee)):'Total payable on delivery: '+money(total));
  }catch(err){
   console.error('Checkout error:',err);
   $('checkoutError').textContent=err.message||'Your order could not be submitted. Please check your details and try again.';
  }finally{
-  button.disabled=false;button.textContent='PLACE ORDER · COD ↗';
+  button.disabled=false;button.textContent=selectedPaymentMethod==='bkash'?'PLACE ORDER · PAID BY BKASH':selectedPaymentMethod==='nagad'?'PLACE ORDER · PAID BY NAGAD':'PLACE ORDER · CASH ON DELIVERY';
  }
 });
 let lastFlashSignature='';

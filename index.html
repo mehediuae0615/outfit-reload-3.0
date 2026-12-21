@@ -172,16 +172,27 @@
 
           <section class="checkout-stage" data-checkout-stage="3" hidden>
             <div class="checkout-stage-heading"><div><p class="eyebrow">STEP 03</p><h3>Payment method</h3></div><span>Choose how to pay</span></div>
-            <div class="payment-choice selected" id="codPaymentChoice" aria-current="true"><span class="payment-radio">✓</span><span class="payment-symbol">৳</span><span class="payment-copy"><b>Cash on Delivery</b><small>Pay the full order amount when your parcel arrives</small></span><span class="payment-status">AVAILABLE</span></div>
-            <div class="payment-choice" id="bkashPaymentChoice" hidden><span class="bkash-mark">bK</span><span class="payment-copy"><b>bKash · Delivery charge</b><small>Pay only the delivery charge by bKash. Product amount remains Cash on Delivery.</small></span><span class="payment-status">AVAILABLE</span></div>
-            <div id="bkashDeliveryPanel" class="checkout-final-summary" hidden>
-              <div class="checkout-stage-heading"><div><p class="eyebrow">DELIVERY PAYMENT</p><h3>Pay delivery charge by bKash</h3></div></div>
-              <p class="helper">Send the delivery charge to this personal bKash number:</p>
-              <strong id="bkashPayNumber" class="bkash-pay-number">Loading…</strong>
-              <div class="checkout-fields">
-                <label class="full-field">bKash sender number<input id="bkashSenderNumber" name="bkash_sender_number" type="tel" inputmode="numeric" placeholder="01XXXXXXXXX" autocomplete="tel"></label>
-                <label class="full-field">Transaction ID (TrxID)<input id="bkashTrxId" name="bkash_trxid" type="text" placeholder="Enter bKash TrxID" autocomplete="off"></label>
+            <div class="payment-method-grid" id="checkoutPaymentMethods" role="radiogroup" aria-label="Choose payment method">
+              <button type="button" class="payment-choice selected" data-payment-method="cod" role="radio" aria-checked="true">
+                <span class="payment-radio">✓</span><span class="payment-symbol">৳</span><span class="payment-copy"><b>Cash on Delivery</b><small>Pay when your parcel arrives. Delivery charge may be paid in advance.</small></span><span class="payment-status">POPULAR</span>
+              </button>
+              <button type="button" class="payment-choice" data-payment-method="bkash" role="radio" aria-checked="false">
+                <span class="payment-radio"></span><span class="bkash-mark">bK</span><span class="payment-copy"><b>Pay with bKash</b><small>Pay the full order amount in advance.</small></span><span class="payment-status">FULL PAY</span>
+              </button>
+              <button type="button" class="payment-choice" data-payment-method="nagad" role="radio" aria-checked="false">
+                <span class="payment-radio"></span><span class="nagad-mark">N</span><span class="payment-copy"><b>Pay with Nagad</b><small>Pay the full order amount in advance.</small></span><span class="payment-status">FULL PAY</span>
+              </button>
+            </div>
+            <div id="paymentDetailsPanel" class="checkout-final-summary payment-details-panel" aria-live="polite" hidden>
+              <div class="checkout-stage-heading"><div><p class="eyebrow" id="paymentDetailsEyebrow">PAYMENT DETAILS</p><h3 id="paymentDetailsTitle">Complete your payment</h3></div><span class="payment-secure-tag">SECURE</span></div>
+              <p class="payment-instruction" id="paymentInstructions"></p>
+              <strong id="paymentAccountNumber" class="bkash-pay-number">Loading…</strong>
+              <div class="payment-qr-wrap" id="paymentQrWrap" hidden><img id="paymentQrImage" alt="Payment QR code"><span>Scan with your payment app</span></div>
+              <div class="checkout-fields payment-entry-fields">
+                <label class="full-field" id="paymentSenderLabel">Sender mobile number<input id="bkashSenderNumber" name="bkash_sender_number" type="tel" inputmode="numeric" placeholder="01XXXXXXXXX" autocomplete="tel"></label>
+                <label class="full-field">Transaction ID (TrxID)<input id="bkashTrxId" name="bkash_trxid" type="text" placeholder="Enter transaction ID" autocomplete="off"></label>
               </div>
+              <p class="helper payment-verification-note">We will verify the transaction before processing your order.</p>
             </div>
             <div class="checkout-final-summary"><div class="checkout-stage-heading"><div><p class="eyebrow">ORDER REVIEW</p><h3>Order summary</h3></div></div><div id="checkoutReviewItems" class="checkout-review-items"></div><div class="checkout-review"><div><span>Subtotal</span><strong id="reviewSubtotal">৳ 0</strong></div><div><span>Delivery</span><strong id="reviewDelivery">৳ 0</strong></div><div id="reviewDiscountRow" hidden><span>Coupon discount</span><strong id="reviewDiscount">−৳ 0</strong></div><div class="checkout-total"><span id="reviewTotalLabel">Total payable on delivery</span><strong id="reviewTotal">৳ 0</strong></div></div></div>
             <p id="checkoutError" class="checkout-error full-field" role="alert"></p>
@@ -196,7 +207,7 @@
         <p class="success-description">Your order has been placed successfully. We’ll contact you if we need any details.</p>
         <div class="success-confirmation-pill"><span></span> Your order is now in our system</div>
         <div class="order-number-box"><span>YOUR ORDER NUMBER</span><strong id="successOrderNumber"></strong><small>Keep this number to track your order</small></div>
-        <div class="success-total-card"><span>PAYMENT METHOD</span><b>Cash on Delivery</b><div class="success-total-divider"></div><p id="successOrderTotal"></p></div>
+        <div class="success-total-card"><span>PAYMENT METHOD</span><b id="successPaymentMethod">Cash on Delivery</b><div class="success-total-divider"></div><p id="successOrderTotal"></p></div>
         <p class="success-tracking-hint">Want to check your order status? Use your order number and checkout phone number.</p>
         <div class="success-actions"><button type="button" class="btn btn-dark" id="trackSuccessOrder">TRACK MY ORDER ↗</button><button type="button" class="btn btn-light" id="continueShopping">CONTINUE SHOPPING</button></div>
       </div>
