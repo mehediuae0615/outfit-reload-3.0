@@ -231,7 +231,7 @@ $('checkoutForm').addEventListener('submit',async e=>{
   if(!result?.order_number)throw new Error('Order response was incomplete. Please contact the store before trying again.');
   // Send confirmation after the order is safely created; email failure must not undo the order.
   try{
-   const {data:confirmation,error:confirmationError}=await supabaseClient.functions.invoke('send-transactional-email',{body:{type:'order_confirmation',order_id:result.order_id,customer_phone:values.customer_phone}});
+   const {data:confirmation,error:confirmationError}=await supabaseClient.functions.invoke('send-transactional-email',{body:{type:'order_confirmation',order_id:result.order_id||null,order_number:result.order_number,customer_phone:values.customer_phone}});
    if(confirmationError||confirmation?.error||confirmation?.skipped)console.warn('Order confirmation email was not sent:',confirmationError||confirmation);
   }catch(mailError){console.warn('Order confirmation email request failed:',mailError)}
   const total=result.order_total;
