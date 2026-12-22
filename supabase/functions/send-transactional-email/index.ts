@@ -86,14 +86,13 @@ Deno.serve(async req => {
       orderId = String(body.order_id || '').trim() || null;
       const orderNumber = String(body.order_number || '').trim();
       const suppliedPhone = String(body.customer_phone || '').replace(/\D/g, '');
-      if (!orderNumber) return json({ error: 'Order number is missing.' }, 400);
+      if (!orderId && !orderNumber) return json({ error: 'Order reference is missing.' }, 400);
 
       // Resolve by the RPC UUID when present, otherwise use the unique public order number.
       let orderQuery = admin
         .from('orders')
-        .select('id,order_number,customer_id,customer_name,customer_phone,customer_email,total,order_items(product_name,quantity,size,color)');
-      // Use the public order number from the successful checkout response as the stable lookup key.
-      orderQuery = orderQuery.eq('order_number', orderNumber);
+        .select('id,order_number,customer_name,customer_phone,customer_email,total,order_items(product_name,quantity,size,color)');
+      orderQuery = orderId ? orderQuery.eq('id', orderId) : orderQuery.eq('order_number', orderNumber);
       const { data: order, error: orderError } = await orderQuery.single();
       if (orderError || !order) {
         console.error('Order confirmation: order lookup failed', { orderId, orderNumber, error: orderError?.message });
@@ -106,26 +105,14 @@ Deno.serve(async req => {
       const authHeader = req.headers.get('Authorization') || '';
       const accessToken = authHeader.replace(/^Bearer\s+/i, '');
       let authenticatedEmail = '';
-      let authDataForOrder: { user: { id: string; email?: string } | null } = { user: null };
       if (accessToken) {
         const { data: authData, error: authError } = await admin.auth.getUser(accessToken);
-        if (!authError && authData.user) {
-          authDataForOrder = { user: { id: authData.user.id, email: authData.user.email || '' } };
-          authenticatedEmail = String(authData.user.email || '').trim().toLowerCase();
-        }
+        if (!authError && authData.user?.email) authenticatedEmail = String(authData.user.email).trim().toLowerCase();
       }
       const storedEmail = String(order.customer_email).trim().toLowerCase();
-      const accountVerified = !!accessToken && !!authDataForOrder?.user && (
-        (!!order.customer_id && authDataForOrder.user.id === order.customer_id) ||
-        (!!authenticatedEmail && authenticatedEmail === storedEmail)
-      );
-      const normalizeBdPhone = (value: unknown) => {
-        const digits = String(value || '').replace(/\D/g, '');
-        return digits.startsWith('880') && digits.length === 13 ? `0${digits.slice(3)}` : digits;
-      };
-      const storedPhone = normalizeBdPhone(order.customer_phone);
-      const normalizedSuppliedPhone = normalizeBdPhone(suppliedPhone);
-      const guestVerified = normalizedSuppliedPhone.length >= 10 && storedPhone.length >= 10 && normalizedSuppliedPhone === storedPhone;
+      const accountVerified = !!authenticatedEmail && authenticatedEmail === storedEmail;
+      const storedPhone = String(order.customer_phone || '').replace(/\D/g, '');
+      const guestVerified = suppliedPhone.length >= 10 && storedPhone.length >= 10 && suppliedPhone === storedPhone;
       if (!accountVerified && !guestVerified) {
         console.error('Order confirmation: customer verification failed', { order_number: order.order_number, hasAuth: !!authenticatedEmail, phoneProvided: suppliedPhone.length >= 10 });
         return json({ error: 'Customer verification failed for this order.' }, 403);
@@ -192,20 +179,55 @@ Deno.serve(async req => {
     }, { onConflict: 'email_key' });
     if (logError) throw logError;
 
+    // Pull the current store identity so transactional emails match the storefront branding.
+    let brandName = 'Outfit Reload';
+    let brandMark = 'OR';
+    let brandLogoUrl = '';
+    try {
+      const { data: brandingRow } = await admin.from('store_settings').select('value').eq('key', 'site_branding').maybeSingle();
+      const branding = JSON.parse(String(brandingRow?.value || '{}'));
+      brandName = String(branding.name || brandName).slice(0, 60);
+      brandMark = String(branding.logoText || 'OR').slice(0, 6);
+      brandLogoUrl = String(branding.logoUrl || '').trim();
+    } catch (_) { /* Keep the safe built-in brand fallback. */ }
+
     const safeHeading = esc(heading);
-    const safeMessage = esc(message).replace(/\n/g, '<br>');
+    const safeBrandName = esc(brandName);
+    const safeBrandMark = esc(brandMark || 'OR');
+    const logoBlock = brandLogoUrl && /^https:\/\//i.test(brandLogoUrl)
+      ? `<img src="${esc(brandLogoUrl)}" alt="${safeBrandName}" width="54" height="54" style="display:block;width:54px;height:54px;object-fit:contain;border-radius:12px;background:#fff;padding:5px">`
+      : `<table role="presentation" cellspacing="0" cellpadding="0"><tr><td width="54" height="54" align="center" valign="middle" style="width:54px;height:54px;border:1px solid #c9a98d;border-radius:12px;color:#f1dfd1;font-size:19px;font-weight:800;letter-spacing:-1px">${safeBrandMark}</td></tr></table>`;
+
+    const isOrderEmail = type === 'order_confirmation' || type === 'order_status';
+    const orderMatch = message.match(/order (OR-[A-Z0-9]+)/i);
+    const orderNumberDisplay = orderMatch ? esc(orderMatch[1]) : '';
+    const itemLines = isOrderEmail ? (message.match(/^Items:\n([\s\S]*?)(?=\n\nOrder total:|$)/m)?.[1] || '') : '';
+    const itemRows = itemLines.split('\n').filter(Boolean).map(line => {
+      const match = line.match(/^(.*?) × (\d+)(?: · Size (.*?))?(?: · (.*))?$/);
+      const name = esc(match?.[1] || line);
+      const qty = esc(match?.[2] || '');
+      const options = [match?.[3], match?.[4]].filter(Boolean).map(esc).join(' · ');
+      return `<tr><td style="padding:13px 0;border-bottom:1px solid #eee8e2;color:#30241d;font-size:14px;line-height:1.5"><strong>${name}</strong>${options ? `<div style="margin-top:3px;color:#85786d;font-size:12px">${options}</div>` : ''}</td><td align="right" valign="top" style="padding:13px 0;border-bottom:1px solid #eee8e2;color:#6f6258;font-size:13px;white-space:nowrap">Qty ${qty}</td></tr>`;
+    }).join('');
+    const totalMatch = message.match(/Order total:\s*(৳[\d,]+(?:\.\d{1,2})?)/);
+    const totalBlock = totalMatch ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:18px;background:#f7f3ef;border-radius:10px"><tr><td style="padding:16px 18px;color:#6f6258;font-size:13px">ORDER TOTAL</td><td align="right" style="padding:16px 18px;color:#30241d;font-size:20px;font-weight:800">${esc(totalMatch[1])}</td></tr></table>` : '';
+    const intro = isOrderEmail
+      ? (type === 'order_confirmation' ? 'We have received your order. Our team will process it shortly.' : `Your order status has been updated to ${esc(statusNames[String(body.status || '')] || 'updated')}.`)
+      : esc(message);
     const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
-<body style="margin:0;padding:28px 12px;background:#f5f2ee;font-family:Arial,Helvetica,sans-serif;color:#30241d">
+<body style="margin:0;padding:30px 12px;background:#f2efeb;font-family:Arial,Helvetica,sans-serif;color:#30241d">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">
-<table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;background:#fff;border-radius:14px;overflow:hidden">
-<tr><td align="center" style="padding:25px 18px;background:#30241d;color:#fff;font-size:23px;font-weight:800;letter-spacing:2px">OUTFIT RELOAD</td></tr>
-<tr><td style="padding:32px 28px"><div style="font-size:11px;letter-spacing:2px;color:#a16b43;font-weight:bold;margin-bottom:12px">ACCOUNT & ORDER UPDATE</div>
-<h1 style="font-size:26px;line-height:1.3;margin:0 0 18px;color:#30241d">${safeHeading}</h1>
-<div style="font-size:15px;line-height:1.8;color:#5b514a">${safeMessage}</div>
-${type === 'welcome' ? '<p style="margin:26px 0 0"><a href="https://mehediuae0615.github.io/outfit-reload-3.0/account.html" style="display:inline-block;background:#30241d;color:#fff;text-decoration:none;padding:14px 24px;border-radius:5px;font-weight:bold">MY ACCOUNT</a></p>' : ''}
-</td></tr>
-<tr><td style="padding:20px 24px;background:#faf8f5;text-align:center;color:#81766d;font-size:12px;line-height:1.6">This is an account or order service email from Outfit Reload. It is not a marketing subscription.<br>© Outfit Reload</td></tr>
-</table></td></tr></table></body></html>`;
+<table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;background:#fff;border:1px solid #e9e1d9;border-radius:16px;overflow:hidden">
+<tr><td style="padding:25px 30px;background:#211f20"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td width="66" valign="middle">${logoBlock}</td><td valign="middle" style="padding-left:14px;color:#f7eee8"><div style="font-size:18px;font-weight:800;letter-spacing:2px;line-height:1.3">${safeBrandName.toUpperCase()}</div><div style="margin-top:5px;color:#c7a486;font-size:10px;letter-spacing:2px">STYLE. CONFIDENCE. EVERY DAY.</div></td></tr></table></td></tr>
+<tr><td style="padding:34px 32px 12px"><div style="font-size:10px;letter-spacing:2.4px;color:#a87955;font-weight:700;margin-bottom:13px">${isOrderEmail ? 'ORDER NOTIFICATION' : 'ACCOUNT UPDATE'}</div>
+<h1 style="font-size:29px;line-height:1.25;margin:0;color:#211f20;font-weight:750">${safeHeading}</h1>
+${orderNumberDisplay ? `<div style="display:inline-block;margin-top:17px;padding:8px 12px;background:#f6f1ec;border:1px solid #e9ded4;border-radius:6px;color:#6f5746;font-size:12px;font-weight:700;letter-spacing:.5px">ORDER ${orderNumberDisplay}</div>` : ''}
+<div style="margin-top:22px;color:#625a54;font-size:15px;line-height:1.75">${type === 'welcome' ? `<p style="margin:0 0 12px">${esc(message)}</p>` : `<p style="margin:0 0 12px">Hello ${esc((message.match(/^Hello ([^,]+),/) || [,'there'])[1])},</p><p style="margin:0">${intro}</p>`}</div></td></tr>
+${isOrderEmail && itemRows ? `<tr><td style="padding:18px 32px 4px"><div style="font-size:10px;letter-spacing:2px;color:#a87955;font-weight:700;margin-bottom:5px">YOUR ITEMS</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0">${itemRows}</table>${totalBlock}</td></tr>` : ''}
+<tr><td style="padding:26px 32px 32px;color:#766b62;font-size:13px;line-height:1.7">${isOrderEmail ? 'Thank you for choosing us. We appreciate your order and look forward to serving you.' : 'Thank you for being part of our community.'}${type === 'welcome' ? '<p style="margin:22px 0 0"><a href="https://mehediuae0615.github.io/outfit-reload-3.0/account.html" style="display:inline-block;background:#211f20;color:#fff;text-decoration:none;padding:13px 22px;border-radius:6px;font-size:12px;font-weight:700;letter-spacing:1px">VISIT MY ACCOUNT</a></p>' : ''}</td></tr>
+<tr><td style="padding:21px 28px;background:#f8f6f3;border-top:1px solid #eee8e2;text-align:center;color:#897f76;font-size:11px;line-height:1.7"><strong style="color:#514840;letter-spacing:1px">${safeBrandName.toUpperCase()}</strong><br>This is an account or order service email. It is not a marketing subscription.<br>© ${new Date().getFullYear()} ${safeBrandName}. All rights reserved.</td></tr>
+</table><div style="padding:15px 8px;color:#a0978f;text-align:center;font-size:10px;line-height:1.5">You received this message because of an account or order activity.</div>
+</td></tr></table></body></html>`;
 
     const response = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
