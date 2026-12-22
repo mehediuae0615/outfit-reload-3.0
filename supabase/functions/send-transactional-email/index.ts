@@ -85,19 +85,33 @@ Deno.serve(async req => {
     } else if (type === 'order_confirmation') {
       orderId = String(body.order_id || '');
       const suppliedPhone = String(body.customer_phone || '').replace(/\D/g, '');
-      if (!orderId || suppliedPhone.length < 10) return json({ error: 'Order details are incomplete.' }, 400);
+      if (!orderId) return json({ error: 'Order ID is missing.' }, 400);
 
-      // Verify possession of the order's phone number before sending to its stored email.
       const { data: order, error: orderError } = await admin
         .from('orders')
-        .select('id,order_number,customer_name,customer_phone,customer_email,total,order_items(product_name,quantity,size,color)')
+        .select('id,order_number,customer_name,customer_phone,customer_email,customer_id,total,order_items(product_name,quantity,size,color)')
         .eq('id', orderId).single();
       if (orderError || !order) return json({ error: 'Order not found.' }, 404);
-      const storedPhone = String(order.customer_phone || '').replace(/\D/g, '');
-      if (!storedPhone || storedPhone !== suppliedPhone) return json({ error: 'Order phone verification failed.' }, 403);
-      if (!order.customer_email) return json({ success: true, skipped: true, reason: 'No email address was saved for this order.' });
 
-      recipient = String(order.customer_email).trim().toLowerCase();
+      // Signed-in customers are verified against their Supabase account email.
+      // Guests must verify the phone number saved with the order.
+      const authHeader = req.headers.get('Authorization') || '';
+      const accessToken = authHeader.replace(/^Bearer\s+/i, '');
+      let verifiedAccountEmail = '';
+      if (accessToken) {
+        const { data: sessionData } = await admin.auth.getUser(accessToken);
+        verifiedAccountEmail = String(sessionData?.user?.email || '').trim().toLowerCase();
+      }
+      const storedEmail = String(order.customer_email || '').trim().toLowerCase();
+      const accountVerified = Boolean(verifiedAccountEmail && storedEmail && verifiedAccountEmail === storedEmail);
+      const storedPhone = String(order.customer_phone || '').replace(/\D/g, '');
+      const guestPhoneVerified = Boolean(suppliedPhone.length >= 10 && storedPhone && storedPhone === suppliedPhone);
+      if (!accountVerified && !guestPhoneVerified) {
+        return json({ error: 'Could not verify this order. Sign in with the account used to place it, or verify the order phone number.' }, 403);
+      }
+      if (!storedEmail) return json({ success: true, skipped: true, reason: 'No email address was saved for this order.' });
+
+      recipient = storedEmail;
       subject = `Order ${order.order_number} confirmed | Outfit Reload`;
       heading = 'Thank you! Your order is confirmed.';
       const itemLines = (order.order_items || []).map((item: any) =>
