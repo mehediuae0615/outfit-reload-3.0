@@ -162,7 +162,20 @@
               <label>Phone number<input name="customer_phone" autocomplete="tel" required inputmode="tel" placeholder="01XXXXXXXXX"></label>
               <label>Email address<input name="customer_email" type="email" autocomplete="email" placeholder="Optional"></label>
               <label>Delivery area<select name="delivery_area" id="deliveryArea" required><option value="inside_dhaka">Inside Dhaka</option><option value="outside_dhaka">Outside Dhaka</option></select></label>
-              <label class="full-field">Full delivery address<textarea name="delivery_address" required minlength="8" rows="3" placeholder="House, road, area, district"></textarea></label>
+              <div class="full-field address-builder" id="bangladeshAddressBuilder">
+                <div class="address-builder-heading"><b>Delivery address</b><span>বাংলাদেশ</span></div>
+                <div class="address-select-grid">
+                  <label>Country / দেশ<input type="text" value="বাংলাদেশ (Bangladesh)" readonly aria-readonly="true"></label>
+                  <label>Division / বিভাগ<select id="addressDivision" required><option value="">Select division</option></select></label>
+                  <label>District / জেলা<select id="addressDistrict" required disabled><option value="">Select division first</option></select></label>
+                  <label>Upazila / উপজেলা<select id="addressUpazila" required disabled><option value="">Select district first</option></select></label>
+                </div>
+                <label class="address-village-label">Village / Area / গ্রাম<input id="addressVillage" type="text" required minlength="2" placeholder="আপনার গ্রামের বা এলাকার নাম লিখুন"></label>
+                <label class="address-extra-label">Additional details / বিস্তারিত ঠিকানা<textarea id="addressExtra" rows="2" placeholder="বাড়ি/হোল্ডিং নম্বর, রোড, বাজার, পরিচিত স্থান ইত্যাদি"></textarea></label>
+                <textarea id="deliveryAddressValue" name="delivery_address" hidden></textarea>
+                <p class="address-data-note" id="addressDataStatus" role="status">বাংলাদেশের বিভাগ, জেলা ও উপজেলার তালিকা লোড হচ্ছে…</p>
+                <label class="address-fallback full-field" id="addressManualFallback" hidden>Location list unavailable — write your full address<textarea id="addressManualText" rows="3" placeholder="গ্রাম, উপজেলা, জেলা, বিভাগ, বাড়ি/রোড"></textarea></label>
+              </div>
               <label class="full-field">Order note<textarea name="customer_note" rows="2" placeholder="Optional instructions"></textarea></label>
             </div>
             <div class="coupon-entry checkout-coupon"><label>Coupon code<input id="couponCode" placeholder="Enter promo code" autocomplete="off"></label><button type="button" class="btn btn-light" id="applyCoupon">APPLY</button><p id="couponMessage" class="helper" role="status"></p><p class="loyalty-checkout-hint">Sign in before ordering to earn Loyalty Points after delivery. <a href="account.html">Sign in / Create account </a></p></div>
@@ -262,7 +275,7 @@
       else window.location.href = 'index.html';
     });
   </script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>document.write('<script src=\"config.js?v='+Date.now()+'\"><\/script>');</script><script>document.write('<script src="homepage-slider.js?v=20261213-categoryrail1"><\/script>');</script><script>document.write('<script src=\"app.js?v='+Date.now()+'\"><\/script>');</script><script>document.write('<script src=\"customer-session.js?v='+Date.now()+'\"><\/script>');</script><script>document.write('<script src=\"cms.js?v='+Date.now()+'\"><\/script>');</script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>document.write('<script src=\"config.js?v='+Date.now()+'\"><\/script>');</script><script>document.write('<script src="homepage-slider.js?v=20261213-categoryrail1"><\/script>');</script><script src="bangladesh-address.js?v=20261222-1"></script><script>document.write('<script src=\"app.js?v='+Date.now()+'\"><\/script>');</script><script>document.write('<script src=\"customer-session.js?v='+Date.now()+'\"><\/script>');</script><script>document.write('<script src=\"cms.js?v='+Date.now()+'\"><\/script>');</script>
 
 <script src="purchase-notifications.js?v=20261210-1"></script>
 <script src="visitor-tracker.js?v=20261214-1&or-site=github"></script>
