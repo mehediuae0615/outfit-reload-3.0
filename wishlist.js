@@ -6,7 +6,7 @@
   const money = value => '৳ ' + Number(value || 0).toLocaleString('en-BD');
   const safe = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const show = (html, message) => { if (count) count.textContent = message || ''; if (host) host.innerHTML = html; };
-  const empty = (heading, detail, button='EXPLORE COLLECTION ↗') => `<div class="empty" style="grid-column:1/-1"><b>${heading}</b><p>${detail}</p><a class="shop" href="index.html#new">${button}</a></div>`;
+  const empty = (heading, detail, button='EXPLORE COLLECTION ') => `<div class="empty" style="grid-column:1/-1"><b>${heading}</b><p>${detail}</p><a class="shop" href="index.html#new">${button}</a></div>`;
 
   function readIds() {
     try {
@@ -32,14 +32,14 @@
       if (error) throw error;
       const products = (data || []).filter(p => p && p.is_active !== false);
       if (!products.length) {
-        show(empty('No available saved products.', 'These products may have been removed from the collection.', 'SHOP NOW ↗'), '0 available items');
+        show(empty('No available saved products.', 'These products may have been removed from the collection.', 'SHOP NOW '), '0 available items');
         return;
       }
       show(products.map(p => {
         const images = Array.isArray(p.image_urls) ? p.image_urls : [];
         const img = images[0] || p.image_url || p.image || 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=700&q=80';
         const price = Number(p.sale_price) > 0 ? Math.min(Number(p.sale_price), Number(p.price || 0)) : Number(p.price || 0);
-        return `<article class="item"><a class="photo" href="product.html?id=${encodeURIComponent(p.id)}"><img src="${safe(img)}" alt="${safe(p.name || 'Product')}" loading="lazy"></a><button class="remove" type="button" data-remove="${safe(p.id)}" aria-label="Remove from wishlist">×</button><div class="info"><p class="name">${safe(p.name || 'Product')}</p><span class="price">${money(price)}</span><br><a class="shop" href="product.html?id=${encodeURIComponent(p.id)}">VIEW PRODUCT ↗</a></div></article>`;
+        return `<article class="item"><a class="photo" href="product.html?id=${encodeURIComponent(p.id)}"><img src="${safe(img)}" alt="${safe(p.name || 'Product')}" loading="lazy"></a><button class="remove" type="button" data-remove="${safe(p.id)}" aria-label="Remove from wishlist">×</button><div class="info"><p class="name">${safe(p.name || 'Product')}</p><span class="price">${money(price)}</span><br><a class="shop" href="product.html?id=${encodeURIComponent(p.id)}">VIEW PRODUCT </a></div></article>`;
       }).join(''), `${products.length} saved item${products.length === 1 ? '' : 's'}`);
       host.querySelectorAll('[data-remove]').forEach(button => button.addEventListener('click', () => {
         const id = button.dataset.remove;

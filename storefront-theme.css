@@ -23,3 +23,46 @@ body:not(.admin-body) .bag-checkout.is-ready{background:var(--or-orange)!importa
 body:not(.admin-body) .ca-sidebar,body:not(.admin-body) .account-sidebar{background:var(--or-charcoal)!important}
 body:not(.admin-body) .wishlist-heart.active,body:not(.admin-body) .wishlist-remove{color:var(--or-orange)!important}
 @media(max-width:800px){body:not(.admin-body) .site-header nav{background:var(--or-offwhite)!important}}
+
+
+/* Refined, lively interactions across the storefront */
+body:not(.admin-body) :is(.btn, .shop, .ca-primary, .card-add-btn, .card-buy-btn, .bag-checkout, .tracking-form button, .newsletter button, .success-actions button, .checkout-stage-actions button, .checkout-next, .read, .text-link) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  transition: transform .22s cubic-bezier(.2,.75,.25,1), box-shadow .22s ease,
+              background-color .22s ease, color .22s ease, border-color .22s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+body:not(.admin-body) :is(.btn, .shop, .ca-primary, .card-add-btn, .card-buy-btn, .bag-checkout, .tracking-form button, .newsletter button, .success-actions button, .checkout-stage-actions button, .checkout-next):not(:disabled):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 9px 20px rgba(48,34,25,.16);
+}
+body:not(.admin-body) :is(.btn, .shop, .ca-primary, .card-add-btn, .card-buy-btn, .bag-checkout, .tracking-form button, .newsletter button, .success-actions button, .checkout-stage-actions button, .checkout-next):not(:disabled):active {
+  transform: translateY(1px) scale(.985);
+  box-shadow: 0 3px 8px rgba(48,34,25,.12);
+}
+body:not(.admin-body) :is(.btn, .shop, .ca-primary, .card-add-btn, .card-buy-btn, .bag-checkout, .tracking-form button, .newsletter button, .success-actions button, .checkout-stage-actions button, .checkout-next):focus-visible {
+  outline: 3px solid rgba(245,114,36,.35);
+  outline-offset: 3px;
+}
+body:not(.admin-body) :is(.btn-dark, .ca-primary, .card-buy-btn, .bag-checkout.is-ready, .tracking-form button) {
+  box-shadow: 0 4px 12px rgba(48,34,25,.10);
+}
+body:not(.admin-body) :is(.btn, .shop, .ca-primary, .card-add-btn, .card-buy-btn)::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -130%;
+  width: 55%;
+  transform: skewX(-22deg);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.20), transparent);
+  transition: left .55s ease;
+  pointer-events: none;
+}
+body:not(.admin-body) :is(.btn, .shop, .ca-primary, .card-add-btn, .card-buy-btn):not(:disabled):hover::after { left: 150%; }
+body:not(.admin-body) :is(.text-link, .read):hover { letter-spacing: 1.65px; }
+@media (prefers-reduced-motion: reduce) {
+  body:not(.admin-body) :is(.btn, .shop, .ca-primary, .card-add-btn, .card-buy-btn, .bag-checkout, .tracking-form button, .newsletter button, .success-actions button, .checkout-stage-actions button, .checkout-next, .read, .text-link) {
+    transition: none !important;
+  }
+}
