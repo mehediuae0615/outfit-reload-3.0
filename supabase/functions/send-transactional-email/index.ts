@@ -86,13 +86,14 @@ Deno.serve(async req => {
       orderId = String(body.order_id || '').trim() || null;
       const orderNumber = String(body.order_number || '').trim();
       const suppliedPhone = String(body.customer_phone || '').replace(/\D/g, '');
-      if (!orderId && !orderNumber) return json({ error: 'Order reference is missing.' }, 400);
+      if (!orderNumber) return json({ error: 'Order number is missing.' }, 400);
 
       // Resolve by the RPC UUID when present, otherwise use the unique public order number.
       let orderQuery = admin
         .from('orders')
-        .select('id,order_number,customer_name,customer_phone,customer_email,total,order_items(product_name,quantity,size,color)');
-      orderQuery = orderId ? orderQuery.eq('id', orderId) : orderQuery.eq('order_number', orderNumber);
+        .select('id,order_number,customer_id,customer_name,customer_phone,customer_email,total,order_items(product_name,quantity,size,color)');
+      // Use the public order number from the successful checkout response as the stable lookup key.
+      orderQuery = orderQuery.eq('order_number', orderNumber);
       const { data: order, error: orderError } = await orderQuery.single();
       if (orderError || !order) {
         console.error('Order confirmation: order lookup failed', { orderId, orderNumber, error: orderError?.message });
@@ -105,14 +106,26 @@ Deno.serve(async req => {
       const authHeader = req.headers.get('Authorization') || '';
       const accessToken = authHeader.replace(/^Bearer\s+/i, '');
       let authenticatedEmail = '';
+      let authDataForOrder: { user: { id: string; email?: string } | null } = { user: null };
       if (accessToken) {
         const { data: authData, error: authError } = await admin.auth.getUser(accessToken);
-        if (!authError && authData.user?.email) authenticatedEmail = String(authData.user.email).trim().toLowerCase();
+        if (!authError && authData.user) {
+          authDataForOrder = { user: { id: authData.user.id, email: authData.user.email || '' } };
+          authenticatedEmail = String(authData.user.email || '').trim().toLowerCase();
+        }
       }
       const storedEmail = String(order.customer_email).trim().toLowerCase();
-      const accountVerified = !!authenticatedEmail && authenticatedEmail === storedEmail;
-      const storedPhone = String(order.customer_phone || '').replace(/\D/g, '');
-      const guestVerified = suppliedPhone.length >= 10 && storedPhone.length >= 10 && suppliedPhone === storedPhone;
+      const accountVerified = !!accessToken && !!authDataForOrder?.user && (
+        (!!order.customer_id && authDataForOrder.user.id === order.customer_id) ||
+        (!!authenticatedEmail && authenticatedEmail === storedEmail)
+      );
+      const normalizeBdPhone = (value: unknown) => {
+        const digits = String(value || '').replace(/\D/g, '');
+        return digits.startsWith('880') && digits.length === 13 ? `0${digits.slice(3)}` : digits;
+      };
+      const storedPhone = normalizeBdPhone(order.customer_phone);
+      const normalizedSuppliedPhone = normalizeBdPhone(suppliedPhone);
+      const guestVerified = normalizedSuppliedPhone.length >= 10 && storedPhone.length >= 10 && normalizedSuppliedPhone === storedPhone;
       if (!accountVerified && !guestVerified) {
         console.error('Order confirmation: customer verification failed', { order_number: order.order_number, hasAuth: !!authenticatedEmail, phoneProvided: suppliedPhone.length >= 10 });
         return json({ error: 'Customer verification failed for this order.' }, 403);
