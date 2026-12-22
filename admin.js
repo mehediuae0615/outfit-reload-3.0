@@ -770,10 +770,16 @@ $('saveSiteBranding')?.addEventListener('click',async()=>{
  try{
   let logoUrl=currentSiteBranding.logoUrl;
   if(file){
+   saveStage='Admin session verification';
+   const {data:{session},error:sessionError}=await sb.auth.getSession();
+   if(sessionError)throw new Error('Could not verify admin session: '+sessionError.message);
+   if(!session?.user?.id)throw new Error('Admin session expired. Sign in to Admin Panel again.');
+   const {data:admin,error:adminError}=await sb.from('admin_users').select('user_id').eq('user_id',session.user.id).maybeSingle();
+   if(adminError||!admin)throw new Error('Signed-in account is not confirmed as an admin. Please sign in again.');
    saveStage='Logo image upload';
    const ext=(file.name.split('.').pop()||'png').toLowerCase().replace(/[^a-z0-9]/g,'');
    const path=`branding/site-logo-${Date.now()}.${ext}`;
-   const {error:uploadError}=await sb.storage.from('product-images').upload(path,file,{upsert:true,contentType:file.type||'image/png',cacheControl:'3600'});
+   const {error:uploadError}=await sb.storage.from('product-images').upload(path,file,{upsert:false,contentType:file.type||'image/png',cacheControl:'3600'});
    if(uploadError)throw uploadError;
    logoUrl=sb.storage.from('product-images').getPublicUrl(path).data.publicUrl;
   }
