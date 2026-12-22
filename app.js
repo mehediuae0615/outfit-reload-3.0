@@ -211,10 +211,16 @@ $('checkoutForm').addEventListener('submit',async e=>{
  button.disabled=true;button.textContent='SUBMITTING YOUR ORDER…';$('checkoutError').textContent='';
  try{
   const items=selectedCartItems().map(x=>({product_id:x.id,quantity:Number(x.qty),size:x.size||'One Size',color:x.color||'Default'}));
+  // Signed-in customers use their account email automatically; guests may enter an optional email.
+  let orderEmail=String(values.customer_email||'').trim().toLowerCase();
+  if(!orderEmail){
+   try{const {data:authData}=await supabaseClient.auth.getUser();orderEmail=String(authData?.user?.email||'').trim().toLowerCase();}
+   catch(authEmailError){console.warn('Could not read signed-in customer email:',authEmailError)}
+  }
   const {data,error}=await supabaseClient.rpc('place_cod_order',{
    p_customer_name:values.customer_name,
    p_customer_phone:values.customer_phone,
-   p_customer_email:values.customer_email||null,
+   p_customer_email:orderEmail||null,
    p_delivery_area:values.delivery_area,
    p_delivery_address:values.delivery_address,
    p_customer_note:values.customer_note||null,
@@ -230,7 +236,7 @@ $('checkoutForm').addEventListener('submit',async e=>{
   const total=result.order_total;
   // Send a transactional confirmation to the email address saved with this order.
   // Email failure must never undo or block a successfully placed order.
-  if(String(values.customer_email||'').trim()){
+  if(orderEmail){
    try{
     const {data:confirmationMail,error:confirmationError}=await supabaseClient.functions.invoke('send-transactional-email',{body:{type:'order_confirmation',order_number:result.order_number,customer_phone:values.customer_phone}});
     if(confirmationError||confirmationMail?.error||(!confirmationMail?.sent&&!confirmationMail?.duplicate)) console.warn('Order confirmation email was not sent:',confirmationError||confirmationMail);
