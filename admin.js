@@ -766,9 +766,11 @@ $('saveSiteBranding')?.addEventListener('click',async()=>{
  if(logoText.length>6){message.textContent='Logo text must be 6 characters or fewer.';return;}
  const secretCode=await requestBrandSecurityCode();if(!secretCode)return;
  button.disabled=true;button.textContent='VERIFYING…';message.textContent='Checking brand security code…';
+ let saveStage='Preparing branding';
  try{
   let logoUrl=currentSiteBranding.logoUrl;
   if(file){
+   saveStage='Logo image upload';
    const ext=(file.name.split('.').pop()||'png').toLowerCase().replace(/[^a-z0-9]/g,'');
    const path=`branding/site-logo-${Date.now()}.${ext}`;
    const {error:uploadError}=await sb.storage.from('product-images').upload(path,file,{upsert:true,contentType:file.type||'image/png',cacheControl:'3600'});
@@ -776,6 +778,7 @@ $('saveSiteBranding')?.addEventListener('click',async()=>{
    logoUrl=sb.storage.from('product-images').getPublicUrl(path).data.publicUrl;
   }
   const cfg={name,logoText,logoUrl,updatedAt:new Date().toISOString()};
+  saveStage='Secure branding RPC';
   const {data:verified,error}=await sb.rpc('save_site_branding_secure',{p_name:name,p_logo_text:logoText,p_logo_url:logoUrl,p_secret_code:secretCode});
   if(error)throw error;
   if(verified!==true)throw new Error('ভুল Secret Code অথবা সাময়িকভাবে Lock হয়েছে। আবার চেষ্টা করো।');
@@ -783,7 +786,11 @@ $('saveSiteBranding')?.addEventListener('click',async()=>{
   if(window.applySiteBranding)window.applySiteBranding(name,cfg);
   $('siteLogoFile').value='';renderAdminLogoPreview();
   message.textContent='Verified and saved! Header and footer branding updated.';
- }catch(e){message.textContent='Save failed: '+(e.message||e);}
+ }catch(e){
+  const details=[e?.message||String(e),e?.code?`Code: ${e.code}`:'',e?.details?`Details: ${e.details}`:'',e?.hint?`Hint: ${e.hint}`:''].filter(Boolean).join(' | ');
+  message.textContent=`Save failed during ${saveStage}: ${details}`;
+  console.error('Site branding save failed', {stage:saveStage,error:e});
+ }
  finally{button.disabled=false;button.textContent='SAVE BRANDING';}
 });
 loadSiteBranding();
