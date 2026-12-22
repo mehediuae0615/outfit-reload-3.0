@@ -83,21 +83,27 @@ Deno.serve(async req => {
       emailKey = `welcome:${userId}`;
 
     } else if (type === 'order_confirmation') {
-      const orderNumber = String(body.order_number || '').trim();
-      const customerPhone = String(body.customer_phone || '').replace(/[^0-9+]/g, '');
-      if (!orderNumber || !customerPhone) return json({ error: 'Order number and customer phone are required.' }, 400);
-      const { data: order, error: orderError } = await admin.from('orders')
+      orderId = String(body.order_id || '');
+      const suppliedPhone = String(body.customer_phone || '').replace(/\D/g, '');
+      if (!orderId || suppliedPhone.length < 10) return json({ error: 'Order details are incomplete.' }, 400);
+
+      // Verify possession of the order's phone number before sending to its stored email.
+      const { data: order, error: orderError } = await admin
+        .from('orders')
         .select('id,order_number,customer_name,customer_phone,customer_email,total,order_items(product_name,quantity,size,color)')
-        .eq('order_number', orderNumber).eq('customer_phone', customerPhone).maybeSingle();
-      if (orderError) throw orderError;
-      if (!order) return json({ error: 'Order not found. Check the order number and phone.' }, 404);
-      if (!order.customer_email) return json({ success: true, skipped: true, reason: 'No email address was saved with this order.' });
-      orderId = String(order.id);
+        .eq('id', orderId).single();
+      if (orderError || !order) return json({ error: 'Order not found.' }, 404);
+      const storedPhone = String(order.customer_phone || '').replace(/\D/g, '');
+      if (!storedPhone || storedPhone !== suppliedPhone) return json({ error: 'Order phone verification failed.' }, 403);
+      if (!order.customer_email) return json({ success: true, skipped: true, reason: 'No email address was saved for this order.' });
+
       recipient = String(order.customer_email).trim().toLowerCase();
       subject = `Order ${order.order_number} confirmed | Outfit Reload`;
-      heading = 'Thank you for your order!';
-      const items = (order.order_items || []).map((item: any) => `${item.product_name} × ${item.quantity}${item.size ? ` · Size ${item.size}` : ''}${item.color ? ` · ${item.color}` : ''}`).join('\n');
-      message = `Hello ${order.customer_name || 'Customer'},\n\nYour Outfit Reload order ${order.order_number} has been received successfully. We will update you when its status changes.\n\n${items ? `Items:\n${items}\n\n` : ''}Order total: ৳${Number(order.total || 0).toLocaleString('en-BD')}\n\nThank you for shopping with Outfit Reload.`;
+      heading = 'Thank you! Your order is confirmed.';
+      const itemLines = (order.order_items || []).map((item: any) =>
+        `${item.product_name} × ${item.quantity}${item.size ? ` · Size ${item.size}` : ''}${item.color ? ` · ${item.color}` : ''}`
+      ).join('\n');
+      message = `Hello ${order.customer_name || 'Customer'},\n\nWe have received your Outfit Reload order ${order.order_number}. Our team will process it shortly.\n\n${itemLines ? `Items:\n${itemLines}\n\n` : ''}Order total: ৳${Number(order.total || 0).toLocaleString('en-BD')}\n\nThank you for shopping with Outfit Reload.`;
       emailKey = `order_confirmation:${orderId}`;
 
     } else if (type === 'order_status') {
