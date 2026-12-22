@@ -83,29 +83,21 @@ Deno.serve(async req => {
       emailKey = `welcome:${userId}`;
 
     } else if (type === 'order_confirmation') {
-      // Guest checkout is supported. Verify order number and checkout phone before sending.
-      const orderNumber = String(body.order_number || '').trim().slice(0, 40);
-      const suppliedPhone = String(body.customer_phone || '').replace(/\D/g, '').slice(-15);
-      if (!orderNumber || suppliedPhone.length < 8) return json({ error: 'Order verification details are missing.' }, 400);
-
-      const { data: order, error: orderError } = await admin
-        .from('orders')
-        .select('id,order_number,customer_name,customer_phone,customer_email,status,total,payment_method,order_items(product_name,quantity,size,color)')
-        .eq('order_number', orderNumber).maybeSingle();
-      if (orderError || !order) return json({ error: 'Order could not be verified.' }, 404);
-      const storedPhone = String(order.customer_phone || '').replace(/\D/g, '').slice(-15);
-      if (!storedPhone || storedPhone !== suppliedPhone) return json({ error: 'Order could not be verified.' }, 403);
-      if (!order.customer_email) return json({ success: true, skipped: true, reason: 'No customer email was provided at checkout.' });
-
+      const orderNumber = String(body.order_number || '').trim();
+      const customerPhone = String(body.customer_phone || '').replace(/[^0-9+]/g, '');
+      if (!orderNumber || !customerPhone) return json({ error: 'Order number and customer phone are required.' }, 400);
+      const { data: order, error: orderError } = await admin.from('orders')
+        .select('id,order_number,customer_name,customer_phone,customer_email,total,order_items(product_name,quantity,size,color)')
+        .eq('order_number', orderNumber).eq('customer_phone', customerPhone).maybeSingle();
+      if (orderError) throw orderError;
+      if (!order) return json({ error: 'Order not found. Check the order number and phone.' }, 404);
+      if (!order.customer_email) return json({ success: true, skipped: true, reason: 'No email address was saved with this order.' });
       orderId = String(order.id);
-      recipient = String(order.customer_email).trim();
-      subject = `Order ${order.order_number} received | Outfit Reload`;
-      heading = 'Thank you! We received your order.';
-      const itemLines = (order.order_items || []).map((item: any) =>
-        `${item.product_name} × ${item.quantity}${item.size ? ` · Size ${item.size}` : ''}${item.color ? ` · ${item.color}` : ''}`
-      ).join('\n');
-      const paymentLabel: Record<string, string> = { cod: 'Cash on Delivery', bkash_delivery_cod: 'Cash on Delivery (delivery charge paid by bKash)', bkash: 'bKash', nagad: 'Nagad' };
-      message = `Hello ${order.customer_name || 'Customer'},\n\nYour order ${order.order_number} has been placed successfully and is currently ${statusNames[order.status] || 'Pending'}.\n\n${itemLines ? `Order items:\n${itemLines}\n\n` : ''}Order total: ৳${Number(order.total || 0).toLocaleString('en-BD')}\nPayment method: ${paymentLabel[String(order.payment_method || '')] || String(order.payment_method || 'As selected at checkout')}\n\nWe will email you again when your order status changes. Thank you for choosing Outfit Reload!`;
+      recipient = String(order.customer_email).trim().toLowerCase();
+      subject = `Order ${order.order_number} confirmed | Outfit Reload`;
+      heading = 'Thank you for your order!';
+      const items = (order.order_items || []).map((item: any) => `${item.product_name} × ${item.quantity}${item.size ? ` · Size ${item.size}` : ''}${item.color ? ` · ${item.color}` : ''}`).join('\n');
+      message = `Hello ${order.customer_name || 'Customer'},\n\nYour Outfit Reload order ${order.order_number} has been received successfully. We will update you when its status changes.\n\n${items ? `Items:\n${items}\n\n` : ''}Order total: ৳${Number(order.total || 0).toLocaleString('en-BD')}\n\nThank you for shopping with Outfit Reload.`;
       emailKey = `order_confirmation:${orderId}`;
 
     } else if (type === 'order_status') {
