@@ -210,17 +210,13 @@ $('checkoutForm').addEventListener('submit',async e=>{
  const feeNow=checkoutDeliveryFee(selectedCartSubtotal(),Number(appliedCoupon?.discount_amount||0));const needsPrepay=(selectedPaymentMethod==='cod'&&bkashDeliveryConfig.enabled&&feeNow>0)||selectedPaymentMethod==='bkash'||selectedPaymentMethod==='nagad';if(needsPrepay){const sender=String(values.bkash_sender_number||'').trim(),trx=String(values.bkash_trxid||'').trim();if(sender.replace(/\D/g,'').length<10){$('checkoutError').textContent='Enter the sender mobile number used to make the payment.';return}if(trx.length<6||trx.length>40){$('checkoutError').textContent='Enter a valid Transaction ID (at least 6 characters).';return}}
  button.disabled=true;button.textContent='SUBMITTING YOUR ORDER…';$('checkoutError').textContent='';
  try{
+  const {data:{user:checkoutUser}}=await supabaseClient.auth.getUser();
+  const checkoutEmail=String(values.customer_email||checkoutUser?.email||'').trim().toLowerCase()||null;
   const items=selectedCartItems().map(x=>({product_id:x.id,quantity:Number(x.qty),size:x.size||'One Size',color:x.color||'Default'}));
-  // Signed-in customers use their account email automatically; guests may enter an optional email.
-  let orderEmail=String(values.customer_email||'').trim().toLowerCase();
-  if(!orderEmail){
-   try{const {data:authData}=await supabaseClient.auth.getUser();orderEmail=String(authData?.user?.email||'').trim().toLowerCase();}
-   catch(authEmailError){console.warn('Could not read signed-in customer email:',authEmailError)}
-  }
   const {data,error}=await supabaseClient.rpc('place_cod_order',{
    p_customer_name:values.customer_name,
    p_customer_phone:values.customer_phone,
-   p_customer_email:orderEmail||null,
+   p_customer_email:checkoutEmail,
    p_delivery_area:values.delivery_area,
    p_delivery_address:values.delivery_address,
    p_customer_note:values.customer_note||null,
@@ -233,15 +229,12 @@ $('checkoutForm').addEventListener('submit',async e=>{
   if(error)throw error;
   const result=Array.isArray(data)?data[0]:data;
   if(!result?.order_number)throw new Error('Order response was incomplete. Please contact the store before trying again.');
+  // Send confirmation after the order is safely created; email failure must not undo the order.
+  try{
+   const {data:confirmation,error:confirmationError}=await supabaseClient.functions.invoke('send-transactional-email',{body:{type:'order_confirmation',order_id:result.order_id,customer_phone:values.customer_phone}});
+   if(confirmationError||confirmation?.error||confirmation?.skipped)console.warn('Order confirmation email was not sent:',confirmationError||confirmation);
+  }catch(mailError){console.warn('Order confirmation email request failed:',mailError)}
   const total=result.order_total;
-  // Send a transactional confirmation to the email address saved with this order.
-  // Email failure must never undo or block a successfully placed order.
-  if(orderEmail){
-   try{
-    const {data:confirmationMail,error:confirmationError}=await supabaseClient.functions.invoke('send-transactional-email',{body:{type:'order_confirmation',order_number:result.order_number,customer_phone:values.customer_phone}});
-    if(confirmationError||confirmationMail?.error||(!confirmationMail?.sent&&!confirmationMail?.duplicate)) console.warn('Order confirmation email was not sent:',confirmationError||confirmationMail);
-   }catch(mailError){console.warn('Order confirmation email failed:',mailError)}
-  }
   const finalDeliveryFee=checkoutDeliveryFee(selectedCartSubtotal(),Number(appliedCoupon?.discount_amount||0));
   cart=cart.filter(x=>!isCartItemSelected(x));saveBag();
   $('checkoutFormWrap').hidden=true;
