@@ -83,33 +83,40 @@ Deno.serve(async req => {
       emailKey = `welcome:${userId}`;
 
     } else if (type === 'order_confirmation') {
-      orderId = String(body.order_id || '');
+      orderId = String(body.order_id || '').trim() || null;
+      const orderNumber = String(body.order_number || '').trim();
       const suppliedPhone = String(body.customer_phone || '').replace(/\D/g, '');
-      if (!orderId) return json({ error: 'Order ID is missing.' }, 400);
+      if (!orderId && !orderNumber) return json({ error: 'Order reference is missing.' }, 400);
 
-      const { data: order, error: orderError } = await admin
+      // Resolve by the RPC UUID when present, otherwise use the unique public order number.
+      let orderQuery = admin
         .from('orders')
-        .select('id,order_number,customer_name,customer_phone,customer_email,customer_id,total,order_items(product_name,quantity,size,color)')
-        .eq('id', orderId).single();
-      if (orderError || !order) return json({ error: 'Order not found.' }, 404);
+        .select('id,order_number,customer_name,customer_phone,customer_email,total,order_items(product_name,quantity,size,color)');
+      orderQuery = orderId ? orderQuery.eq('id', orderId) : orderQuery.eq('order_number', orderNumber);
+      const { data: order, error: orderError } = await orderQuery.single();
+      if (orderError || !order) {
+        console.error('Order confirmation: order lookup failed', { orderId, orderNumber, error: orderError?.message });
+        return json({ error: 'Order not found.' }, 404);
+      }
+      orderId = order.id;
+      if (!order.customer_email) return json({ success: true, skipped: true, reason: 'No email address was saved for this order.' });
 
-      // Signed-in customers are verified against their Supabase account email.
-      // Guests must verify the phone number saved with the order.
+      // Signed-in customers are verified against their own Supabase email. Guests must verify the order phone.
       const authHeader = req.headers.get('Authorization') || '';
       const accessToken = authHeader.replace(/^Bearer\s+/i, '');
-      let verifiedAccountEmail = '';
+      let authenticatedEmail = '';
       if (accessToken) {
-        const { data: sessionData } = await admin.auth.getUser(accessToken);
-        verifiedAccountEmail = String(sessionData?.user?.email || '').trim().toLowerCase();
+        const { data: authData, error: authError } = await admin.auth.getUser(accessToken);
+        if (!authError && authData.user?.email) authenticatedEmail = String(authData.user.email).trim().toLowerCase();
       }
-      const storedEmail = String(order.customer_email || '').trim().toLowerCase();
-      const accountVerified = Boolean(verifiedAccountEmail && storedEmail && verifiedAccountEmail === storedEmail);
+      const storedEmail = String(order.customer_email).trim().toLowerCase();
+      const accountVerified = !!authenticatedEmail && authenticatedEmail === storedEmail;
       const storedPhone = String(order.customer_phone || '').replace(/\D/g, '');
-      const guestPhoneVerified = Boolean(suppliedPhone.length >= 10 && storedPhone && storedPhone === suppliedPhone);
-      if (!accountVerified && !guestPhoneVerified) {
-        return json({ error: 'Could not verify this order. Sign in with the account used to place it, or verify the order phone number.' }, 403);
+      const guestVerified = suppliedPhone.length >= 10 && storedPhone.length >= 10 && suppliedPhone === storedPhone;
+      if (!accountVerified && !guestVerified) {
+        console.error('Order confirmation: customer verification failed', { order_number: order.order_number, hasAuth: !!authenticatedEmail, phoneProvided: suppliedPhone.length >= 10 });
+        return json({ error: 'Customer verification failed for this order.' }, 403);
       }
-      if (!storedEmail) return json({ success: true, skipped: true, reason: 'No email address was saved for this order.' });
 
       recipient = storedEmail;
       subject = `Order ${order.order_number} confirmed | Outfit Reload`;
@@ -119,7 +126,6 @@ Deno.serve(async req => {
       ).join('\n');
       message = `Hello ${order.customer_name || 'Customer'},\n\nWe have received your Outfit Reload order ${order.order_number}. Our team will process it shortly.\n\n${itemLines ? `Items:\n${itemLines}\n\n` : ''}Order total: ৳${Number(order.total || 0).toLocaleString('en-BD')}\n\nThank you for shopping with Outfit Reload.`;
       emailKey = `order_confirmation:${orderId}`;
-
     } else if (type === 'order_status') {
       const auth = req.headers.get('Authorization') || '';
       const token = auth.replace(/^Bearer\s+/i, '');
