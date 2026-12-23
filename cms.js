@@ -9,9 +9,14 @@
   function setLink(selector,value){if(!value)return;document.querySelectorAll(selector).forEach(a=>a.href=value)}
   async function load(){
     const {data,error}=await client.from('store_settings').select('key,value');
-    if(error){console.warn('Website content settings could not be loaded:',error.message);return}
+    if(error){
+      console.warn('Website content settings could not be loaded:',error.message);
+      document.querySelectorAll('.announcement,#announcement').forEach(el=>{el.dataset.cmsReady='true'});
+      document.documentElement.dataset.cmsReady='true';
+      return;
+    }
     const settings=Object.fromEntries((data||[]).map(x=>[x.key,x.value]));
-    const announcementEnabled=settings.announcement_enabled!=='false';document.querySelectorAll('.announcement,#announcement').forEach(el=>{if(settings.announcement){const span=document.createElement('span');span.className='announcement-marquee-text';span.textContent=settings.announcement;el.replaceChildren(span);}el.hidden=!announcementEnabled;});
+    const announcementEnabled=settings.announcement_enabled!=='false';document.querySelectorAll('.announcement,#announcement').forEach(el=>{if(settings.announcement){const span=document.createElement('span');span.className='announcement-marquee-text';span.textContent=settings.announcement;el.replaceChildren(span);}el.hidden=!announcementEnabled;el.dataset.cmsReady='true';});
     const raw=settings['cms_page_'+page];
     if(raw){try{const values=JSON.parse(raw),nodes=getTextNodes();values.forEach((v,i)=>{if(nodes[i]!==undefined)nodes[i].textContent=v})}catch(e){console.warn('Invalid page content for '+page,e)}}
     const cfg={};try{Object.assign(cfg,JSON.parse(settings.cms_global||'{}'))}catch{}
@@ -39,6 +44,7 @@
     if(cfg.deliveryTimeOutside)document.querySelectorAll('[data-cms-setting="delivery_time_outside"]').forEach(el=>el.textContent=cfg.deliveryTimeOutside);
     window.OUTFIT_RELOAD_SETTINGS={deliveryInside:fees.inside,deliveryOutside:fees.outside,returnDays:Number(cfg.returnDays??7),...cfg};
     document.dispatchEvent(new CustomEvent('outfit:content-loaded',{detail:window.OUTFIT_RELOAD_SETTINGS}));
+    document.documentElement.dataset.cmsReady='true';
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load,{once:true});else load();
 })();

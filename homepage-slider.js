@@ -57,7 +57,10 @@
         }
       }
     }catch(e){console.warn('Homepage display settings could not be loaded:',e.message||e)}
-    render();restart();
+    render();
+    root.dataset.ready='true';
+    document.querySelector('#shop-categories')?.setAttribute('data-settings-ready','true');
+    restart();
   }
   load();
 })();
