@@ -1,28 +1,7 @@
 const sb=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY);
 const $=id=>document.getElementById(id);
 const login=$('adminLogin'), app=$('adminApp'), msg=$('loginMessage');
-let editingId=null, existingImages=[], currentBulkPercent=0;
-let currentAdminRole='', currentAdminPermissions={}, currentAdminUserId='';
-const isOwner=()=>currentAdminRole==='owner'&&currentAdminUserId==='21ec9ed4-6bbf-4306-b46d-d69881a93f4b';
-const can=permission=>isOwner()||(currentAdminRole==='staff'&&(currentAdminPermissions?.[permission]===true||currentAdminPermissions?.[permission]==='true'));
-function applyAdminPermissions(){
- document.querySelectorAll('[data-admin-permission]').forEach(el=>{el.hidden=!can(el.dataset.adminPermission)});
- document.querySelectorAll('[data-admin-owner-only]').forEach(el=>{el.hidden=!isOwner()});
- const sales=$('analytics');if(sales)sales.hidden=!(can('view_orders')&&can('view_analytics'));
- const salesNav=document.querySelector('[data-admin-sales-analytics]');if(salesNav)salesNav.hidden=!(can('view_orders')&&can('view_analytics'));
- const bulk=$('bulkOrderToolbar');if(bulk)bulk.hidden=!can('update_orders');
- const selectAll=$('selectAllOrderRows');if(selectAll&&selectAll.closest('th'))selectAll.closest('th').hidden=!can('update_orders');
-}
-function clearAdminSessionData(){
- if(typeof cachedOrders!=='undefined')cachedOrders=[];
- if(typeof selectedOrderIds!=='undefined')selectedOrderIds.clear();
- if(typeof cachedCustomers!=='undefined')cachedCustomers=[];
- if(typeof inventoryCache!=='undefined')inventoryCache=[];
- if(typeof cachedStaffUsers!=='undefined')cachedStaffUsers=[];
- document.querySelectorAll('#overview .stat-card strong').forEach((el,i)=>{el.textContent=i===0?'৳ 0':'0'});
- ['visitorToday','visitorYesterday','visitorMonth','visitorLast7','visitorLast30','visitorTodayGithub','visitorTodayBlogger','visitorMonthGithub','visitorMonthBlogger'].forEach(id=>{if($(id))$(id).textContent='—'});
-}
-
+let editingId=null, existingImages=[], currentBulkPercent=0, currentAdminRole='';
 function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function splitList(v){return [...new Set(String(v||'').split(',').map(x=>x.trim()).filter(Boolean))]}
 
@@ -53,24 +32,11 @@ $('pCategory').addEventListener('change',()=>renderCategoryFields($('pCategory')
 function toLocalDateTime(value){if(!value)return '';const d=new Date(value);if(Number.isNaN(d.getTime()))return '';const pad=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`}
 async function checkSession(){
  const {data:{session}}=await sb.auth.getSession();
- if(!session){clearAdminSessionData();currentAdminUserId='';currentAdminRole='';currentAdminPermissions={};login.hidden=false;app.hidden=true;return}
- const {data:adminUser,error}=await sb.from('admin_users').select('role,email,is_active,permissions').eq('user_id',session.user.id).maybeSingle();
- if(error||!adminUser||adminUser.is_active===false||!(adminUser.role==='staff'||(adminUser.role==='owner'&&session.user.id==='21ec9ed4-6bbf-4306-b46d-d69881a93f4b'))){await sb.auth.signOut();currentAdminRole='';currentAdminPermissions={};login.hidden=false;app.hidden=true;msg.textContent='This account is not active or authorized for Admin Panel access.';return}
- if(currentAdminUserId&&currentAdminUserId!==session.user.id)clearAdminSessionData();currentAdminUserId=session.user.id;currentAdminRole=adminUser.role;currentAdminPermissions=adminUser.permissions&&typeof adminUser.permissions==='object'?adminUser.permissions:{};
- login.hidden=true;app.hidden=false;$('adminEmail').textContent=adminUser.email||session.user.email;$('adminRole').textContent=isOwner()?'Owner':'Staff Admin';applyAdminPermissions();
- if(can('manage_products'))await loadProducts();
- if(can('manage_inventory'))await loadInventory();
- if(can('view_analytics'))await loadVisitorStats();
- if(can('manage_homepage')){await loadAnnouncement();await loadPurchaseNotificationSettings();await loadHomepageSlides();await loadHomepageDisplaySettings();await loadPromoPopup();}
- if(can('manage_bulk_sale'))await loadBulkSaleStatus();
- if(can('view_orders'))await loadOrders();
- if(can('manage_website_content'))await loadWebsiteContent();
- if(can('manage_coupons'))await loadCoupons();
- if(can('manage_reviews'))await loadReviews();
- if(can('view_customers'))await loadCustomers();
- if(can('view_loyalty'))await loadLoyaltyOverview();
- if(can('send_marketing_email'))await loadEmailMarketingSettings();
- if(isOwner()){await loadMaintenanceSettings();await loadBkashSettings();await loadCheckoutPaymentOptions();await loadFreeDeliverySettings();await loadPushSettings();await loadPushStatus();await loadSiteBranding();await loadStaffUsers();}
+ if(!session){login.hidden=false;app.hidden=true;return}
+ const {data:owner,error}=await sb.from('admin_users').select('role,email,is_active').eq('user_id',session.user.id).maybeSingle();
+ if(error||!owner||owner.is_active===false){await sb.auth.signOut();login.hidden=false;app.hidden=true;msg.textContent='This account is not authorized as an active admin.';return}
+ currentAdminRole=owner.role||'staff';$('staffNavLink').hidden=currentAdminRole!=='owner';$('staffManagement').hidden=currentAdminRole!=='owner';
+ login.hidden=true;app.hidden=false;$('adminEmail').textContent=owner.email||session.user.email;await loadProducts();await loadInventory();await loadAnalyticsInventory();await loadVisitorStats();await loadAnnouncement();await loadMaintenanceSettings();await loadPurchaseNotificationSettings();await loadHomepageSlides();await loadHomepageDisplaySettings();await loadPromoPopup();await loadBulkSaleStatus();await loadOrders();await loadWebsiteContent();await loadBkashSettings();await loadCheckoutPaymentOptions();await loadFreeDeliverySettings();await loadCoupons();await loadReviews();await loadCustomers();await loadLoyaltyOverview();await loadPushSettings();await loadPushStatus();await loadEmailMarketingSettings();if(currentAdminRole==='owner')await loadStaffAccounts();
 }
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();msg.textContent='Signing in…';const {error}=await sb.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('loginPassword').value});if(error){msg.textContent=error.message;return}msg.textContent='';await checkSession()});
 $('logoutBtn').addEventListener('click',async()=>{await sb.auth.signOut();await checkSession()});
@@ -545,7 +511,6 @@ const statusLabels={pending:'Pending',confirmed:'Confirmed',processing:'Processi
 const bkashPaymentStatuses=['pending','verified','rejected'];
 const bkashPaymentLabels={pending:'Pending',verified:'Verified',rejected:'Rejected'};
 let cachedOrders=[];
-const selectedOrderIds=new Set();
 function money(v){return '৳ '+Number(v||0).toLocaleString('en-BD',{maximumFractionDigits:2})}
 function dateLabel(v){try{return new Date(v).toLocaleString('en-BD',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch{return '—'}}
 function renderOrders(){
@@ -557,12 +522,9 @@ function renderOrders(){
   const area=o.delivery_area==='inside_dhaka'?'Inside Dhaka':'Outside Dhaka';
   const options=orderStatuses.map(st=>`<option value="${st}" ${o.status===st?'selected':''}>${statusLabels[st]}</option>`).join('');
   const bkashStatus=o.bkash_payment_status||'pending';
-  const isPrepaid=['bkash_delivery_cod','bkash','nagad'].includes(o.payment_method);const paymentName=o.payment_method==='nagad'?'Nagad':o.payment_method==='bkash'?'bKash':o.payment_method==='bkash_delivery_cod'?'bKash delivery charge':'Cash on Delivery';const bkashInfo=isPrepaid?`<div class="bkash-review-box"><b>${paymentName} payment: <span class="bkash-state bkash-state-${safe(bkashStatus)}">${safe(bkashPaymentLabels[bkashStatus]||bkashStatus.toUpperCase())}</span></b><br><b>Sender number:</b> ${safe(o.bkash_sender_number||'—')}<br><b>TrxID:</b> ${safe(o.bkash_trxid||'—')}${can('verify_payments')?`<div class="bkash-review-actions"><select data-bkash-status-select="${o.id}" aria-label="Payment verification status">${bkashPaymentStatuses.map(st=>`<option value="${st}" ${bkashStatus===st?'selected':''}>${bkashPaymentLabels[st]}</option>`).join('')}</select><button type="button" class="table-action" data-save-bkash-status="${o.id}">Save payment status</button></div>`:''}</div>`:'';
-  return `<tr class="order-main-row"><td>${can('update_orders')?`<input type="checkbox" data-select-order="${o.id}" aria-label="Select order ${safe(o.order_number)}" ${o.status==='cancelled'?'disabled title="Cancelled orders cannot be reopened here"':''} ${selectedOrderIds.has(String(o.id))?'checked':''}>`:''}</td><td><strong>${safe(o.order_number)}</strong><br><small>${safe(o.payment_method||'cod').toUpperCase()}</small><details class="order-details"><summary>View details</summary><div class="order-detail-box"><b>Delivery:</b> ${area}<br><b>Address:</b> ${safe(o.delivery_address)}<br><b>Phone:</b> ${safe(o.customer_phone)}<br><b>Email:</b> ${safe(o.customer_email||'Not provided')}<br><b>Note:</b> ${safe(o.customer_note||'—')}${bkashInfo}<br><b>Items:</b><ul>${items||'<li>No item details</li>'}</ul><div>Subtotal ${money(o.subtotal)} · Delivery ${money(o.delivery_fee)} · <b>Total ${money(o.total)}</b></div></div></details></td><td><b>${safe(o.customer_name)}</b><br><small>${safe(o.customer_phone)}</small></td><td>${dateLabel(o.created_at)}</td><td><b>${money(o.total)}</b></td><td><span class="pill status-${safe(o.status)}">${statusLabels[o.status]||safe(o.status)}</span></td><td>${can('update_orders')?`<div class="order-action"><select data-status-select="${o.id}" aria-label="New status for ${safe(o.order_number)}">${options}</select><button class="table-action" data-save-status="${o.id}" ${o.status==='cancelled'?'disabled':''}>Save</button></div>`:'View only'}</td></tr>`;
- }).join('')||`<tr><td colspan="7">${filter==='all'?'No orders found yet.':'No '+safe(filter)+' orders.'}</td></tr>`;
- document.querySelectorAll('[data-select-order]').forEach(box=>box.addEventListener('change',()=>{const id=String(box.dataset.selectOrder);if(box.checked)selectedOrderIds.add(id);else selectedOrderIds.delete(id);updateBulkSelectionUI()}));
- const selectAll=$('selectAllOrderRows');if(selectAll){selectAll.checked=rows.length>0&&rows.every(o=>selectedOrderIds.has(String(o.id)));selectAll.indeterminate=rows.some(o=>selectedOrderIds.has(String(o.id)))&&!selectAll.checked;}
- updateBulkSelectionUI();
+  const isPrepaid=['bkash_delivery_cod','bkash','nagad'].includes(o.payment_method);const paymentName=o.payment_method==='nagad'?'Nagad':o.payment_method==='bkash'?'bKash':o.payment_method==='bkash_delivery_cod'?'bKash delivery charge':'Cash on Delivery';const bkashInfo=isPrepaid?`<div class="bkash-review-box"><b>${paymentName} payment: <span class="bkash-state bkash-state-${safe(bkashStatus)}">${safe(bkashPaymentLabels[bkashStatus]||bkashStatus.toUpperCase())}</span></b><br><b>Sender number:</b> ${safe(o.bkash_sender_number||'—')}<br><b>TrxID:</b> ${safe(o.bkash_trxid||'—')}<div class="bkash-review-actions"><select data-bkash-status-select="${o.id}" aria-label="Payment verification status">${bkashPaymentStatuses.map(st=>`<option value="${st}" ${bkashStatus===st?'selected':''}>${bkashPaymentLabels[st]}</option>`).join('')}</select><button type="button" class="table-action" data-save-bkash-status="${o.id}">Save payment status</button></div></div>`:'';
+  return `<tr class="order-main-row"><td><strong>${safe(o.order_number)}</strong><br><small>${safe(o.payment_method||'cod').toUpperCase()}</small><details class="order-details"><summary>View details</summary><div class="order-detail-box"><b>Delivery:</b> ${area}<br><b>Address:</b> ${safe(o.delivery_address)}<br><b>Phone:</b> ${safe(o.customer_phone)}<br><b>Email:</b> ${safe(o.customer_email||'Not provided')}<br><b>Note:</b> ${safe(o.customer_note||'—')}${bkashInfo}<br><b>Items:</b><ul>${items||'<li>No item details</li>'}</ul><div>Subtotal ${money(o.subtotal)} · Delivery ${money(o.delivery_fee)} · <b>Total ${money(o.total)}</b></div></div></details></td><td><b>${safe(o.customer_name)}</b><br><small>${safe(o.customer_phone)}</small></td><td>${dateLabel(o.created_at)}</td><td><b>${money(o.total)}</b></td><td><span class="pill status-${safe(o.status)}">${statusLabels[o.status]||safe(o.status)}</span></td><td><div class="order-action"><select data-status-select="${o.id}" aria-label="New status for ${safe(o.order_number)}">${options}</select><button class="table-action" data-save-status="${o.id}" ${o.status==='cancelled'?'disabled':''}>Save</button></div></td></tr>`;
+ }).join('')||`<tr><td colspan="6">${filter==='all'?'No orders found yet.':'No '+safe(filter)+' orders.'}</td></tr>`;
  document.querySelectorAll('[data-save-status]').forEach(btn=>btn.addEventListener('click',()=>saveOrderStatus(btn.dataset.saveStatus,btn)));
  document.querySelectorAll('[data-save-bkash-status]').forEach(btn=>btn.addEventListener('click',()=>saveBkashPaymentStatus(btn.dataset.saveBkashStatus,btn)));
 }
@@ -570,8 +532,8 @@ async function loadOrders(){
  const target=$('adminOrderRows');if(!target)return;
  $('ordersMessage').textContent='Loading orders…';
  const {data,error}=await sb.from('orders').select('id,order_number,customer_name,customer_phone,customer_email,delivery_area,delivery_address,customer_note,payment_method,bkash_sender_number,bkash_trxid,bkash_payment_status,status,subtotal,delivery_fee,total,created_at,order_items(id,product_name,unit_price,size,color,quantity,line_total)').order('created_at',{ascending:false});
- if(error){target.innerHTML=`<tr><td colspan="7">Could not load orders: ${safe(error.message)}</td></tr>`;$('ordersMessage').textContent='Check that the checkout database setup has been run and admin policies are active.';return}
- cachedOrders=data||[];const validOrderIds=new Set(cachedOrders.map(o=>String(o.id)));for(const id of selectedOrderIds)if(!validOrderIds.has(id))selectedOrderIds.delete(id);renderOrders();
+ if(error){target.innerHTML=`<tr><td colspan="6">Could not load orders: ${safe(error.message)}</td></tr>`;$('ordersMessage').textContent='Check that the checkout database setup has been run and admin policies are active.';return}
+ cachedOrders=data||[];renderOrders();
  const totalSales=cachedOrders.filter(o=>o.status!=='cancelled').reduce((sum,o)=>sum+Number(o.total||0),0);
  const statCards=document.querySelectorAll('#overview .stat-card');
  if(statCards[0])statCards[0].querySelector('strong').textContent=money(totalSales);
@@ -604,45 +566,6 @@ async function saveBkashPaymentStatus(id,btn){
  $('ordersMessage').textContent=`bKash payment marked ${bkashPaymentLabels[status]}.`;
  await loadOrders();
 }
-
-function updateBulkSelectionUI(){
- const count=$('bulkSelectedCount');if(count)count.textContent=`${selectedOrderIds.size} selected`;
- const visible=cachedOrders.filter(o=>{const filter=$('orderStatusFilter')?.value||'all';return filter==='all'||o.status===filter});
- const all=$('selectAllVisibleOrders');if(all){all.checked=visible.length>0&&visible.every(o=>selectedOrderIds.has(String(o.id)));all.indeterminate=visible.some(o=>selectedOrderIds.has(String(o.id)))&&!all.checked;}
- const header=$('selectAllOrderRows');if(header){header.checked=visible.length>0&&visible.every(o=>selectedOrderIds.has(String(o.id)));header.indeterminate=visible.some(o=>selectedOrderIds.has(String(o.id)))&&!header.checked;}
-}
-function toggleVisibleOrderSelection(checked){
- const filter=$('orderStatusFilter')?.value||'all';
- cachedOrders.filter(o=>filter==='all'||o.status===filter).forEach(o=>{const id=String(o.id);if(checked)selectedOrderIds.add(id);else selectedOrderIds.delete(id)});
- renderOrders();
-}
-async function applyBulkOrderStatus(){
- const status=$('bulkOrderStatus')?.value;
- if(!orderStatuses.includes(status)){alert('Please choose a new order status.');return}
- const targets=cachedOrders.filter(o=>selectedOrderIds.has(String(o.id))&&o.status!==status);
- if(!selectedOrderIds.size){alert('Select at least one order first.');return}
- if(!targets.length){alert('The selected orders already have this status.');return}
- const action=status==='cancelled'?'Cancel':'Change status of';
- if(!confirm(`${action} ${targets.length} selected order(s) to ${statusLabels[status]}?${status==='cancelled'?' Reserved stock will be returned for each order.':''}`))return;
- const btn=$('applyBulkOrderStatus');btn.disabled=true;const original=btn.textContent;let success=0,failed=[];
- try{
-  for(let i=0;i<targets.length;i++){
-   const order=targets[i];btn.textContent=`UPDATING ${i+1}/${targets.length}…`;
-   const {error}=await sb.rpc('admin_update_order_status',{p_order_id:order.id,p_new_status:status});
-   if(error){failed.push(`${order.order_number}: ${error.message}`);continue}
-   success++;selectedOrderIds.delete(String(order.id));
-   try{const {data:mailResult,error:mailError}=await sb.functions.invoke('send-transactional-email',{body:{type:'order_status',order_id:order.id,status}});if(mailError||mailResult?.error)console.warn('Order status email failed:',order.order_number,mailError||mailResult.error);}catch(mailError){console.warn('Order status email failed:',order.order_number,mailError)}
-  }
- }finally{btn.disabled=false;btn.textContent=original}
- await loadOrders();
- const summary=`Bulk update finished: ${success} updated, ${failed.length} failed.`;
- $('ordersMessage').textContent=summary+(failed.length?' Check failed order details below.':'');
- if(failed.length)alert(summary+'\n'+failed.join('\n'));else alert(summary);
-}
-$('selectAllVisibleOrders')?.addEventListener('change',e=>toggleVisibleOrderSelection(e.target.checked));
-$('selectAllOrderRows')?.addEventListener('change',e=>toggleVisibleOrderSelection(e.target.checked));
-$('clearSelectedOrders')?.addEventListener('click',()=>{selectedOrderIds.clear();renderOrders()});
-$('applyBulkOrderStatus')?.addEventListener('click',applyBulkOrderStatus);
 $('refreshOrders')?.addEventListener('click',loadOrders);
 $('orderStatusFilter')?.addEventListener('change',renderOrders);
 
@@ -664,7 +587,7 @@ function renderCustomers(){
   return (!query||hay.includes(query))&&(status==='all'||(status==='enabled'?c.is_enabled:!c.is_enabled));
  });
  $('customerCount').textContent=`${rows.length} customer${rows.length===1?'':'s'}`;
- host.innerHTML=rows.map(c=>`<tr><td><b>${safe(c.full_name||'Customer')}</b><br><small>${safe(c.email||'No email')}</small></td><td>${safe(c.phone||'—')}</td><td><b>${Number(c.orders_count||0)}</b></td><td><span class="customer-status ${c.is_enabled?'':'disabled'}">${c.is_enabled?'Enabled':'Disabled'}</span></td><td>${c.is_enabled?'<span class="helper">—</span>':`<span class="customer-reason">${safe(c.disable_reason||'No reason entered')}</span>`}</td><td>${can('manage_customers')?`<div class="customer-action">${c.is_enabled?`<button class="table-action danger" data-customer-disable="${c.customer_id}">Disable</button>`:`<button class="table-action" data-customer-edit-reason="${c.customer_id}">Edit reason</button><button class="table-action" data-customer-enable="${c.customer_id}">Enable</button>`}</div>`:'View only'}</td></tr>`).join('')||'<tr><td colspan="6">No customers match this search.</td></tr>';
+ host.innerHTML=rows.map(c=>`<tr><td><b>${safe(c.full_name||'Customer')}</b><br><small>${safe(c.email||'No email')}</small></td><td>${safe(c.phone||'—')}</td><td><b>${Number(c.orders_count||0)}</b></td><td><span class="customer-status ${c.is_enabled?'':'disabled'}">${c.is_enabled?'Enabled':'Disabled'}</span></td><td>${c.is_enabled?'<span class="helper">—</span>':`<span class="customer-reason">${safe(c.disable_reason||'No reason entered')}</span>`}</td><td><div class="customer-action">${c.is_enabled?`<button class="table-action danger" data-customer-disable="${c.customer_id}">Disable</button>`:`<button class="table-action" data-customer-edit-reason="${c.customer_id}">Edit reason</button><button class="table-action" data-customer-enable="${c.customer_id}">Enable</button>`}</div></td></tr>`).join('')||'<tr><td colspan="6">No customers match this search.</td></tr>';
  host.querySelectorAll('[data-customer-disable]').forEach(b=>b.onclick=()=>changeCustomerStatus(b.dataset.customerDisable,false));
  host.querySelectorAll('[data-customer-edit-reason]').forEach(b=>b.onclick=()=>changeCustomerStatus(b.dataset.customerEditReason,false,true));
  host.querySelectorAll('[data-customer-enable]').forEach(b=>b.onclick=()=>changeCustomerStatus(b.dataset.customerEnable,true));
@@ -698,31 +621,8 @@ $('refreshCustomers')?.addEventListener('click',loadCustomers);
 $('customerSearch')?.addEventListener('input',renderCustomers);
 $('customerStatusFilter')?.addEventListener('change',renderCustomers);
 
-// OWNER-ONLY STAFF PERMISSION MANAGEMENT. Database RPCs enforce every change.
-let cachedStaffUsers=[];
-const staffPermissionKeys=['view_orders','update_orders','verify_payments','manage_products','view_customers','manage_customers','manage_coupons','manage_reviews','manage_bulk_sale','view_analytics','view_loyalty','manage_inventory','manage_homepage','manage_website_content','send_marketing_email'];
-function readStaffPermissionForm(){const out={};document.querySelectorAll('[data-staff-permission]').forEach(el=>{if(el.checked)out[el.dataset.staffPermission]=true});if(out.update_orders||out.verify_payments)out.view_orders=true;if(out.manage_customers)out.view_customers=true;setStaffPermissionForm(out);return out;}
-function setStaffPermissionForm(perms={}){document.querySelectorAll('[data-staff-permission]').forEach(el=>{el.checked=perms?.[el.dataset.staffPermission]===true||perms?.[el.dataset.staffPermission]==='true'});}
-function resetStaffForm(){editingStaffId=null;$('staffEmail').value='';$('staffEmail').disabled=false;setStaffPermissionForm({});$('saveStaffPermission').textContent='ADD STAFF ADMIN';$('cancelStaffEdit').hidden=true;}
-async function loadStaffUsers(){
- const host=$('staffAdminRows');if(!host||!isOwner())return;
- $('staffAdminMessage').textContent='Loading staff accounts…';
- const {data,error}=await sb.rpc('admin_staff_list');
- if(error){host.innerHTML=`<tr><td colspan="4">Could not load staff: ${safe(error.message)}</td></tr>`;$('staffAdminMessage').textContent='Staff list could not be loaded.';return;}
- cachedStaffUsers=Array.isArray(data)?data:[];
- host.innerHTML=cachedStaffUsers.map(st=>{const active=st.is_active!==false;const labels=staffPermissionKeys.filter(k=>st.permissions?.[k]===true||st.permissions?.[k]==='true').map(k=>({view_orders:'Orders',update_orders:'Order updates',verify_payments:'Payments',manage_products:'Products',view_customers:'Customers',manage_customers:'Customer control',manage_coupons:'Coupons',manage_reviews:'Reviews',manage_bulk_sale:'Bulk sale',view_analytics:'Analytics',view_loyalty:'Loyalty',manage_inventory:'Inventory',manage_homepage:'Homepage',manage_website_content:'Website content',send_marketing_email:'Email marketing'}[k]||k));return `<tr><td><b>${safe(st.email||'Staff account')}</b><br><small>${safe(st.user_id)}</small></td><td>${labels.length?labels.map(x=>`<span class="pill" style="margin:2px">${safe(x)}</span>`).join(' '):'No permissions'}</td><td><span class="staff-status ${active?'':'off'}">${active?'Active':'Disabled'}</span></td><td><button type="button" class="table-action" data-staff-edit="${st.user_id}">Edit</button> <button type="button" class="table-action ${active?'danger':''}" data-staff-toggle="${st.user_id}" data-active="${active}">${active?'Disable':'Enable'}</button></td></tr>`}).join('')||'<tr><td colspan="4">No staff accounts added yet.</td></tr>';
- $('staffAdminMessage').textContent=`${cachedStaffUsers.length} staff account(s). Owner permissions cannot be changed here.`;
- host.querySelectorAll('[data-staff-edit]').forEach(b=>b.onclick=()=>{const st=cachedStaffUsers.find(x=>x.user_id===b.dataset.staffEdit);if(!st)return;editingStaffId=st.user_id;$('staffEmail').value=st.email||'';$('staffEmail').disabled=true;setStaffPermissionForm(st.permissions||{});$('saveStaffPermission').textContent='SAVE PERMISSIONS';$('cancelStaffEdit').hidden=false;$('staffAdminMessage').textContent='Editing permissions for '+(st.email||'staff account')+'.';});
- host.querySelectorAll('[data-staff-toggle]').forEach(b=>b.onclick=async()=>{const active=b.dataset.active==='true';if(!confirm(`${active?'Disable':'Enable'} this staff account?`))return;const {error}=await sb.rpc('admin_staff_set_active',{p_user_id:b.dataset.staffToggle,p_is_active:!active});if(error){$('staffAdminMessage').textContent='Could not change staff status: '+error.message;return;}await loadStaffUsers();});
-}
-let editingStaffId=null;
-$('staffForm')?.addEventListener('submit',async e=>{e.preventDefault();if(!isOwner())return;const email=$('staffEmail').value.trim().toLowerCase(),permissions=readStaffPermissionForm();const button=$('saveStaffPermission');button.disabled=true;$('staffAdminMessage').textContent=editingStaffId?'Saving staff permissions…':'Adding staff account…';try{const result=editingStaffId?await sb.rpc('admin_staff_update',{p_user_id:editingStaffId,p_permissions:permissions}):await sb.rpc('admin_staff_add',{p_email:email,p_permissions:permissions});if(result.error)throw result.error;$('staffAdminMessage').textContent=editingStaffId?'Staff permissions updated.':'Staff account added successfully.';resetStaffForm();await loadStaffUsers();}catch(error){$('staffAdminMessage').textContent='Could not save staff access: '+(error.message||error);}finally{button.disabled=false;}});
-$('cancelStaffEdit')?.addEventListener('click',resetStaffForm);
-
-
 // SALES ANALYTICS — calculated from live orders and product inventory
 function renderAnalytics(){
- if(!can('view_analytics')||!can('view_orders'))return;
  const days=Number($('analyticsRange')?.value||30),now=new Date(),start=new Date(now);start.setHours(0,0,0,0);start.setDate(start.getDate()-days+1);
  const periodOrders=cachedOrders.filter(o=>o.status!=='cancelled'&&new Date(o.created_at)>=start&&new Date(o.created_at)<=now);
  const revenue=periodOrders.reduce((sum,o)=>sum+Number(o.total||0),0);
@@ -871,16 +771,10 @@ $('saveSiteBranding')?.addEventListener('click',async()=>{
  try{
   let logoUrl=currentSiteBranding.logoUrl;
   if(file){
-   saveStage='Admin session verification';
-   const {data:{session},error:sessionError}=await sb.auth.getSession();
-   if(sessionError)throw new Error('Could not verify admin session: '+sessionError.message);
-   if(!session?.user?.id)throw new Error('Admin session expired. Sign in to Admin Panel again.');
-   const {data:admin,error:adminError}=await sb.from('admin_users').select('user_id').eq('user_id',session.user.id).maybeSingle();
-   if(adminError||!admin)throw new Error('Signed-in account is not confirmed as an admin. Please sign in again.');
    saveStage='Logo image upload';
    const ext=(file.name.split('.').pop()||'png').toLowerCase().replace(/[^a-z0-9]/g,'');
    const path=`branding/site-logo-${Date.now()}.${ext}`;
-   const {error:uploadError}=await sb.storage.from('product-images').upload(path,file,{upsert:false,contentType:file.type||'image/png',cacheControl:'3600'});
+   const {error:uploadError}=await sb.storage.from('product-images').upload(path,file,{upsert:true,contentType:file.type||'image/png',cacheControl:'3600'});
    if(uploadError)throw uploadError;
    logoUrl=sb.storage.from('product-images').getPublicUrl(path).data.publicUrl;
   }
@@ -900,6 +794,7 @@ $('saveSiteBranding')?.addEventListener('click',async()=>{
  }
  finally{button.disabled=false;button.textContent='SAVE BRANDING';}
 });
+loadSiteBranding();
 
 
 
@@ -938,3 +833,26 @@ async function loadEmailMarketingSettings(){
 }
 $('saveEmailMarketingSettings')?.addEventListener('click',async()=>{const b=$('saveEmailMarketingSettings'),m=$('emailMarketingMessage');b.disabled=true;b.textContent='SAVING…';try{const rows=[{key:'email_marketing_enabled',value:String($('emailMarketingEnabled').checked)},{key:'email_new_product_enabled',value:String($('emailNewProductEnabled').checked)},{key:'email_offer_enabled',value:String($('emailOfferEnabled').checked)}];const {error}=await sb.from('store_settings').upsert(rows,{onConflict:'key'});if(error)throw error;m.textContent='Email settings saved.'}catch(e){m.textContent='Save failed: '+(e.message||e)}finally{b.disabled=false;b.textContent='SAVE EMAIL SETTINGS'}});
 $('sendEmailOffer')?.addEventListener('click',async()=>{const b=$('sendEmailOffer'),m=$('emailMarketingMessage'),subject=$('emailOfferSubject').value.trim(),message=$('emailOfferMessage').value.trim(),link=$('emailOfferLink').value.trim();if(!$('emailMarketingEnabled').checked||!$('emailOfferEnabled').checked){m.textContent='Enable email marketing and offer campaigns first.';return}if(!subject||!message){m.textContent='Enter an offer subject and message first.';return}if(!confirm('Send this offer email to all subscribed customers?'))return;b.disabled=true;b.textContent='SENDING…';try{const {data:{session}}=await sb.auth.getSession();const r=await fetch(`${window.SUPABASE_URL}/functions/v1/send-marketing-email`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`,'apikey':window.SUPABASE_ANON_KEY},body:JSON.stringify({type:'offer',subject,message,link,campaign_id:crypto.randomUUID()})});const out=await r.json();if(!r.ok)throw new Error(out.error||'Campaign failed');m.textContent=`Offer campaign completed. Sent: ${out.sent||0}; failed: ${out.failed||0}.`}catch(e){m.textContent='Campaign failed: '+(e.message||e)}finally{b.disabled=false;b.textContent='SEND OFFER EMAIL'}});
+
+
+// Owner-only staff account and granular permission management.
+const STAFF_PERMISSIONS=[
+ ['view_orders','View orders'],['update_orders','Update order status'],['verify_payments','Verify payments'],
+ ['manage_products','Manage products'],['view_customers','View customers'],['manage_customers','Manage customer accounts'],
+ ['manage_coupons','Manage coupons'],['manage_reviews','Manage reviews'],['manage_bulk_sale','Manage bulk discounts'],
+ ['view_analytics','View analytics'],['view_loyalty','View loyalty'],['manage_inventory','Manage inventory'],
+ ['manage_homepage','Manage homepage'],['manage_website_content','Manage website content'],['send_marketing_email','Send marketing emails']
+];
+function staffPermissionMarkup(userId,permissions={}){return STAFF_PERMISSIONS.map(([key,label])=>`<label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500"><input type="checkbox" data-staff-perm="${key}" ${permissions?.[key]===true?'checked':''} style="width:auto">${label}</label>`).join('')}
+async function loadStaffAccounts(){
+ const host=$('staffList'),message=$('staffMessage');if(!host||currentAdminRole!=='owner')return;
+ host.innerHTML='<p class="helper">Loading staff…</p>';
+ try{const {data,error}=await sb.rpc('admin_staff_list');if(error)throw error;const rows=Array.isArray(data)?data:[];
+ host.innerHTML=rows.filter(x=>x.role==='staff').map(x=>`<article class="cms-page-group" data-staff-id="${safe(x.user_id)}"><div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><div><strong>${safe(x.email||'Staff account')}</strong><p class="helper" style="margin:4px 0">${x.is_active===false?'<span class="customer-status disabled">DISABLED</span>':'<span class="customer-status">ACTIVE</span>'}</p></div><button type="button" class="btn btn-light" data-staff-active="${safe(x.user_id)}" data-active="${x.is_active===false?'false':'true'}">${x.is_active===false?'ENABLE ACCESS':'DISABLE ACCESS'}</button></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:9px;margin:14px 0">${staffPermissionMarkup(x.user_id,x.permissions||{})}</div><button type="button" class="btn btn-dark" data-staff-save="${safe(x.user_id)}">SAVE PERMISSIONS</button><p class="helper" data-staff-status></p></article>`).join('')||'<p class="helper">No staff accounts added yet.</p>';
+ host.querySelectorAll('[data-staff-save]').forEach(button=>button.addEventListener('click',async()=>{const card=button.closest('[data-staff-id]'),permissions={};card.querySelectorAll('[data-staff-perm]').forEach(c=>permissions[c.dataset.staffPerm]=c.checked);const status=card.querySelector('[data-staff-status]');button.disabled=true;status.textContent='Saving permissions…';try{const {error}=await sb.rpc('admin_staff_update',{p_user_id:button.dataset.staffSave,p_permissions:permissions});if(error)throw error;status.textContent='Permissions saved successfully.'}catch(e){status.textContent='Save failed: '+(e.message||e)}finally{button.disabled=false}}));
+ host.querySelectorAll('[data-staff-active]').forEach(button=>button.addEventListener('click',async()=>{const active=button.dataset.active!=='true';if(!confirm(active?'Enable this staff account?':'Disable this staff account?'))return;button.disabled=true;try{const {error}=await sb.rpc('admin_staff_set_active',{p_user_id:button.dataset.staffActive,p_is_active:active});if(error)throw error;await loadStaffAccounts()}catch(e){message.textContent='Could not change staff access: '+(e.message||e);button.disabled=false}}));
+ }catch(e){host.innerHTML=`<p class="helper">Could not load staff: ${safe(e.message||e)}</p>`;if(message)message.textContent='Check that Staff Permissions SQL setup is deployed.'}
+}
+$('refreshStaff')?.addEventListener('click',loadStaffAccounts);
+$('addStaff')?.addEventListener('click',async()=>{const button=$('addStaff'),message=$('staffMessage'),email=$('staffEmail').value.trim().toLowerCase();if(!email||!/^\S+@\S+\.\S+$/.test(email)){message.textContent='Enter a valid email address.';return}if(currentAdminRole!=='owner'){message.textContent='Only the owner can add staff.';return}button.disabled=true;button.textContent='ADDING…';message.textContent='Checking verified account and adding staff…';try{const {data,error}=await sb.rpc('admin_staff_add',{p_email:email,p_permissions:{}});if(error)throw error;message.textContent='Staff account added. Now choose permissions below.';$('staffEmail').value='';await loadStaffAccounts()}catch(e){message.textContent='Could not add staff: '+(e.message||e)}finally{button.disabled=false;button.textContent='ADD STAFF ACCOUNT'}});
+
