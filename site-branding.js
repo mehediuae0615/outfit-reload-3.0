@@ -58,9 +58,6 @@
    let cfg={};try{cfg=JSON.parse(data?.value||'{}')}catch(e){}
    if(cfg.name)apply(cfg.name,cfg);
   }catch(e){console.warn('Store branding could not be loaded:',e.message||e)}
-  finally{
-   document.querySelectorAll('.brand,.ca-brand').forEach(el=>{el.dataset.brandReady='true'});
-  }
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
