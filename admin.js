@@ -510,6 +510,7 @@ const statusLabels={pending:'Pending',confirmed:'Confirmed',processing:'Processi
 const bkashPaymentStatuses=['pending','verified','rejected'];
 const bkashPaymentLabels={pending:'Pending',verified:'Verified',rejected:'Rejected'};
 let cachedOrders=[];
+const selectedOrderIds=new Set();
 function money(v){return '৳ '+Number(v||0).toLocaleString('en-BD',{maximumFractionDigits:2})}
 function dateLabel(v){try{return new Date(v).toLocaleString('en-BD',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch{return '—'}}
 function renderOrders(){
@@ -522,8 +523,11 @@ function renderOrders(){
   const options=orderStatuses.map(st=>`<option value="${st}" ${o.status===st?'selected':''}>${statusLabels[st]}</option>`).join('');
   const bkashStatus=o.bkash_payment_status||'pending';
   const isPrepaid=['bkash_delivery_cod','bkash','nagad'].includes(o.payment_method);const paymentName=o.payment_method==='nagad'?'Nagad':o.payment_method==='bkash'?'bKash':o.payment_method==='bkash_delivery_cod'?'bKash delivery charge':'Cash on Delivery';const bkashInfo=isPrepaid?`<div class="bkash-review-box"><b>${paymentName} payment: <span class="bkash-state bkash-state-${safe(bkashStatus)}">${safe(bkashPaymentLabels[bkashStatus]||bkashStatus.toUpperCase())}</span></b><br><b>Sender number:</b> ${safe(o.bkash_sender_number||'—')}<br><b>TrxID:</b> ${safe(o.bkash_trxid||'—')}<div class="bkash-review-actions"><select data-bkash-status-select="${o.id}" aria-label="Payment verification status">${bkashPaymentStatuses.map(st=>`<option value="${st}" ${bkashStatus===st?'selected':''}>${bkashPaymentLabels[st]}</option>`).join('')}</select><button type="button" class="table-action" data-save-bkash-status="${o.id}">Save payment status</button></div></div>`:'';
-  return `<tr class="order-main-row"><td><strong>${safe(o.order_number)}</strong><br><small>${safe(o.payment_method||'cod').toUpperCase()}</small><details class="order-details"><summary>View details</summary><div class="order-detail-box"><b>Delivery:</b> ${area}<br><b>Address:</b> ${safe(o.delivery_address)}<br><b>Phone:</b> ${safe(o.customer_phone)}<br><b>Email:</b> ${safe(o.customer_email||'Not provided')}<br><b>Note:</b> ${safe(o.customer_note||'—')}${bkashInfo}<br><b>Items:</b><ul>${items||'<li>No item details</li>'}</ul><div>Subtotal ${money(o.subtotal)} · Delivery ${money(o.delivery_fee)} · <b>Total ${money(o.total)}</b></div></div></details></td><td><b>${safe(o.customer_name)}</b><br><small>${safe(o.customer_phone)}</small></td><td>${dateLabel(o.created_at)}</td><td><b>${money(o.total)}</b></td><td><span class="pill status-${safe(o.status)}">${statusLabels[o.status]||safe(o.status)}</span></td><td><div class="order-action"><select data-status-select="${o.id}" aria-label="New status for ${safe(o.order_number)}">${options}</select><button class="table-action" data-save-status="${o.id}" ${o.status==='cancelled'?'disabled':''}>Save</button></div></td></tr>`;
- }).join('')||`<tr><td colspan="6">${filter==='all'?'No orders found yet.':'No '+safe(filter)+' orders.'}</td></tr>`;
+  return `<tr class="order-main-row"><td><input type="checkbox" data-select-order="${o.id}" aria-label="Select order ${safe(o.order_number)}" ${o.status==='cancelled'?'disabled title="Cancelled orders cannot be reopened here"':''} ${selectedOrderIds.has(String(o.id))?'checked':''}></td><td><strong>${safe(o.order_number)}</strong><br><small>${safe(o.payment_method||'cod').toUpperCase()}</small><details class="order-details"><summary>View details</summary><div class="order-detail-box"><b>Delivery:</b> ${area}<br><b>Address:</b> ${safe(o.delivery_address)}<br><b>Phone:</b> ${safe(o.customer_phone)}<br><b>Email:</b> ${safe(o.customer_email||'Not provided')}<br><b>Note:</b> ${safe(o.customer_note||'—')}${bkashInfo}<br><b>Items:</b><ul>${items||'<li>No item details</li>'}</ul><div>Subtotal ${money(o.subtotal)} · Delivery ${money(o.delivery_fee)} · <b>Total ${money(o.total)}</b></div></div></details></td><td><b>${safe(o.customer_name)}</b><br><small>${safe(o.customer_phone)}</small></td><td>${dateLabel(o.created_at)}</td><td><b>${money(o.total)}</b></td><td><span class="pill status-${safe(o.status)}">${statusLabels[o.status]||safe(o.status)}</span></td><td><div class="order-action"><select data-status-select="${o.id}" aria-label="New status for ${safe(o.order_number)}">${options}</select><button class="table-action" data-save-status="${o.id}" ${o.status==='cancelled'?'disabled':''}>Save</button></div></td></tr>`;
+ }).join('')||`<tr><td colspan="7">${filter==='all'?'No orders found yet.':'No '+safe(filter)+' orders.'}</td></tr>`;
+ document.querySelectorAll('[data-select-order]').forEach(box=>box.addEventListener('change',()=>{const id=String(box.dataset.selectOrder);if(box.checked)selectedOrderIds.add(id);else selectedOrderIds.delete(id);updateBulkSelectionUI()}));
+ const selectAll=$('selectAllOrderRows');if(selectAll){selectAll.checked=rows.length>0&&rows.every(o=>selectedOrderIds.has(String(o.id)));selectAll.indeterminate=rows.some(o=>selectedOrderIds.has(String(o.id)))&&!selectAll.checked;}
+ updateBulkSelectionUI();
  document.querySelectorAll('[data-save-status]').forEach(btn=>btn.addEventListener('click',()=>saveOrderStatus(btn.dataset.saveStatus,btn)));
  document.querySelectorAll('[data-save-bkash-status]').forEach(btn=>btn.addEventListener('click',()=>saveBkashPaymentStatus(btn.dataset.saveBkashStatus,btn)));
 }
@@ -531,8 +535,8 @@ async function loadOrders(){
  const target=$('adminOrderRows');if(!target)return;
  $('ordersMessage').textContent='Loading orders…';
  const {data,error}=await sb.from('orders').select('id,order_number,customer_name,customer_phone,customer_email,delivery_area,delivery_address,customer_note,payment_method,bkash_sender_number,bkash_trxid,bkash_payment_status,status,subtotal,delivery_fee,total,created_at,order_items(id,product_name,unit_price,size,color,quantity,line_total)').order('created_at',{ascending:false});
- if(error){target.innerHTML=`<tr><td colspan="6">Could not load orders: ${safe(error.message)}</td></tr>`;$('ordersMessage').textContent='Check that the checkout database setup has been run and admin policies are active.';return}
- cachedOrders=data||[];renderOrders();
+ if(error){target.innerHTML=`<tr><td colspan="7">Could not load orders: ${safe(error.message)}</td></tr>`;$('ordersMessage').textContent='Check that the checkout database setup has been run and admin policies are active.';return}
+ cachedOrders=data||[];const validOrderIds=new Set(cachedOrders.map(o=>String(o.id)));for(const id of selectedOrderIds)if(!validOrderIds.has(id))selectedOrderIds.delete(id);renderOrders();
  const totalSales=cachedOrders.filter(o=>o.status!=='cancelled').reduce((sum,o)=>sum+Number(o.total||0),0);
  const statCards=document.querySelectorAll('#overview .stat-card');
  if(statCards[0])statCards[0].querySelector('strong').textContent=money(totalSales);
@@ -565,6 +569,45 @@ async function saveBkashPaymentStatus(id,btn){
  $('ordersMessage').textContent=`bKash payment marked ${bkashPaymentLabels[status]}.`;
  await loadOrders();
 }
+
+function updateBulkSelectionUI(){
+ const count=$('bulkSelectedCount');if(count)count.textContent=`${selectedOrderIds.size} selected`;
+ const visible=cachedOrders.filter(o=>{const filter=$('orderStatusFilter')?.value||'all';return filter==='all'||o.status===filter});
+ const all=$('selectAllVisibleOrders');if(all){all.checked=visible.length>0&&visible.every(o=>selectedOrderIds.has(String(o.id)));all.indeterminate=visible.some(o=>selectedOrderIds.has(String(o.id)))&&!all.checked;}
+ const header=$('selectAllOrderRows');if(header){header.checked=visible.length>0&&visible.every(o=>selectedOrderIds.has(String(o.id)));header.indeterminate=visible.some(o=>selectedOrderIds.has(String(o.id)))&&!header.checked;}
+}
+function toggleVisibleOrderSelection(checked){
+ const filter=$('orderStatusFilter')?.value||'all';
+ cachedOrders.filter(o=>filter==='all'||o.status===filter).forEach(o=>{const id=String(o.id);if(checked)selectedOrderIds.add(id);else selectedOrderIds.delete(id)});
+ renderOrders();
+}
+async function applyBulkOrderStatus(){
+ const status=$('bulkOrderStatus')?.value;
+ if(!orderStatuses.includes(status)){alert('Please choose a new order status.');return}
+ const targets=cachedOrders.filter(o=>selectedOrderIds.has(String(o.id))&&o.status!==status);
+ if(!selectedOrderIds.size){alert('Select at least one order first.');return}
+ if(!targets.length){alert('The selected orders already have this status.');return}
+ const action=status==='cancelled'?'Cancel':'Change status of';
+ if(!confirm(`${action} ${targets.length} selected order(s) to ${statusLabels[status]}?${status==='cancelled'?' Reserved stock will be returned for each order.':''}`))return;
+ const btn=$('applyBulkOrderStatus');btn.disabled=true;const original=btn.textContent;let success=0,failed=[];
+ try{
+  for(let i=0;i<targets.length;i++){
+   const order=targets[i];btn.textContent=`UPDATING ${i+1}/${targets.length}…`;
+   const {error}=await sb.rpc('admin_update_order_status',{p_order_id:order.id,p_new_status:status});
+   if(error){failed.push(`${order.order_number}: ${error.message}`);continue}
+   success++;selectedOrderIds.delete(String(order.id));
+   try{const {data:mailResult,error:mailError}=await sb.functions.invoke('send-transactional-email',{body:{type:'order_status',order_id:order.id,status}});if(mailError||mailResult?.error)console.warn('Order status email failed:',order.order_number,mailError||mailResult.error);}catch(mailError){console.warn('Order status email failed:',order.order_number,mailError)}
+  }
+ }finally{btn.disabled=false;btn.textContent=original}
+ await loadOrders();
+ const summary=`Bulk update finished: ${success} updated, ${failed.length} failed.`;
+ $('ordersMessage').textContent=summary+(failed.length?' Check failed order details below.':'');
+ if(failed.length)alert(summary+'\n'+failed.join('\n'));else alert(summary);
+}
+$('selectAllVisibleOrders')?.addEventListener('change',e=>toggleVisibleOrderSelection(e.target.checked));
+$('selectAllOrderRows')?.addEventListener('change',e=>toggleVisibleOrderSelection(e.target.checked));
+$('clearSelectedOrders')?.addEventListener('click',()=>{selectedOrderIds.clear();renderOrders()});
+$('applyBulkOrderStatus')?.addEventListener('click',applyBulkOrderStatus);
 $('refreshOrders')?.addEventListener('click',loadOrders);
 $('orderStatusFilter')?.addEventListener('change',renderOrders);
 
