@@ -135,9 +135,11 @@ Deno.serve(async req => {
       if (authError || !authData.user) return json({ error: 'Invalid admin session.' }, 401);
 
       const { data: adminRow, error: adminError } = await admin
-        .from('admin_users').select('user_id')
+        .from('admin_users').select('user_id,role,is_active,permissions')
         .eq('user_id', authData.user.id).maybeSingle();
-      if (adminError || !adminRow) return json({ error: 'Admin access required.' }, 403);
+      const allowed = !!adminRow && adminRow.is_active !== false &&
+        ((adminRow.role === 'owner' && adminRow.user_id === '21ec9ed4-6bbf-4306-b46d-d69881a93f4b') || (adminRow.role === 'staff' && adminRow.permissions?.update_orders === true));
+      if (adminError || !allowed) return json({ error: 'Order update permission required.' }, 403);
 
       orderId = String(body.order_id || '');
       const status = String(body.status || '');
