@@ -181,3 +181,19 @@ body.admin-body .side-link:hover { transform: translateX(3px); }
   body.admin-body .or-ai-widget{right:18px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:1300}
   body.admin-body .or-ai-panel{bottom:62px}
 }
+
+/* Owner-only AI permissions and collapsible staff permission lists */
+body.admin-body .ai-permission-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+body.admin-body .ai-permission-group{padding:15px;border:1px solid #e7eadd;border-radius:13px;background:#fff}
+body.admin-body .ai-permission-group h3{margin:0 0 10px;font-size:12px;letter-spacing:1px;color:#69705d}
+body.admin-body .ai-permission-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #edf0e5;cursor:pointer}
+body.admin-body .ai-permission-item span{display:grid;gap:3px;min-width:0}
+body.admin-body .ai-permission-item strong{font-size:13px;color:#30352a}
+body.admin-body .ai-permission-item small{font-size:10px;color:#8a907d}
+body.admin-body .ai-permission-item input{width:20px;height:20px;flex:0 0 auto;accent-color:#789b00}
+body.admin-body .staff-email-toggle{padding:0;border:0;background:transparent;color:#25291e;font:inherit;font-weight:700;font-size:14px;line-height:1.4;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+body.admin-body .staff-email-toggle span{display:inline-block;margin-left:5px;color:#89916f}
+body.admin-body [data-staff-permissions-panel][hidden]{display:none!important}
+@media(max-width:600px){body.admin-body .ai-permission-grid{grid-template-columns:minmax(0,1fr)}body.admin-body .ai-permission-group{padding:12px}}
+/* Keep native hidden states authoritative even when component styles set display. */
+body.admin-body [hidden]{display:none!important}
