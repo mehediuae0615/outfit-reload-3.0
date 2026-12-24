@@ -197,3 +197,22 @@ body.admin-body [data-staff-permissions-panel][hidden]{display:none!important}
 @media(max-width:600px){body.admin-body .ai-permission-grid{grid-template-columns:minmax(0,1fr)}body.admin-body .ai-permission-group{padding:12px}}
 /* Keep native hidden states authoritative even when component styles set display. */
 body.admin-body [hidden]{display:none!important}
+
+/* AI product creation: tap-to-select form */
+body.admin-body .or-ai-product-form{display:grid;gap:11px;margin:10px 0;padding:13px;border:1px solid #dfe5d3;border-radius:14px;background:#fff;color:#25291e;font-size:13px}
+body.admin-body .or-ai-form-title{font-weight:800;font-size:15px}
+body.admin-body .or-ai-product-form>label,body.admin-body .or-ai-custom-value{display:grid;gap:5px;font-weight:700}
+body.admin-body .or-ai-product-form input:not([type=checkbox]),body.admin-body .or-ai-product-form select{width:100%;min-width:0;min-height:40px;padding:8px 10px;border:1px solid #d8ddcf;border-radius:9px;background:#fff;color:#24271e;font:inherit}
+body.admin-body .or-ai-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+body.admin-body .or-ai-product-form fieldset{margin:0;padding:9px;border:1px solid #e4e8dc;border-radius:10px;min-width:0}
+body.admin-body .or-ai-product-form legend{padding:0 4px;font-weight:800}
+body.admin-body .or-ai-choice-grid{display:flex;flex-wrap:wrap;gap:7px}
+body.admin-body .or-ai-choice-grid label{position:relative;cursor:pointer}
+body.admin-body .or-ai-choice-grid input{position:absolute;opacity:0;pointer-events:none}
+body.admin-body .or-ai-choice-grid span{display:block;padding:7px 10px;border:1px solid #dce1d4;border-radius:8px;background:#f8f9f5;font-size:12px}
+body.admin-body .or-ai-choice-grid input:checked+span{background:#20251a;color:#fff;border-color:#20251a}
+body.admin-body .or-ai-product-submit{min-height:44px;border:0;border-radius:10px;background:#20251a;color:#fff;font-weight:800;cursor:pointer}
+body.admin-body .or-ai-form-hint{margin:0;color:#747b69;font-size:11px}
+@media(max-width:430px){body.admin-body .or-ai-form-grid{grid-template-columns:1fr}}
+
+body.admin-body .or-ai-product-form [hidden]{display:none!important}
