@@ -14,6 +14,7 @@ const tools = [{ functionDeclarations: [
   { name:'find_products', description:'Search products by name or SKU and return current price and stock.', parameters:{type:'OBJECT',properties:{query:{type:'STRING'},limit:{type:'INTEGER'}},required:[]} },
   { name:'change_order_status', description:'Change one order status. Requires the exact order number and target status.', parameters:{type:'OBJECT',properties:{order_number:{type:'STRING'},status:{type:'STRING',enum:statuses}},required:['order_number','status']} },
   { name:'change_product', description:'Change an existing product regular price, sale price, stock or visibility. Identify it by exact SKU or product name.', parameters:{type:'OBJECT',properties:{sku:{type:'STRING'},name:{type:'STRING'},price:{type:'NUMBER'},sale_price:{type:'NUMBER'},stock:{type:'INTEGER'},is_active:{type:'BOOLEAN'}},required:[]} },
+  { name:'add_product', description:'Create a new product without photos. The owner can add photos later in Product Editor. Requires name, exact existing category, regular price and stock.', parameters:{type:'OBJECT',properties:{name:{type:'STRING'},category:{type:'STRING'},price:{type:'NUMBER'},stock:{type:'INTEGER'},sale_price:{type:'NUMBER'},description:{type:'STRING'},sizes:{type:'ARRAY',items:{type:'STRING'}},colors:{type:'ARRAY',items:{type:'STRING'}}},required:['name','category','price','stock']} },
   { name:'set_bulk_discount', description:'Apply a store-wide discount percentage. Use 0 to end the active bulk sale.', parameters:{type:'OBJECT',properties:{percent:{type:'NUMBER'}},required:['percent']} },
   { name:'change_store_setting', description:'Change a supported store setting. Only use a key from the supported list.', parameters:{type:'OBJECT',properties:{key:{type:'STRING',enum:['announcement','announcement_enabled','maintenance_mode','maintenance_settings','purchase_notifications','push_notifications_enabled','inventory_settings','checkout_payment_options','free_delivery_settings','email_marketing_enabled','email_new_product_enabled','email_offer_enabled','ai_permissions']},value:{type:'STRING',description:'New value. JSON-encode object values.'}},required:['key','value']} },
   { name:'find_customers', description:'Read customer account records using the admin customer list RPC.', parameters:{type:'OBJECT',properties:{query:{type:'STRING'}},required:[]} },
@@ -24,13 +25,14 @@ const tools = [{ functionDeclarations: [
 ]}];
 const permissionFor: Record<string,string> = {
   get_store_overview:'view_orders', find_orders:'view_orders', find_products:'manage_products',
-  change_order_status:'update_orders', change_product:'manage_products', set_bulk_discount:'manage_bulk_sale',
+  change_order_status:'update_orders', change_product:'manage_products', add_product:'manage_products', set_bulk_discount:'manage_bulk_sale',
   change_store_setting:'owner', find_customers:'view_customers',
   change_customer_access:'manage_customers', find_staff:'owner', change_staff_permissions:'owner',
   get_ai_permissions:'owner'
 };
 const AI_PERMISSION_LABELS: Record<string,string> = {
   view_store_overview:'View store overview and analytics',
+  add_products:'Add new products',
   view_orders:'View orders',
   change_order_status:'Change order status',
   view_products:'View products',
@@ -52,7 +54,7 @@ const aiPermissionFor: Record<string,string> = {
   change_customer_access:'manage_customer_access', find_staff:'view_staff',
   change_staff_permissions:'manage_staff_permissions'
 };
-const mutating = new Set(['change_order_status','change_product','set_bulk_discount','change_store_setting','change_customer_access','change_staff_permissions']);
+const mutating = new Set(['change_order_status','change_product','add_product','set_bulk_discount','change_store_setting','change_customer_access','change_staff_permissions']);
 const ownerApprovalActions = new Set(['set_bulk_discount','change_store_setting','change_customer_access','change_staff_permissions']);
 
 const encodeBase64Url = (bytes: Uint8Array) => {
@@ -118,13 +120,13 @@ Deno.serve(async req => {
       if(!required||!can(required)||(name==='get_store_overview'&&!can('view_analytics'))) throw new Error(`Your account does not have permission for ${name.replaceAll('_',' ')}.`);
       const aiRequired=aiPermissionFor[name];
       if(aiRequired && !(name==='change_store_setting'&&args?.key==='ai_permissions') && !aiCan(aiRequired)) throw new Error('Owner has disabled this AI permission: '+(AI_PERMISSION_LABELS[aiRequired]||aiRequired)+'.');
-      if(name==='change_product'){
+      if(name==='change_product'&&args?._ai_action!=='add_product'){
         if(args?.stock!==undefined&&!aiCan('change_product_stock')) throw new Error('AI permission disabled: Change product stock.');
         if((args?.price!==undefined||args?.sale_price!==undefined)&&!aiCan('change_product_price')) throw new Error('AI permission disabled: Change product prices.');
         if(args?.is_active!==undefined&&!aiCan('change_product_visibility')) throw new Error('AI permission disabled: Change product visibility.');
       }
       if(ownerApprovalActions.has(name)&&!isOwner) throw new Error('এই পরিবর্তনের জন্য Owner-এর অনুমোদন প্রয়োজন। Owner account দিয়ে কাজটি নিশ্চিত করতে হবে।');
-      if(name==='change_product'&&['price','sale_price','is_active'].some(k=>args?.[k]!==undefined)&&!isOwner) throw new Error('পণ্যের দাম বা visibility পরিবর্তনের জন্য Owner-এর অনুমোদন প্রয়োজন।');
+      if(name==='change_product'&&args?._ai_action!=='add_product'&&['price','sale_price','is_active'].some(k=>args?.[k]!==undefined)&&!isOwner) throw new Error('পণ্যের দাম বা visibility পরিবর্তনের জন্য Owner-এর অনুমোদন প্রয়োজন।');
       if(name==='get_ai_permissions'){
         if(!isOwner) throw new Error('Only the owner can view AI permissions.');
         return {permissions:aiPermissions,labels:AI_PERMISSION_LABELS};
@@ -156,6 +158,25 @@ Deno.serve(async req => {
         if(!statuses.includes(args.status))throw new Error('Unsupported order status.');
         const {data:order,error:oe}=await admin.from('orders').select('id,order_number,status').eq('order_number',String(args.order_number||'')).maybeSingle();if(oe)throw oe;if(!order)throw new Error('Order not found.');
         const {error}=await admin.rpc('admin_update_order_status',{p_order_id:order.id,p_new_status:args.status});if(error)throw error;return {updated:true,order_number:order.order_number,previous_status:order.status,new_status:args.status};
+      }
+      if(name==='change_product'&&args?._ai_action==='add_product'){
+        if(!aiCan('add_products'))throw new Error('AI permission disabled: Add new products.');
+        const productName=String(args.name||'').trim(),category=String(args.category||'').trim(),price=Number(args.price),stock=Number(args.stock);
+        if(!productName||productName.length>160)throw new Error('Product name is required and must be 160 characters or fewer.');
+        if(!category)throw new Error('Choose an existing product category.');
+        if(!Number.isFinite(price)||price<=0)throw new Error('Regular price must be greater than zero.');
+        if(!Number.isInteger(stock)||stock<0)throw new Error('Stock must be a non-negative whole number.');
+        const salePrice=args.sale_price===undefined||args.sale_price===null?null:Number(args.sale_price);
+        if(salePrice!==null&&(!Number.isFinite(salePrice)||salePrice<=0||salePrice>=price))throw new Error('Sale price must be greater than zero and lower than regular price.');
+        const {data:cat,error:catError}=await admin.from('categories').select('id,name').eq('name',category).maybeSingle();if(catError)throw catError;if(!cat)throw new Error('Category not found. Use one of the existing categories shown in the store.');
+        const slugBase=productName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'product';
+        const sku='OR-AI-'+Date.now().toString(36).toUpperCase();
+        const sizes=Array.isArray(args.sizes)?args.sizes.map((v:any)=>String(v).trim()).filter(Boolean).slice(0,20):[];
+        const colors=Array.isArray(args.colors)?args.colors.map((v:any)=>String(v).trim()).filter(Boolean).slice(0,20):[];
+        const payload:any={name:productName,slug:slugBase+'-'+Date.now().toString().slice(-6),category_id:cat.id,sku,price,sale_price:salePrice,sale_starts_at:null,sale_ends_at:null,stock,description:String(args.description||'').slice(0,5000),material:'',size_guide:'',attributes:{},image_urls:[],sizes,colors,new_arrival:false,best_seller:false,featured:false,trending:false,is_active:true,updated_at:new Date().toISOString()};
+        const {data:created,error:createError}=await admin.from('products').insert(payload).select('id,name,sku,price,stock,category_id').single();if(createError)throw createError;
+        if(sizes.length||colors.length){const variantSizes=sizes.length?sizes:['One Size'],variantColors=colors.length?colors:['Default'];const combinations=variantSizes.flatMap((size:string)=>variantColors.map((color:string)=>({product_id:created.id,size,color})));const baseStock=Math.floor(stock/combinations.length),remainder=stock%combinations.length;const variants=combinations.map((v:any,i:number)=>({...v,stock:baseStock+(i<remainder?1:0)}));const {error:variantError}=await admin.from('product_variants').insert(variants);if(variantError){await admin.from('products').delete().eq('id',created.id);throw variantError;}}
+        return {created:true,product:created,images:[],note:'Product created without images. Add product photos later in Product Editor.'};
       }
       if(name==='change_product'){
         if(!args.sku&&!args.name)throw new Error('Provide a product SKU or exact name.');
@@ -235,10 +256,12 @@ Deno.serve(async req => {
     const name=String(call.name||'');const args=call.args||{};
     if(mutating.has(name)){
       const required=permissionFor[name];if(!required||!can(required))return json({reply:'এই কাজটি করার অনুমতি তোমার অ্যাকাউন্টে নেই।'});
+      if(name==='add_product'&&!aiCan('add_products'))return json({reply:'AI-এর Add new products permission বন্ধ আছে।'});
       const needsOwner=ownerApprovalActions.has(name)||(name==='change_product'&&['price','sale_price','is_active'].some(k=>args?.[k]!==undefined));
       if(needsOwner&&!isOwner)return json({reply:'এই পরিবর্তনের জন্য Owner-এর অনুমোদন প্রয়োজন। Owner account দিয়ে নির্দেশটি দিতে হবে।'});
       const nonce=crypto.randomUUID();const expiresAt=new Date(Date.now()+5*60*1000).toISOString();
-      const {error:approvalInsertError}=await admin.from('or_ai_action_approvals').insert({nonce,user_id:authData.user.id,action_name:name,action_args:args,expires_at:expiresAt});
+      const approvalActionName=name==='add_product'?'change_product':name;const approvalArgs=name==='add_product'?{...args,_ai_action:'add_product'}:args;
+      const {error:approvalInsertError}=await admin.from('or_ai_action_approvals').insert({nonce,user_id:authData.user.id,action_name:approvalActionName,action_args:approvalArgs,expires_at:expiresAt});
       if(approvalInsertError)throw new Error('Approval log table is not ready. Run the AI approval SQL setup first.');
       const approval_token=await signApproval({sub:authData.user.id,nonce,exp:Date.now()+5*60*1000},serviceKey);
       return json({reply:'এই পরিবর্তনটি করার আগে তোমার অনুমতি চাই। অনুমোদনটি ৫ মিনিটের মধ্যে দিতে হবে।',pending_action:{approval_token,summary:`${name.replaceAll('_',' ')} — ${JSON.stringify(args)}`}});
