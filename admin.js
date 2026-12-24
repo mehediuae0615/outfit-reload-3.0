@@ -891,7 +891,26 @@ $('addStaff')?.addEventListener('click',async()=>{const button=$('addStaff'),mes
  if(!widget||!form)return;
  function addBubble(text,kind='bot'){const el=document.createElement('div');el.className='or-ai-bubble '+(kind==='user'?'or-ai-user':'or-ai-bot');el.textContent=String(text||'');messages.appendChild(el);messages.scrollTop=messages.scrollHeight;return el;}
  function addPending(action){const box=document.createElement('div');box.className='or-ai-confirm';const detail=document.createElement('div');detail.textContent='AI এই পরিবর্তনটি করতে চায়:\n'+(action.summary||action.name);box.appendChild(detail);const yes=document.createElement('button');yes.type='button';yes.className='yes';yes.textContent='হ্যাঁ, কাজটি করো';const no=document.createElement('button');no.type='button';no.className='no';no.textContent='না, বাতিল';box.append(yes,no);messages.appendChild(box);messages.scrollTop=messages.scrollHeight;yes.onclick=async()=>{yes.disabled=true;no.disabled=true;detail.textContent='কাজ চলছে…';try{const {data,error}=await sb.functions.invoke('admin-ai-controller',{body:{approved_action:{approval_token:action.approval_token}}});if(error)throw error;if(data?.error)throw new Error(data.error);detail.textContent='সম্পন্ন: '+JSON.stringify(data?.result||{});addBubble('কাজটি সম্পন্ন হয়েছে।');}catch(e){detail.textContent='কাজটি করা যায়নি: '+(e.message||e);} };no.onclick=()=>{box.remove();addBubble('ঠিক আছে, কাজটি বাতিল করা হয়েছে।');};}
- async function ask(text){if(!text.trim())return;addBubble(text,'user');input.value='';send.disabled=true;send.textContent='…';const waiting=addBubble('ভাবছি…');try{const {data,error}=await sb.functions.invoke('admin-ai-controller',{body:{message:text}});waiting.remove();if(error)throw error;if(data?.error)throw new Error(data.error);if(data?.reply)addBubble(data.reply);if(data?.pending_action)addPending(data.pending_action);}catch(e){waiting.textContent='দুঃখিত, AI কাজ করতে পারেনি: '+(e.message||e);}}
+ async function ask(text){
+  const prompt=String(text||'').trim();if(!prompt||send.disabled)return;
+  addBubble(prompt,'user');input.value='';send.disabled=true;send.textContent='…';
+  const waiting=addBubble('ভাবছি…');
+  let finished=false;
+  const timeout=new Promise((_,reject)=>setTimeout(()=>reject(new Error('AI উত্তর দিতে ৩৫ সেকেন্ডের বেশি সময় নিয়েছে। Edge Function/Gemini response পরীক্ষা করতে হবে।')),35000));
+  try{
+   const request=sb.functions.invoke('admin-ai-controller',{body:{message:prompt}});
+   const {data,error}=await Promise.race([request,timeout]);
+   if(error)throw error;
+   if(data?.error)throw new Error(data.error);
+   if(data?.reply){waiting.textContent=String(data.reply);finished=true;}
+   if(data?.pending_action){waiting.remove();addPending(data.pending_action);finished=true;}
+   if(!finished){waiting.textContent='AI থেকে খালি উত্তর এসেছে। আবার চেষ্টা করো; সমস্যা থাকলে Supabase Edge Function Logs পরীক্ষা করতে হবে.';}
+  }catch(e){
+   waiting.textContent='দুঃখিত, AI কাজ করতে পারেনি: '+(e?.message||String(e));
+  }finally{
+   send.disabled=false;send.textContent='Send';
+  }
+ }
  launcher.addEventListener('click',()=>{panel.hidden=!panel.hidden;if(!panel.hidden)input.focus()});close.addEventListener('click',()=>panel.hidden=true);
  form.addEventListener('submit',e=>{e.preventDefault();ask(input.value)});
  widget.querySelectorAll('[data-ai-prompt]').forEach(b=>b.addEventListener('click',()=>ask(b.dataset.aiPrompt)));
