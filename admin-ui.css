@@ -216,3 +216,11 @@ body.admin-body .or-ai-form-hint{margin:0;color:#747b69;font-size:11px}
 @media(max-width:430px){body.admin-body .or-ai-form-grid{grid-template-columns:1fr}}
 
 body.admin-body .or-ai-product-form [hidden]{display:none!important}
+
+/* Conversational AI: schema-driven interactive admin forms */
+body.admin-body .or-ai-smart-form textarea{width:100%;min-height:76px;padding:9px 10px;border:1px solid #d8ddcf;border-radius:9px;background:#fff;color:#24271e;font:inherit;resize:vertical}
+body.admin-body .or-ai-smart-form .or-ai-smart-check{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid #e2e7d9;border-radius:9px;background:#fafbf8}
+body.admin-body .or-ai-smart-form .or-ai-smart-check input{width:20px;height:20px;flex:0 0 auto;accent-color:#789b00}
+body.admin-body .or-ai-smart-form .or-ai-form-hint{line-height:1.5}
+body.admin-body .or-ai-smart-form fieldset[data-multi]{margin:0;padding:10px;border:1px solid #e4e8dc;border-radius:10px;min-width:0}
+body.admin-body .or-ai-smart-form fieldset[data-multi] legend{padding:0 4px;font-weight:800}

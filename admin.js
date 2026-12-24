@@ -940,6 +940,32 @@ $('addStaff')?.addEventListener('click',async()=>{const button=$('addStaff'),mes
    btn.disabled=true;btn.textContent='পণ্য যোগ হচ্ছে…';try{const {data,error}=await sb.functions.invoke('admin-ai-controller',{body:{product_form:values}});if(error)throw error;if(data?.error)throw new Error(data.error);if(!data?.pending_action?.approval_token)throw new Error('পণ্যের অনুমোদন তৈরি হয়নি। আবার চেষ্টা করো।');const {data:done,error:approveError}=await sb.functions.invoke('admin-ai-controller',{body:{approved_action:{approval_token:data.pending_action.approval_token}}});if(approveError)throw approveError;if(done?.error)throw new Error(done.error);if(!done?.success)throw new Error('পণ্য তৈরি সম্পন্ন হয়েছে কি না নিশ্চিত করা যায়নি।');box.remove();const product=done.result?.product||{};addBubble(`পণ্য তৈরি হয়েছে: ${product.name||values.name} · SKU: ${product.sku||'—'} · ছবি পরে Product Editor থেকে যোগ করতে পারবে।`);}catch(err){addBubble('পণ্য যোগ করা যায়নি: '+(err.message||err));btn.disabled=false;btn.textContent='আবার Submit করো'}
   });
  }
+ function addSmartForm(formData,originalRequest){
+  const fields=Array.isArray(formData.fields)?formData.fields:[];
+  if(!fields.length||fields.length>12){addBubble('AI ফর্মটি সঠিকভাবে তৈরি করতে পারেনি। আবার নির্দেশ দাও।');return}
+  const box=document.createElement('form');box.className='or-ai-product-form or-ai-smart-form';
+  const esc=safe;
+  const fieldMarkup=fields.map(f=>{
+   const key=String(f.key||'');const label=esc(f.label||key);const type=String(f.type||'text');const required=f.required?'required':'';const options=Array.isArray(f.options)?f.options:[];
+   if(type==='select')return `<label>${label}<select name="${esc(key)}" ${required}><option value="">${esc(f.placeholder||'একটি নির্বাচন করো')}</option>${options.map(o=>`<option value="${esc(o.value)}" ${String(f.default_value)===String(o.value)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`;
+   if(type==='multiselect')return `<fieldset data-multi="${esc(key)}"><legend>${label}${f.required?' *':''}</legend><div class="or-ai-choice-grid">${options.map(o=>`<label><input type="checkbox" name="${esc(key)}" value="${esc(o.value)}" ${String(f.default_value).split(',').includes(String(o.value))?'checked':''}><span>${esc(o.label)}</span></label>`).join('')}</div></fieldset>`;
+   if(type==='checkbox')return `<label class="or-ai-smart-check"><input type="checkbox" name="${esc(key)}" value="true" ${String(f.default_value)==='true'?'checked':''}><span>${label}</span></label>`;
+   if(type==='textarea')return `<label>${label}<textarea name="${esc(key)}" rows="3" ${required} placeholder="${esc(f.placeholder||'')}">${esc(f.default_value||'')}</textarea></label>`;
+   if(type==='number')return `<label>${label}<input name="${esc(key)}" type="number" ${required} ${f.min!==undefined?`min="${Number(f.min)}"`:''} ${f.max!==undefined?`max="${Number(f.max)}"`:''} ${f.step!==undefined?`step="${Number(f.step)}"`:'step="1"'} inputmode="decimal" value="${esc(f.default_value||'')}" placeholder="${esc(f.placeholder||'')}"></label>`;
+   return `<label>${label}<input name="${esc(key)}" type="text" ${required} maxlength="500" value="${esc(f.default_value||'')}" placeholder="${esc(f.placeholder||'')}"></label>`;
+  }).join('');
+  box.innerHTML=`<div class="or-ai-form-title">${esc(formData.title||'তথ্য নির্বাচন করো')}</div>${formData.description?`<p class="or-ai-form-hint">${esc(formData.description)}</p>`:''}${fieldMarkup}<button class="or-ai-product-submit" type="submit">${esc(formData.submit_label||'Submit')}</button>`;
+  messages.appendChild(box);messages.scrollTop=messages.scrollHeight;
+  box.addEventListener('submit',async e=>{
+   e.preventDefault();const values={};const fd=new FormData(box);let invalid='';
+   for(const field of fields){const key=String(field.key||'');if(field.type==='multiselect'){const picked=fd.getAll(key).map(String);if(field.required&&!picked.length)invalid=field.label||key;values[key]=picked;}else if(field.type==='checkbox'){values[key]=fd.get(key)==='true';}else{const raw=fd.get(key);if(field.required&&(raw===null||String(raw).trim()===''))invalid=field.label||key;values[key]=field.type==='number'&&raw!==null&&String(raw)!==''?Number(raw):(raw===null?'':String(raw));}}
+   if(invalid){addBubble(`${invalid} নির্বাচন/পূরণ করো।`);return;}
+   const btn=box.querySelector('button[type="submit"]');btn.disabled=true;btn.textContent='জমা হচ্ছে…';addBubble('নির্বাচন জমা দেওয়া হয়েছে।','user');
+   const waiting=addBubble('নির্বাচিত তথ্য অনুযায়ী কাজ প্রস্তুত করছি…');
+   try{const {data,error}=await sb.functions.invoke('admin-ai-controller',{body:{form_submission:{original_request:originalRequest,values}}});if(error)throw error;if(data?.error)throw new Error(data.error);waiting.remove();if(data?.pending_form){addBubble('আরও কিছু নির্বাচন প্রয়োজন:');addSmartForm(data.pending_form,data.original_request||originalRequest);}else if(data?.product_form){addBubble('পণ্যের তথ্য নির্বাচন করো:');addProductForm(data.product_form);}else if(data?.pending_action)addPending(data.pending_action);else if(data?.reply)addBubble(data.reply);else addBubble('AI থেকে কোনো কাজের ফল পাওয়া যায়নি।');box.remove();}
+   catch(err){waiting.textContent='কাজটি প্রস্তুত করা যায়নি: '+(err.message||err);btn.disabled=false;btn.textContent=formData.submit_label||'আবার Submit করো';}
+  });
+ }
  async function ask(text){
   const prompt=String(text||'').trim();if(!prompt||send.disabled)return;
   addBubble(prompt,'user');input.value='';send.disabled=true;send.textContent='…';
@@ -952,6 +978,7 @@ $('addStaff')?.addEventListener('click',async()=>{const button=$('addStaff'),mes
    if(error)throw error;
    if(data?.error)throw new Error(data.error);
    if(data?.product_form){waiting.remove();addBubble('নিচের অপশনগুলো শুধু সিলেক্ট করে Submit করো।');addProductForm(data.product_form);finished=true;}
+   if(data?.pending_form){waiting.remove();addSmartForm(data.pending_form,data.original_request||prompt);finished=true;}
    if(data?.reply){waiting.textContent=String(data.reply);finished=true;}
    if(data?.pending_action){waiting.remove();addPending(data.pending_action);finished=true;}
    if(!finished){waiting.textContent='AI থেকে খালি উত্তর এসেছে। আবার চেষ্টা করো; সমস্যা থাকলে Supabase Edge Function Logs পরীক্ষা করতে হবে.';}
