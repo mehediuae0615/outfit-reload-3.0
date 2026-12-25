@@ -279,7 +279,7 @@ function refreshFlashSales(){
  if(signature!==lastFlashSignature&&lastFlashSignature){
   cart.forEach(item=>{const p=productsCache.find(x=>x.id===item.id);if(p){item.price=effectivePrice(p);item.regularPrice=Number(p.price);item.salePrice=flashState(p).active?Number(p.sale_price):null}});
   sessionStorage.setItem('or_cart',JSON.stringify(cart));renderBag();updateCheckoutTotals();
-  const detail=$('productDetail');if(detail?.classList.contains('open')&&activeProduct){$('detailPrice').innerHTML=priceMarkup(activeProduct)}
+  const detail=$('productDetail');if(detail?.classList.contains('open')&&activeProduct){$('detailPrice').innerHTML=priceMarkup(activeProduct);renderRelatedProducts(activeProduct)}
  }
  lastFlashSignature=signature;
 }
@@ -443,12 +443,26 @@ async function loadProductReviews(id){
 }
 function renderRelatedProducts(product){
  const host=$('relatedProducts');if(!host)return;
- const same=productsCache.filter(p=>p.id!==product.id&&product.category_id&&String(p.category_id)===String(product.category_id));
- const fallback=productsCache.filter(p=>p.id!==product.id&&!same.some(x=>x.id===p.id)).sort((a,b)=>Number(!!b.best_seller)-Number(!!a.best_seller)||Number(!!b.featured)-Number(!!a.featured));
- const items=[...same,...fallback].slice(0,4);
- host.innerHTML=items.map(p=>{const img=p.image_urls?.[0]||p.image||'';return `<button type="button" class="related-product-card" data-recommend-product="${escapeHtml(p.id)}"><img src="${escapeHtml(img)}" alt="${escapeHtml(p.name)}" loading="lazy"><span><b>${escapeHtml(p.name)}</b><small>${priceMarkup(p)}</small></span></button>`}).join('')||'<p class="helper">More styles are coming soon.</p>';
+ const panel=host.closest('.related-products-panel');
+ // Only recommend real, active products from the same category.
+ const items=productsCache.filter(p=>p.id!==product.id&&p.is_active!==false&&product.category_id&&String(p.category_id)===String(product.category_id))
+  .sort((a,b)=>Number(Number(b.stock)>0)-Number(Number(a.stock)>0)||Number(!!b.best_seller)-Number(!!a.best_seller)).slice(0,8);
+ if(panel)panel.hidden=!items.length;
+ const offset=host.dataset.relatedFor===String(product.id)?host.scrollLeft:0;host.dataset.relatedFor=String(product.id);host.setAttribute('aria-label','Related products. Scroll to see more.');
+ host.innerHTML=items.map(p=>{
+  const img=p.image_urls?.[0]||p.image||'',f=flashState(p);
+  const badge=f.active?`<span class="related-discount">-${Math.round((f.regular-f.sale)/f.regular*100)}%</span>`:'';
+  return `<button type="button" class="related-product-card" data-recommend-product="${escapeHtml(p.id)}"><span class="related-photo">${img?`<img src="${escapeHtml(img)}" alt="" loading="lazy" decoding="async">`:'<span class="related-no-image">Image unavailable</span>'}${badge}</span><span class="related-info"><b>${escapeHtml(p.name)}</b><span class="related-price"><span class="${f.active?'related-sale-price':''}">৳ ${effectivePrice(p).toLocaleString('en-BD')}</span>${f.active?`<s>৳ ${f.regular.toLocaleString('en-BD')}</s>`:''}</span></span></button>`;
+ }).join('');
+ host.scrollLeft=offset;
 }
-document.addEventListener('click',e=>{const b=e.target.closest('[data-recommend-product]');if(!b)return;e.preventDefault();e.stopPropagation();openProduct(b.dataset.recommendProduct);});
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-recommend-product]');if(!b)return;
+ e.preventDefault();e.stopPropagation();
+ await openProduct(b.dataset.recommendProduct);
+ $('relatedProducts').scrollLeft=0;
+ const detailPanel=$('productDetail')?.querySelector('.detail-panel');if(detailPanel)detailPanel.scrollTop=0;
+});
 $('reviewForm')?.addEventListener('submit',async e=>{
  e.preventDefault();if(!activeProduct)return;
  const f=e.currentTarget,v=Object.fromEntries(new FormData(f).entries()),status=$('reviewMessage'),button=f.querySelector('button[type="submit"]');
