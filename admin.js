@@ -33,10 +33,13 @@ function toLocalDateTime(value){if(!value)return '';const d=new Date(value);if(N
 function adminCan(permission){return currentAdminRole==='owner'||currentAdminPermissions?.[permission]===true}
 function applyStaffNavigation(){
  const links={analytics:['view_analytics'],visitorDashboard:['view_analytics'],products:['manage_products'],orders:['view_orders','update_orders','verify_payments'],coupons:['manage_coupons'],reviewsAdmin:['manage_reviews'],loyaltyAdmin:['view_loyalty'],inventory:['manage_inventory'],customers:['view_customers','manage_customers'],homepage:['manage_homepage'],websiteContent:['manage_website_content'],emailMarketingPanel:['send_marketing_email']};
- if(currentAdminRole==='owner')return;
+ if(currentAdminRole==='owner'){
+  document.querySelectorAll('.sidebar a.side-link[href^="#"]').forEach(a=>{a.hidden=false;const section=$(a.getAttribute('href').slice(1));if(section)section.hidden=false;});
+  return;
+ }
  document.querySelectorAll('.sidebar a.side-link[href^="#"]').forEach(a=>{const id=a.getAttribute('href').slice(1);if(id==='overview'){a.hidden=false;return}const allowed=links[id]||[];a.hidden=!allowed.some(p=>adminCan(p));});
  Object.entries(links).forEach(([id,perms])=>{const section=$(id);if(section)section.hidden=!perms.some(p=>adminCan(p));});
- ['visitorDashboard','maintenance','pushNotifications','purchaseNotifications','siteBranding','settings'].forEach(id=>{const el=$(id);if(el)el.hidden=true});
+ ['visitorDashboard','bulkSale','maintenance','pushNotifications','purchaseNotifications','siteBranding','settings'].forEach(id=>{const el=$(id);if(el)el.hidden=true});
 }
 async function checkSession(){
  const {data:{session}}=await sb.auth.getSession();
@@ -46,7 +49,7 @@ async function checkSession(){
  currentAdminRole=admin.role||'staff';currentAdminPermissions=admin.permissions&&typeof admin.permissions==='object'?admin.permissions:{};
  $('staffNavLink').hidden=currentAdminRole!=='owner';$('staffManagement').hidden=currentAdminRole!=='owner';$('aiPermissionsNavLink').hidden=currentAdminRole!=='owner';$('aiPermissions').hidden=currentAdminRole!=='owner';
  applyStaffNavigation();
- login.hidden=true;app.hidden=false;$('adminEmail').textContent=admin.email||session.user.email;
+ login.hidden=true;app.hidden=false;$('adminEmail').textContent=admin.email||session.user.email;window.AdminWorkspace?.refresh(currentAdminRole,currentAdminPermissions);
  if(currentAdminRole==='owner'){
   await loadProducts();await loadInventory();await loadAnalyticsInventory();await loadVisitorStats();await loadAnnouncement();await loadMaintenanceSettings();await loadPurchaseNotificationSettings();await loadHomepageSlides();await loadHomepageDisplaySettings();await loadPromoPopup();await loadBulkSaleStatus();await loadOrders();await loadWebsiteContent();await loadBkashSettings();await loadCheckoutPaymentOptions();await loadFreeDeliverySettings();await loadCoupons();await loadReviews();await loadCustomers();await loadLoyaltyOverview();await loadPushSettings();await loadPushStatus();await loadEmailMarketingSettings();await loadStaffAccounts();await loadAiPermissions();
  }else{
@@ -513,17 +516,6 @@ $('saveWebsiteContent')?.addEventListener('click',async()=>{
  }catch(err){status.textContent='Save failed: '+(err.message||err);alert('Could not save website content: '+(err.message||err))}finally{btn.disabled=false;btn.textContent='SAVE ALL WEBSITE CONTENT'}
 });
 
-const sidebar=$('sidebar');
-const quickMenu=$('sidebarQuickMenu');
-function setSidebarOpen(open){
- sidebar.classList.toggle('open',open);
- quickMenu.setAttribute('aria-expanded',String(open));
- quickMenu.setAttribute('aria-label',open?'Close sidebar menu':'Open sidebar menu');
-}
-$('adminMenu').addEventListener('click',()=>setSidebarOpen(!sidebar.classList.contains('open')));
-quickMenu.addEventListener('click',()=>setSidebarOpen(!sidebar.classList.contains('open')));
-sidebar.querySelectorAll('.side-link').forEach(link=>link.addEventListener('click',()=>setSidebarOpen(false)));
-document.addEventListener('keydown',event=>{if(event.key==='Escape')setSidebarOpen(false)});
 checkSession();
 
 
