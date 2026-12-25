@@ -188,8 +188,8 @@ footer{background:#171717}
 }
 @media(max-width:700px){body:not(.admin-body) .site-header nav.open{display:flex!important;position:fixed!important;top:70px!important;left:0!important;right:auto!important;bottom:0!important;width:min(82vw,420px)!important;height:calc(100dvh - 70px)!important;z-index:9999!important;background:#fff!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;overflow:auto!important;box-shadow:12px 0 30px #0002!important}}
 </style>
-<script src="promotion-popup.js?v=20261123-1" defer></script><link rel="stylesheet" href="storefront-theme.css?v=20261225-firstpaint"><script src="storefront-load.js?v=20261225-firstpaint"></script><noscript><style>[data-or-announcement-pending]{display:none!important}</style></noscript></head>
-<body>
+<script src="promotion-popup.js?v=20261123-1" defer></script><link rel="stylesheet" href="storefront-theme.css?v=20261225-premium"><script src="storefront-load.js?v=20261225-firstpaint"></script><noscript><style>[data-or-announcement-pending]{display:none!important}</style></noscript></head>
+<body data-or-shop-nav>
 <div class="announcement" id="announcement" aria-label="Store announcement" data-or-announcement-pending aria-busy="true"><span class="announcement-text" id="announcementText"></span></div>
 <header class="site-header">
  <button class="menu-toggle" id="menuToggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
@@ -204,7 +204,7 @@ footer{background:#171717}
  <section class="collection-wrap">
   <div class="category-links"><a href="#all-products">SHOP ALL</a><a href="#all-products" data-cat="Shirts">SHIRTS</a><a href="#all-products" data-cat="T-Shirts">T-SHIRTS</a><a href="#all-products" data-cat="Pants">PANTS</a><a href="#all-products" data-cat="Jeans">JEANS</a><a href="#all-products" data-cat="Shoes">SHOES</a><a href="#all-products" data-cat="Watches">WATCHES</a><a href="#all-products" data-cat="Accessories">ACCESSORIES</a></div>
   <div class="collection-top" id="all-products"><span class="collection-count">OUR COLLECTION</span><label class="collection-sort"><span>Sort:</span><select id="sortProducts"><option value="default">Featured</option><option value="low">Price: Low to high</option><option value="high">Price: High to low</option></select></label></div>
-  <div class="product-grid" id="productGrid"><p class="helper">Loading collection…</p></div>
+  <div class="product-grid" id="productGrid"><p class="helper or-grid-loading" role="status">Loading collection…</p></div>
   <div class="collection-note"><h2>Quality over quantity.</h2><p>Thoughtfully selected essentials. Made for the modern man.</p></div>
  </section>
 </main>
@@ -423,7 +423,15 @@ footer{background:#171717}
 
 <script src="visitor-tracker.js?or-site=github"></script>
 
+<script src="homepage-motion.js?v=20261225-premium" defer></script>
 <script src="site-branding.js?v=20261225-firstpaint" defer></script>
 <script src="language.js?v=20261215-2"></script>
+  <nav class="mobile-bottom-nav" aria-label="Quick navigation">
+    <a class="mobile-nav-item" href="index.html" aria-label="Home"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/></svg></span><span>HOME</span></a>
+    <button class="mobile-nav-item" type="button" id="mobileCartButton" aria-label="Open cart"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M3.8 4.5h2.1l1.8 10.2a2 2 0 0 0 2 1.7h7.5a2 2 0 0 0 1.9-1.5l1.5-6.8H7"/><circle cx="10" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/></svg></span><span>CART</span></button>
+    <a class="mobile-nav-item" href="wishlist.html" aria-label="Wishlist"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M20.8 8.6c0 4.3-8.8 10.3-8.8 10.3S3.2 12.9 3.2 8.6A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.8 1.9Z"/></svg></span><span>WISHLIST</span></a>
+    <a class="mobile-nav-item" href="account.html" aria-label="Customer account"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c.7-3.5 3.2-5.4 7.2-5.4s6.5 1.9 7.2 5.4"/></svg></span><span>PROFILE</span></a>
+  </nav>
+<script>document.getElementById("mobileCartButton").addEventListener("click",()=>document.getElementById("bagButton")?.click());</script>
 </body>
 </html>

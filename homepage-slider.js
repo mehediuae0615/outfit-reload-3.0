@@ -6,13 +6,13 @@
   if(!root.dataset.orHeroState)root.dataset.orHeroState='loading';
   const initialCategories=document.getElementById('shop-categories');
   if(initialCategories&&!initialCategories.dataset.orCategoriesState)initialCategories.dataset.orCategoriesState='loading';
-  let slides=[],index=0,timer=null,interval=5000,animation='fade',duration=850;
+  let slides=[],index=0,timer=null,transitionTimer=null,interval=5000,animation='fade',duration=850;
   const safeUrl=(v)=>{if(!v)return '';try{const u=new URL(v,location.href);return ['http:','https:'].includes(u.protocol)?u.href:''}catch{return ''}};
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function render(){
     root.dataset.animation=animation;
     root.style.setProperty('--or-hero-duration',`${duration}ms`);
-    track.innerHTML=slides.map((s,n)=>`<a class="or-hero-slide${n===index?' is-active':''}" href="${esc(safeUrl(s.link||'collections.htm')||'collections.htm')}" aria-label="${esc(s.alt||'Explore collection')}"><img src="${esc(safeUrl(s.image))}" alt="${esc(s.alt||'Featured fashion')}" ${n===0?'fetchpriority="high" decoding="async"':'loading="eager" decoding="async"'}></a>`).join('');
+    track.innerHTML=slides.map((s,n)=>`<a class="or-hero-slide${n===index?' is-active':''}" href="${esc(safeUrl(s.link||'collections.htm')||'collections.htm')}" aria-label="${esc(s.alt||'Explore collection')}" tabindex="${n===index?0:-1}" aria-hidden="${n!==index}"><img src="${esc(safeUrl(s.image))}" alt="${esc(s.alt||'Featured fashion')}" ${n===0?'fetchpriority="high" decoding="async"':'loading="eager" decoding="async"'}></a>`).join('');
     dots.innerHTML=slides.map((s,n)=>`<button type="button" class="or-hero-dot${n===index?' is-active':''}" aria-label="Go to slide ${n+1}" data-slide="${n}"></button>`).join('');
     dots.querySelectorAll('[data-slide]').forEach(b=>b.addEventListener('click',()=>{show(Number(b.dataset.slide));restart()}));
   }
@@ -21,18 +21,30 @@
     const next=(n+slides.length)%slides.length;
     const image=track.querySelectorAll('.or-hero-slide img')[next];
     if(!image||!image.complete||!image.naturalWidth)return;
-    const old=index;index=next;
-    track.querySelectorAll('.or-hero-slide').forEach((el,k)=>{el.classList.toggle('is-active',k===index);el.classList.toggle('was-active',k===old&&old!==index)});
+    const old=index;if(next===old)return;index=next;
+    track.querySelectorAll('.or-hero-slide').forEach((el,k)=>{el.classList.toggle('is-active',k===index);el.classList.toggle('was-active',k===old&&old!==index);el.tabIndex=k===index?0:-1;el.setAttribute('aria-hidden',String(k!==index))});
     dots.querySelectorAll('.or-hero-dot').forEach((el,k)=>el.classList.toggle('is-active',k===index));
-    window.setTimeout(()=>track.querySelectorAll('.was-active').forEach(el=>el.classList.remove('was-active')),duration+40);
+    clearTimeout(transitionTimer);transitionTimer=window.setTimeout(()=>track.querySelectorAll('.was-active').forEach(el=>el.classList.remove('was-active')),duration+40);
   }
-  function restart(){clearInterval(timer);if(slides.length>1&&!matchMedia('(prefers-reduced-motion: reduce)').matches)timer=setInterval(()=>show(index+1),interval)}
+  function restart(){clearInterval(timer);if(!document.hidden&&!root.contains(document.activeElement)&&slides.length>1&&!matchMedia('(prefers-reduced-motion: reduce)').matches)timer=setInterval(()=>show(index+1),interval)}
   root.querySelector('.or-hero-prev')?.addEventListener('click',()=>{show(index-1);restart()});
   root.querySelector('.or-hero-next')?.addEventListener('click',()=>{show(index+1);restart()});
   root.addEventListener('mouseenter',()=>clearInterval(timer));
   root.addEventListener('mouseleave',restart);
   root.addEventListener('touchstart',()=>clearInterval(timer),{passive:true});
   root.addEventListener('touchend',restart,{passive:true});
+  root.addEventListener('focusin',()=>clearInterval(timer));
+  root.addEventListener('focusout',()=>setTimeout(restart,0));
+  document.addEventListener('visibilitychange',restart);
+  let swipe=null,suppressClickUntil=0;
+  track.addEventListener('touchstart',e=>{if(e.touches.length===1)swipe={x:e.touches[0].clientX,y:e.touches[0].clientY}},{passive:true});
+  track.addEventListener('touchcancel',()=>{swipe=null;restart()},{passive:true});
+  track.addEventListener('touchend',e=>{
+    if(!swipe||!e.changedTouches.length)return;
+    const dx=e.changedTouches[0].clientX-swipe.x,dy=e.changedTouches[0].clientY-swipe.y;swipe=null;
+    if(Math.abs(dx)>42&&Math.abs(dx)>Math.abs(dy)*1.4){suppressClickUntil=Date.now()+350;show(index+(dx<0?1:-1))}
+  },{passive:true});
+  track.addEventListener('click',e=>{if(Date.now()<suppressClickUntil){e.preventDefault();e.stopPropagation()}},true);
   const categories=document.getElementById('shop-categories');
   const parse=(value,fallback)=>{try{return value?JSON.parse(value):fallback}catch{return fallback}};
   function categoryState(state){

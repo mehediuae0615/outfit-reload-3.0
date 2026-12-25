@@ -85,8 +85,8 @@
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-<script src="promotion-popup.js?v=20261215-2" defer></script><link rel="stylesheet" href="storefront-theme.css?v=20261225-firstpaint"><script src="storefront-load.js?v=20261225-firstpaint"></script></head>
-<body>
+<script src="promotion-popup.js?v=20261215-2" defer></script><link rel="stylesheet" href="storefront-theme.css?v=20261225-premium"><script src="storefront-load.js?v=20261225-firstpaint"></script></head>
+<body data-or-shop-nav>
   <header class="top">
     <a class="brand" href="./">OUTFIT RELOAD 3.0</a>
     <a class="back" href="./">Back to store</a>
@@ -99,7 +99,10 @@
       <a class="shop" href="./">Continue shopping</a>
     </section>
     <article id="product" class="product" hidden>
-      <div class="photo"><img id="productImage" alt=""></div>
+      <div class="or-product-gallery" role="region" aria-label="Product photos">
+        <div class="or-gallery-track" id="productGallery"><img id="productImage" alt="" decoding="async" fetchpriority="high"></div>
+        <div class="or-gallery-nav" id="galleryNav" hidden><button type="button" id="galleryPrev" aria-label="Previous photo">‹</button><div class="or-gallery-dots" id="galleryDots" aria-label="Choose product photo"></div><button type="button" id="galleryNext" aria-label="Next photo">›</button></div>
+      </div>
       <div>
         <div id="category" class="eyebrow">MEN'S COLLECTION</div>
         <h1 id="name"></h1>
@@ -171,6 +174,38 @@
       if(first)return first.url||first.src||p.image||'';
     }
     return p.image||'';
+  }
+  function renderGallery(p,name){
+    const track=$('productGallery'),primary=$('productImage'),nav=$('galleryNav'),dots=$('galleryDots'),prev=$('galleryPrev'),next=$('galleryNext');
+    let raw=p.image_urls;
+    if(typeof raw==='string'){try{raw=JSON.parse(raw)}catch{raw=[raw]}}
+    const urls=[...new Set([...(Array.isArray(raw)?raw:[]),p.image].map(v=>{
+      try{const u=new URL(typeof v==='string'?v:v?.url||v?.src||'',location.href);return v&&/^https?:$/.test(u.protocol)&&u.pathname!==location.pathname?u.href:''}catch{return ''}
+    }).filter(Boolean))].slice(0,12);
+    track.replaceChildren(primary);
+    if(!urls.length){
+      const placeholder=document.createElement('div');placeholder.className='or-gallery-empty';placeholder.textContent='Image unavailable';track.replaceChildren(placeholder);nav.hidden=true;return;
+    }
+    primary.src=urls[0];primary.alt=name;
+    urls.slice(1).forEach((url,i)=>{
+      const img=document.createElement('img');img.src=url;img.alt=name+' · photo '+(i+2);img.loading='lazy';img.decoding='async';track.appendChild(img);
+    });
+    let active=0,frame=0;
+    const update=(i)=>{
+      active=Math.max(0,Math.min(urls.length-1,i));
+      [...dots.children].forEach((button,n)=>button.setAttribute('aria-current',String(n===active)));
+      prev.disabled=active===0;next.disabled=active===urls.length-1;
+    };
+    const select=i=>{
+      i=Math.max(0,Math.min(urls.length-1,i));const img=track.children[i];
+      if(img)track.scrollTo({left:img.offsetLeft-track.children[0].offsetLeft,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+      update(i);
+    };
+    dots.replaceChildren();
+    urls.forEach((_,i)=>{const button=document.createElement('button');button.type='button';button.setAttribute('aria-label','Photo '+(i+1)+' of '+urls.length);button.addEventListener('click',()=>select(i));dots.appendChild(button)});
+    prev.onclick=()=>select(active-1);next.onclick=()=>select(active+1);
+    track.addEventListener('scroll',()=>{if(frame)return;frame=requestAnimationFrame(()=>{frame=0;const width=track.clientWidth;if(width)update(Math.round(track.scrollLeft/width))})},{passive:true});
+    nav.hidden=urls.length<2;update(0);
   }
   function currentPrice(p){
     const sale=Number(p.sale_price),regular=Number(p.price);
@@ -252,8 +287,7 @@
     setMeta('meta[name="twitter:image"]',image);
     setCanonical(url);
     $('category').textContent=category;$('name').textContent=name;$('price').textContent=money(amount);
-    $('description').textContent=description;$('productImage').src=image||'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1000&q=80';
-    $('productImage').alt=name;
+    $('description').textContent=description;renderGallery(p,name);
     $('material').innerHTML=p.material?'<strong>Material:</strong> '+plain(p.material):'';
     const attributeLabels={fit:'Fit',sleeve_type:'Sleeve Type',collar_type:'Collar Type',waist_type:'Waist Type',length:'Length',shoe_type:'Shoe Type',sole_type:'Sole Type',closure:'Closure',dial_size:'Dial Size',strap_type:'Strap Type',display:'Display',style:'Style',neck_type:'Neck Type',wash:'Wash',frame_shape:'Frame Shape',lens_type:'Lens Type',frame_material:'Frame Material',volume:'Volume',fragrance_type:'Fragrance Type',scent:'Scent'};const attrs=p.attributes||{};$('attributes').innerHTML=Object.entries(attrs).filter(([k,v])=>v).map(([k,v])=>'<p><strong>'+plain(attributeLabels[k]||k)+':</strong> '+plain(v)+'</p>').join('');
     const sizes=toList(p.sizes),colors=toList(p.colors);
@@ -302,7 +336,7 @@
     const found=cart.find(x=>x.key===key);
     if(found){if(Number(found.qty)+qty>stock){$('buyMessage').textContent='The bag would exceed available stock.';return;}found.qty=Number(found.qty)+qty;}
     else cart.push({key,id:productData.id,name:productData.name,price,regularPrice:Number(productData.price),salePrice:price<Number(productData.price)?price:null,size:chosenSize==='One Size'?'':chosenSize,color:chosenColor==='Default'?'':chosenColor,qty});
-    try{sessionStorage.setItem('or_cart',JSON.stringify(cart));window.location.href=BASE_URL+'?openBag=1';}
+    try{sessionStorage.setItem('or_cart',JSON.stringify(cart));try{sessionStorage.setItem('or_added_to_bag','1')}catch{}window.location.href=BASE_URL+'?openBag=1';}
     catch(err){$('buyMessage').textContent='Could not save your bag. Please enable site storage and try again.';}
   });
   async function loadStandaloneReviews(client,productId){
@@ -364,7 +398,14 @@
 
 <script src="visitor-tracker.js?v=20261214-1&or-site=github"></script>
 
+<script src="homepage-motion.js?v=20261225-premium" defer></script>
 <script src="site-branding.js?v=20261225-firstpaint" defer></script>
 <script src="language.js?v=20261215-2"></script>
+  <nav class="mobile-bottom-nav" aria-label="Quick navigation">
+    <a class="mobile-nav-item" href="index.html" aria-label="Home"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/></svg></span><span>HOME</span></a>
+    <a class="mobile-nav-item" href="index.html?openBag=1" id="mobileCartButton" aria-label="Open cart"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M3.8 4.5h2.1l1.8 10.2a2 2 0 0 0 2 1.7h7.5a2 2 0 0 0 1.9-1.5l1.5-6.8H7"/><circle cx="10" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/></svg></span><span>CART</span></a>
+    <a class="mobile-nav-item" href="wishlist.html" aria-label="Wishlist"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M20.8 8.6c0 4.3-8.8 10.3-8.8 10.3S3.2 12.9 3.2 8.6A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.8 1.9Z"/></svg></span><span>WISHLIST</span></a>
+    <a class="mobile-nav-item" href="account.html" aria-label="Customer account"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c.7-3.5 3.2-5.4 7.2-5.4s6.5 1.9 7.2 5.4"/></svg></span><span>PROFILE</span></a>
+  </nav>
 </body>
 </html>
