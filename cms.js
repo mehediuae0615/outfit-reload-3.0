@@ -1,19 +1,27 @@
 /* Outfit Reload 3.0 - public content loader. Existing announcement key is preserved. */
 (function(){
-  if(!window.supabase || !window.SUPABASE_URL || !window.SUPABASE_ANON_KEY) return;
-  const client=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY);
   const page=(location.pathname.split('/').pop()||'index.html').replace('.html','').replace('.htm','');
   const selector='main h1,main h2,main h3,main p,main li';
   const excluded='a,button,label,script,style,.product-grid,.helper,[hidden]';
   const getTextNodes=()=>Array.from(document.querySelectorAll(selector)).filter(el=>!el.closest(excluded)&&!el.querySelector('a')&&!el.querySelector('button')&&el.textContent.trim());
   function setLink(selector,value){if(!value)return;document.querySelectorAll(selector).forEach(a=>a.href=value)}
+  // Freeze the editable node list before dynamic product sections become visible.
+  // Its order must match the static HTML list used by the Admin CMS.
+  const nodes=getTextNodes();
   async function load(){
-    const {data,error}=await client.from('store_settings').select('key,value');
-    if(error){console.warn('Website content settings could not be loaded:',error.message);return}
-    const settings=Object.fromEntries((data||[]).map(x=>[x.key,x.value]));
-    const announcementEnabled=settings.announcement_enabled!=='false';document.querySelectorAll('.announcement,#announcement').forEach(el=>{if(settings.announcement){const span=document.createElement('span');span.className='announcement-marquee-text';span.textContent=settings.announcement;el.replaceChildren(span);}el.hidden=!announcementEnabled;});
+    try {
+    const settings=window.ORStoreDisplay ? await window.ORStoreDisplay.get() : await (async()=>{
+      const client=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY);
+      const {data,error}=await client.from('store_settings').select('key,value');if(error)throw error;
+      return Object.fromEntries((data||[]).map(row=>[row.key,row.value]));
+    })();
+    // Only old cached HTML needs this compatibility path.
+    if(!window.ORStoreDisplay)document.querySelectorAll('.announcement,#announcement').forEach(el=>{
+      if(settings.announcement){const span=document.createElement('span');span.className='announcement-marquee-text';span.textContent=settings.announcement;el.replaceChildren(span)}
+      el.hidden=settings.announcement_enabled==='false';
+    });
     const raw=settings['cms_page_'+page];
-    if(raw){try{const values=JSON.parse(raw),nodes=getTextNodes();values.forEach((v,i)=>{if(nodes[i]!==undefined)nodes[i].textContent=v})}catch(e){console.warn('Invalid page content for '+page,e)}}
+    if(raw){try{const values=JSON.parse(raw);values.forEach((v,i)=>{if(nodes[i]!==undefined)nodes[i].textContent=v})}catch(e){console.warn('Invalid page content for '+page,e)}}
     const cfg={};try{Object.assign(cfg,JSON.parse(settings.cms_global||'{}'))}catch{}
     if(cfg.whatsapp){const n=String(cfg.whatsapp).replace(/[^0-9]/g,'');setLink('a[href*="wa.me"],a[href*="whatsapp"]','https://wa.me/'+n)}
     if(cfg.phone)setLink('a[href^="tel:"]','tel:'+cfg.phone.replace(/[^+0-9]/g,''));
@@ -39,6 +47,11 @@
     if(cfg.deliveryTimeOutside)document.querySelectorAll('[data-cms-setting="delivery_time_outside"]').forEach(el=>el.textContent=cfg.deliveryTimeOutside);
     window.OUTFIT_RELOAD_SETTINGS={deliveryInside:fees.inside,deliveryOutside:fees.outside,returnDays:Number(cfg.returnDays??7),...cfg};
     document.dispatchEvent(new CustomEvent('outfit:content-loaded',{detail:window.OUTFIT_RELOAD_SETTINGS}));
+    } catch (error) {
+      console.warn('Website content settings could not be loaded:',error?.message||error);
+    } finally {
+      window.ORStoreDisplay?.release('cms');
+    }
   }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load,{once:true});else load();
+  load();
 })();

@@ -7,7 +7,7 @@
   if (reduce || !('IntersectionObserver' in window)) return;
 
   const revealSelector = [
-    '#shop-categories .category-card', '#announcement', '.trust-strip',
+    '.trust-strip',
     '#sale .section-heading', '#sale .product-card', '#sale .homepage-flash-section',
     '#new .section-heading', '#new .product-card',
     '#best-sellers .section-heading', '#best-sellers .product-card',
@@ -41,7 +41,10 @@
       observed.add(el);
       el.style.setProperty('--or-vibe-order', String(order++ % 8));
       el.classList.add('or-vibe-reveal');
-      io.observe(el);
+      // Never re-hide something that has already reached the initial viewport.
+      const bounds=el.getBoundingClientRect();
+      if(bounds.bottom>0&&bounds.top<window.innerHeight)el.classList.add('or-vibe-visible');
+      else io.observe(el);
     });
   }
 

@@ -49,8 +49,8 @@ async function renderProducts(){
      if(categoryError){console.warn('Category lookup failed; product grid remains available:',categoryError);return;}
      const categoryMap=new Map((categories||[]).map(c=>[String(c.id),c.name]));
      productsCache=productsCache.map(p=>({...p,category:{name:categoryMap.get(String(p.category_id))||p.category?.name||''}}));
-     renderProductGrids();
-     window.dispatchEvent(new CustomEvent('outfit:products-loaded'));
+     if(activeCategoryFilter)applyCategoryFilter(activeCategoryFilter);
+     window.dispatchEvent(new CustomEvent('outfit:product-categories-loaded'));
     })
     .catch(categoryError=>console.warn('Category lookup failed; product grid remains available:',categoryError));
   }
@@ -337,7 +337,8 @@ $('newsletterForm')?.addEventListener('submit',async e=>{
  }catch(err){message.textContent='Subscription failed. Please try again later.';console.error('Newsletter subscription:',err)}finally{button.disabled=false;button.textContent='SUBSCRIBE '}
 });
 document.addEventListener('outfit:content-loaded',()=>{if($('deliveryArea'))updateCheckoutTotals()});
-(async()=>{const {data}=await supabaseClient.from('store_settings').select('value').eq('key','announcement').maybeSingle();const target=$('announcementText')||$('announcement');if(data?.value&&target)target.textContent=data.value;})();
+// The new loader owns the announcement. Keep only a fallback for previously cached HTML.
+if(!window.ORStoreDisplay)(async()=>{const {data}=await supabaseClient.from('store_settings').select('value').eq('key','announcement').maybeSingle();const target=$('announcementText')||$('announcement');if(data?.value&&target)target.textContent=data.value;})();
 loadBkashDeliveryConfig();
 loadFreeDeliveryConfig();
 

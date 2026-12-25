@@ -188,9 +188,9 @@ footer{background:#171717}
 }
 @media(max-width:700px){body:not(.admin-body) .site-header nav.open{display:flex!important;position:fixed!important;top:70px!important;left:0!important;right:auto!important;bottom:0!important;width:min(82vw,420px)!important;height:calc(100dvh - 70px)!important;z-index:9999!important;background:#fff!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;overflow:auto!important;box-shadow:12px 0 30px #0002!important}}
 </style>
-<script src="promotion-popup.js?v=20261123-1" defer></script><link rel="stylesheet" href="storefront-theme.css?v=20261211"></head>
+<script src="promotion-popup.js?v=20261123-1" defer></script><link rel="stylesheet" href="storefront-theme.css?v=20261225-firstpaint"><script src="storefront-load.js?v=20261225-firstpaint"></script><noscript><style>[data-or-announcement-pending]{display:none!important}</style></noscript></head>
 <body>
-<div class="announcement" id="announcement" aria-label="Store announcement"><span class="announcement-text" id="announcementText">GRAND OPENING SPECIAL · UP TO 50% OFF</span></div>
+<div class="announcement" id="announcement" aria-label="Store announcement" data-or-announcement-pending aria-busy="true"><span class="announcement-text" id="announcementText"></span></div>
 <header class="site-header">
  <button class="menu-toggle" id="menuToggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
  <a class="brand" href="index.html"><span class="brand-mark">OR</span><span>OUTFIT RELOAD<small>3.0 · MEN'S COLLECTION</small></span></a>
@@ -387,6 +387,7 @@ footer{background:#171717}
  }
  window.renderCollectionProducts=render;
  window.addEventListener('outfit:products-loaded',render);
+ window.addEventListener('outfit:product-categories-loaded',()=>{if(selectedCategory)render()});
  document.querySelectorAll('.category-links a').forEach(link=>{
   link.addEventListener('click',e=>{
    e.preventDefault();
@@ -422,7 +423,7 @@ footer{background:#171717}
 
 <script src="visitor-tracker.js?or-site=github"></script>
 
-<script src="site-branding.js?v=20261215-brand-3" defer></script>
+<script src="site-branding.js?v=20261225-firstpaint" defer></script>
 <script src="language.js?v=20261215-2"></script>
 </body>
 </html>

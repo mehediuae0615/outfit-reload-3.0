@@ -61,7 +61,7 @@
       gtag('js', new Date());
       gtag('config', 'G-LW8W0FCHBH');
     </script>
-<script src="promotion-popup.js?v=20261123-1" defer></script><link rel="stylesheet" href="storefront-theme.css?v=20261222-buttons"><style>.free-delivery-progress{margin:0 0 12px;padding:11px 13px;border-radius:8px;background:#f1ebe3;color:#5a4031;font-size:12px;font-weight:700;line-height:1.5}.or-order-timeline{display:flex;justify-content:space-between;gap:5px;margin:18px 0 22px;padding:12px 10px;background:#fbf9f5;border:1px solid #e8e0d7;border-radius:10px}.or-timeline-step{display:flex;flex:1;align-items:center;flex-direction:column;gap:7px;text-align:center;color:#968a80;font-size:10px}.or-timeline-dot{width:25px;height:25px;border:1px solid #d8cec3;border-radius:50%;display:grid;place-items:center;background:#fff;font-size:10px}.or-timeline-step.done .or-timeline-dot,.or-timeline-step.active .or-timeline-dot{background:#5a4031;color:#fff;border-color:#5a4031}.or-timeline-step.done,.or-timeline-step.active{color:#30241d;font-weight:700}.or-order-timeline.cancelled{display:block;color:#9a342c;padding:14px;background:#fff4f2;border:1px solid #efd2cd;border-radius:8px}.or-order-timeline.cancelled p{margin:5px 0 0;font-size:12px}</style></head>
+<script src="promotion-popup.js?v=20261123-1" defer></script><link rel="stylesheet" href="storefront-theme.css?v=20261225-firstpaint"><style>.free-delivery-progress{margin:0 0 12px;padding:11px 13px;border-radius:8px;background:#f1ebe3;color:#5a4031;font-size:12px;font-weight:700;line-height:1.5}.or-order-timeline{display:flex;justify-content:space-between;gap:5px;margin:18px 0 22px;padding:12px 10px;background:#fbf9f5;border:1px solid #e8e0d7;border-radius:10px}.or-timeline-step{display:flex;flex:1;align-items:center;flex-direction:column;gap:7px;text-align:center;color:#968a80;font-size:10px}.or-timeline-dot{width:25px;height:25px;border:1px solid #d8cec3;border-radius:50%;display:grid;place-items:center;background:#fff;font-size:10px}.or-timeline-step.done .or-timeline-dot,.or-timeline-step.active .or-timeline-dot{background:#5a4031;color:#fff;border-color:#5a4031}.or-timeline-step.done,.or-timeline-step.active{color:#30241d;font-weight:700}.or-order-timeline.cancelled{display:block;color:#9a342c;padding:14px;background:#fff4f2;border:1px solid #efd2cd;border-radius:8px}.or-order-timeline.cancelled p{margin:5px 0 0;font-size:12px}</style><script src="storefront-load.js?v=20261225-firstpaint" data-cms></script><noscript><style>[data-or-announcement-pending]{display:none!important}</style></noscript></head>
 <body class="homepage-redesign">
 <header class="site-header">
     <button class="menu-toggle" id="menuToggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
@@ -69,30 +69,29 @@
     <nav id="mainNav"><a href="#new">New Arrival</a><a href="collections.htm">Shop All</a><a href="#sale">Sale</a><a href="#reviews">Reviews</a><a href="#shop-categories">Shop Categories</a><a href="my-orders.html">My Orders</a><a href="#track-order">Track order</a><a href="#contact">Contact</a></nav>
     <div class="header-actions"><a class="header-search" href="#new" aria-label="Search products" title="Search">⌕</a><a class="header-user" href="account.html" aria-label="Customer account — Sign in or create account"><span class="header-user-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c.7-3.5 3.2-5.4 7.2-5.4s6.5 1.9 7.2 5.4"/></svg></span><span class="header-user-label">ACCOUNT</span></a><button class="header-heart" aria-label="Wishlist" type="button">♡</button><button class="icon-btn bag-trigger" id="bagButton" type="button" aria-label="Open shopping bag"><svg class="bag-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.5 8.5h13l1 12h-15l1-12Z"/><path d="M9 9V6.5a3 3 0 0 1 6 0V9"/></svg><span class="bag-label">BAG</span><span id="bagCount" aria-label="0 items in bag">0</span></button></div>
   </header>
-<div class="announcement" id="announcement">GRAND OPENING SPECIAL · UP TO 50% OFF</div>
+<div class="announcement" id="announcement" data-or-announcement-pending aria-busy="true"></div>
   <main>
-    <section class="or-hero-slider" id="homeHero" aria-label="Featured collection">
-      <div class="or-hero-track" id="heroSlides">
-        <a class="or-hero-slide is-active" href="collections.htm" aria-label="Explore Outfit Reload collection">
-          <img src="https://images.unsplash.com/photo-1617137968427-85924c800a22?auto=format&fit=crop&w=1800&q=88" alt="Men's premium fashion collection" fetchpriority="high">
-        </a>
-      </div>
+    <section class="or-hero-slider" id="homeHero" aria-label="Featured collection" data-or-hero-state="loading" aria-busy="true">
+      <div class="or-hero-track" id="heroSlides"></div>
+      <div class="or-hero-loading" role="status"><span class="or-loading-dot" aria-hidden="true"></span><span>Loading collection…</span></div>
+      <div class="or-hero-fallback"><div class="or-hero-fallback-title">Explore our collection</div><a href="collections.htm">SHOP ALL</a></div><noscript><style>#homeHero .or-hero-fallback{display:flex!important}#homeHero .or-hero-loading{display:none!important}</style></noscript>
       <button class="or-hero-arrow or-hero-prev" type="button" aria-label="Previous slide">‹</button>
       <button class="or-hero-arrow or-hero-next" type="button" aria-label="Next slide">›</button>
       <div class="or-hero-dots" id="heroDots" aria-label="Choose slide"></div>
     </section>
-    <section class="section categories or-category-section" id="shop-categories" aria-label="Shop by category">
+    <section class="section categories or-category-section" id="shop-categories" aria-label="Shop by category" data-or-categories-state="loading" aria-busy="true">
       <div class="or-category-heading"><div><span class="or-category-kicker">FIND YOUR STYLE</span><h2>Shop by category</h2></div><div class="or-category-controls"><button class="or-category-arrow" type="button" data-category-scroll="-1" aria-label="Scroll categories left">‹</button><button class="or-category-arrow" type="button" data-category-scroll="1" aria-label="Scroll categories right">›</button></div></div>
-      <div class="or-category-viewport">
+      <div class="or-category-viewport" inert>
       <div class="category-grid">
-        <a class="category-card" href="#new" data-category="Shoes"><img src="https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=900&q=85" alt="Shoes"><b>SHOE</b></a>
-        <a class="category-card" href="#new" data-category="Watch"><img src="https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=900&q=85" alt="Watch"><b>WATCH</b></a>
-        <a class="category-card" href="#new" data-category="Sweatshirt"><img src="https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=900&q=85" alt="Sweatshirt"><b>SWEEPSHIRT</b></a>
-        <a class="category-card" href="#new" data-category="T-shirt"><img src="https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=900&q=85" alt="T-shirt"><b>T-SHIRT</b></a>
-        <a class="category-card" href="#new" data-category="Shirts"><img src="https://images.unsplash.com/photo-1598033129183-c4f50c736f10?auto=format&fit=crop&w=900&q=85" alt="Shirt"><b>SHIRT</b></a>
-        <a class="category-card" href="#new" data-category="Pants"><img src="https://images.unsplash.com/photo-1542272604-787c3835535d?auto=format&fit=crop&w=900&q=85" alt="Pants"><b>PANT</b></a>
+        <a class="category-card" href="#new" data-category="Shoes"><img data-default-src="https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=900&q=85" alt="Shoes"><b>SHOE</b></a>
+        <a class="category-card" href="#new" data-category="Watch"><img data-default-src="https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=900&q=85" alt="Watch"><b>WATCH</b></a>
+        <a class="category-card" href="#new" data-category="Sweatshirt"><img data-default-src="https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=900&q=85" alt="Sweatshirt"><b>SWEEPSHIRT</b></a>
+        <a class="category-card" href="#new" data-category="T-shirt"><img data-default-src="https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=900&q=85" alt="T-shirt"><b>T-SHIRT</b></a>
+        <a class="category-card" href="#new" data-category="Shirts"><img data-default-src="https://images.unsplash.com/photo-1598033129183-c4f50c736f10?auto=format&fit=crop&w=900&q=85" alt="Shirt"><b>SHIRT</b></a>
+        <a class="category-card" href="#new" data-category="Pants"><img data-default-src="https://images.unsplash.com/photo-1542272604-787c3835535d?auto=format&fit=crop&w=900&q=85" alt="Pants"><b>PANT</b></a>
       </div>
       </div>
+          <div class="or-categories-fallback"><a href="collections.htm">Browse all products →</a></div><noscript><style>#shop-categories .or-categories-fallback{display:block!important}#shop-categories .or-category-viewport,#shop-categories .or-category-controls{display:none!important}</style></noscript>
     </section>
     <section class="section homepage-dynamic-section homepage-flash-section" id="sale" hidden>
       <div class="section-heading"><div><p class="eyebrow">LIMITED TIME · DON'T MISS OUT</p><h2>Flash sale<span>.</span></h2><p class="section-subtitle">Special prices on selected styles while the offer lasts.</p></div><a class="text-link" href="collections.htm">SHOP ALL </a></div>
@@ -100,7 +99,7 @@
     </section>
     <section class="section" id="new">
       <div class="section-heading"><div><p class="eyebrow">JUST LANDED · THE LATEST EDIT</p><h2>New arrivals<span>.</span></h2><p class="section-subtitle">Fresh picks to upgrade your everyday style.</p></div><a class="text-link" href="collections.htm">VIEW ALL </a></div>
-      <div class="product-grid" id="productGrid"></div>
+      <div class="product-grid" id="productGrid"><p class="helper" role="status">Loading collection…</p></div>
     </section>
     <section class="section homepage-dynamic-section homepage-best-section" id="best-sellers" hidden>
       <div class="section-heading"><div><p class="eyebrow">CUSTOMER FAVOURITES</p><h2>Best sellers<span>.</span></h2><p class="section-subtitle">Popular picks customers keep coming back for.</p></div><a class="text-link" href="collections.htm">VIEW ALL </a></div>
@@ -275,14 +274,14 @@
       else window.location.href = 'index.html';
     });
   </script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>document.write('<script src=\"config.js?v='+Date.now()+'\"><\/script>');</script><script>document.write('<script src="homepage-slider.js?v=20261213-categoryrail1"><\/script>');</script><script src="bangladesh-address.js?v=20261222-1"></script><script>document.write('<script src=\"app.js?v='+Date.now()+'\"><\/script>');</script><script>document.write('<script src=\"customer-session.js?v='+Date.now()+'\"><\/script>');</script><script>document.write('<script src=\"cms.js?v='+Date.now()+'\"><\/script>');</script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>document.write('<script src=\"config.js?v='+Date.now()+'\"><\/script>');</script><script>document.write('<script src="homepage-slider.js?v=20261225-firstpaint"><\/script>');</script><script src="bangladesh-address.js?v=20261222-1"></script><script>document.write('<script src=\"cms.js?v='+Date.now()+'\"><\/script>');</script><script>document.write('<script src=\"app.js?v='+Date.now()+'\"><\/script>');</script><script>document.write('<script src=\"customer-session.js?v='+Date.now()+'\"><\/script>');</script>
 
 <script src="purchase-notifications.js?v=20261210-1"></script>
 <script src="visitor-tracker.js?v=20261214-1&or-site=github"></script>
-<script src="homepage-motion.js?v=20261210-2" defer></script>
+<script src="homepage-motion.js?v=20261225-firstpaint" defer></script>
 
 
-<script src="site-branding.js?v=20261215-brand-3" defer></script>
+<script src="site-branding.js?v=20261225-firstpaint" defer></script>
 <script src="language.js?v=20261215-2"></script>
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="push-client.js?v=20261217-swdiag1" defer></script>
