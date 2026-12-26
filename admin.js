@@ -109,7 +109,7 @@ $('productForm').addEventListener('submit',async e=>{
    if(sale_starts_at&&new Date(sale_ends_at)<=new Date(sale_starts_at))throw new Error('Flash Sale end time must be after its start time.');
   const {data:cat,error:ce}=await sb.from('categories').select('id').eq('name',category).single();if(ce)throw ce;
   const files=[...$('pImages').files], urls=[...existingImages];
-  for(const file of files){const ext=(file.name.split('.').pop()||'jpg').toLowerCase(),filePath=`${crypto.randomUUID()}.${ext}`;const {error:ue}=await sb.storage.from('product-images').upload(filePath,file,{upsert:false,contentType:file.type});if(ue)throw ue;const {data}=sb.storage.from('product-images').getPublicUrl(filePath);urls.push(data.publicUrl)}
+  for(const file of files){const photo=await ORImageOptimize.optimize(file,{maxDimension:1440,targetBytes:250000}),filePath=`${crypto.randomUUID()}.${photo.ext}`;const {error:ue}=await sb.storage.from('product-images').upload(filePath,photo.blob,{upsert:false,contentType:photo.mime,cacheControl:'31536000'});if(ue)throw ue;const {data}=sb.storage.from('product-images').getPublicUrl(filePath);urls.push(data.publicUrl)}
   const payload={name,slug:name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+Date.now().toString().slice(-5),category_id:cat.id,price,sale_price,sale_starts_at,sale_ends_at,stock,description:$('pDescription').value.trim(),material:$('pMaterial').value.trim(),size_guide:$('pSizeGuide').value.trim(),attributes:collectCategoryAttributes(),image_urls:urls,sizes:splitList($('pSizes').value),colors:splitList($('pColors').value),new_arrival:$('pNewArrival').checked,best_seller:$('pBestSeller').checked,featured:$('pFeatured').checked,trending:$('pTrending').checked,is_active:$('pActive').checked,updated_at:new Date().toISOString()};
   if(editingId&&currentBulkPercent>0){payload.sale_price=Math.round(price*(1-currentBulkPercent/100)*100)/100;payload.sale_starts_at=null;payload.sale_ends_at=null;}
   let productId=editingId;
@@ -193,8 +193,8 @@ $('savePromoPopup')?.addEventListener('click',async()=>{
  try{
   let image=$('promoImagePreview').dataset.url||'';const file=$('promoImageFile').files?.[0];
   if(file){if(!file.type.startsWith('image/'))throw new Error('Please choose an image file.');if(file.size>5*1024*1024)throw new Error('Image must be 5 MB or smaller.');
-   const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';const path='campaign-'+Date.now()+'.'+ext;
-   const {error:upErr}=await sb.storage.from('promotion-popup').upload(path,file,{upsert:true,contentType:file.type});if(upErr)throw upErr;
+   const photo=await ORImageOptimize.optimize(file,{maxDimension:1200,targetBytes:180000});const path='campaign-'+crypto.randomUUID()+'.'+photo.ext;
+   const {error:upErr}=await sb.storage.from('promotion-popup').upload(path,photo.blob,{upsert:false,contentType:photo.mime,cacheControl:'31536000'});if(upErr)throw upErr;
    image=sb.storage.from('promotion-popup').getPublicUrl(path).data.publicUrl;
   }
   const cfg={enabled:$('promoEnabled').checked,title:$('promoTitle').value.trim(),text:$('promoText').value.trim(),button:$('promoButton').value.trim(),link:$('promoLink').value.trim(),image};
@@ -293,9 +293,9 @@ $('saveHomepageSlides')?.addEventListener('click',async()=>{
    if(file){
     if(!file.type.startsWith('image/'))throw new Error(`Slide ${n+1}: choose an image file.`);
     if(file.size>7*1024*1024)throw new Error(`Slide ${n+1}: image must be 7 MB or smaller.`);
-    const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
-    const path=`homepage-slides/slide-${n+1}-${Date.now()}.${ext}`;
-    const {error:uploadError}=await sb.storage.from('product-images').upload(path,file,{upsert:true,contentType:file.type});
+    const photo=await ORImageOptimize.optimize(file,{maxDimension:1600,targetBytes:260000});
+    const path=`homepage-slides/slide-${n+1}-${crypto.randomUUID()}.${photo.ext}`;
+    const {error:uploadError}=await sb.storage.from('product-images').upload(path,photo.blob,{upsert:false,contentType:photo.mime,cacheControl:'31536000'});
     if(uploadError)throw uploadError;
     image=sb.storage.from('product-images').getPublicUrl(path).data.publicUrl;
    }
@@ -381,9 +381,9 @@ $('saveHomepageCategories')?.addEventListener('click',async()=>{
    if(file){
     if(!file.type.startsWith('image/'))throw new Error(`${item.key}: choose an image file.`);
     if(file.size>7*1024*1024)throw new Error(`${item.key}: image must be 7 MB or smaller.`);
-    const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
-    const path=`category-images/${item.key.toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${Date.now()}.${ext}`;
-    const {error}=await sb.storage.from('product-images').upload(path,file,{upsert:false,contentType:file.type});
+    const photo=await ORImageOptimize.optimize(file,{maxDimension:900,targetBytes:130000});
+    const path=`category-images/${item.key.toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${crypto.randomUUID()}.${photo.ext}`;
+    const {error}=await sb.storage.from('product-images').upload(path,photo.blob,{upsert:false,contentType:photo.mime,cacheControl:'31536000'});
     if(error)throw error;
     item.image=sb.storage.from('product-images').getPublicUrl(path).data.publicUrl;
    }
