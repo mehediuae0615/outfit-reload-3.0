@@ -10,59 +10,112 @@
     try{return el.animate(frames,options)}catch{return null}
   };
   const ease='cubic-bezier(.22,.72,.23,1)';
-  const seen=new WeakSet(),watched=new WeakSet();
+  // Reversible viewport-linked choreography — every frame is a function of position,
+  // never a one-shot animation. Layout positions are measured before visual transforms.
+  const items=new Map();
   const selector=[
     '.product-card','#shop-categories .category-card','.section-heading','.or-category-heading',
     '.customer-reviews .review-card','.standalone-related-card','#wishlistGrid .item',
-    '#product:not([hidden]) .buy-panel','#product:not([hidden]) .gallery','.standalone-review-panel h2','.standalone-related-panel h2',
+    '.standalone-review-panel h2','.standalone-related-panel h2',
     '.or-recent-heading','.or-recent-grid > *','.or-look-card','.or-premium-section-heading',
-    '.or-edit-intro','.or-edit-view','.collection-intro','.collection-hero','.category-links',
-    '.or-collection-tools','.collection-note','.newsletter > div','.newsletter > form','.track-order-inner > *',
-    'body > footer > .footer-brand','body > footer > .footer-links','.page-hero',
-    '.order-card','.ca-shortcut','.ca-section-heading','.ca-section-head','.ca-promo',
-    '.ca-loyalty-card','.ca-settings-row'
+    '.or-edit-intro','.or-edit-view','.collection-intro','.collection-hero',
+    '.or-collection-tools','.collection-note','.page-hero'
   ].join(',');
-  const isCard=el=>el.matches('.product-card,.category-card,.standalone-related-card,.or-recent-grid > *,#wishlistGrid .item,.or-look-card,.review-card,.ca-shortcut');
+  const isCard=el=>el.matches('.product-card,.category-card,.standalone-related-card,.or-recent-grid > *,#wishlistGrid .item,.or-look-card,.review-card');
   const blocked=el=>el.closest('#shop-categories[data-or-categories-state="loading"],[hidden],.checkout-backdrop,.bag-backdrop,.detail-backdrop,.ca-modal-backdrop');
-  function enter(el,delay=0){
-    if(seen.has(el))return;
-    seen.add(el);
-    if(reduce())return;
-    if(el.matches('.section-heading'))el.classList.add('or-vibe-visible');
-    const card=isCard(el),heading=el.matches('.section-heading,.or-category-heading,.or-recent-heading,.or-edit-intro,.or-premium-section-heading');
-    animate(el,[
-      {opacity:card?.20:.30,transform:card?'translate3d(0,28px,0) scale(.965)':heading?'translate3d(0,26px,0)':'translate3d(0,22px,0)'},
-      {opacity:1,transform:'translate3d(0,0,0) scale(1)'}
-    ],{duration:card?580:690,delay,easing:'cubic-bezier(.18,.8,.2,1)',fill:'backwards'});
-  }
-  const io='IntersectionObserver' in window?new IntersectionObserver(entries=>{
-    const visible=entries.filter(e=>e.isIntersecting).sort((a,b)=>a.boundingClientRect.top-b.boundingClientRect.top||a.boundingClientRect.left-b.boundingClientRect.left);
-    visible.forEach((entry,i)=>{
-      const el=entry.target;if(blocked(el))return;
-      io.unobserve(el);enter(el,isCard(el)?Math.min(i,4)*55:0);
-    });
-  },{threshold:.055}):null;
-  function register(root,initial=false){
-    if(!root||root.nodeType!==1||!io)return;
+  const clamp=n=>Math.max(0,Math.min(1,n));
+  const smooth=n=>n*n*(3-2*n);
+  const motionMedia=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const header=body.querySelector('.site-header'),bottomNav=body.querySelector('.mobile-bottom-nav');
+  let sequence=0;
+  function register(root){
+    if(!root||root.nodeType!==1)return;
     const nodes=[...(root.matches(selector)?[root]:[]),...root.querySelectorAll(selector)];
     for(const el of nodes){
-      if(watched.has(el)||blocked(el))continue;
-      watched.add(el);
-      const r=el.getBoundingClientRect();
-      if(initial&&r.top<innerHeight&&r.bottom>0){seen.add(el);if(el.matches('.section-heading'))el.classList.add('or-vibe-visible');continue}
-      io.observe(el);
+      if(items.has(el))continue;
+      // Don't compound transforms when a grid's item is itself a selected card.
+      if(el.parentElement?.closest(selector))continue;
+      const card=isCard(el),index=sequence++;
+      items.set(el,{card,index,key:''});
+      el.classList.add('or-flow-item');
+      if(card)el.classList.add('or-flow-card');
+      if(el.matches('.section-heading'))el.classList.add('or-vibe-visible');
     }
   }
-  register(body,true);
-  if(io){
-    new MutationObserver(records=>{
-      for(const record of records){
-        if(record.type==='attributes'){register(record.target);continue}
-        for(const node of record.removedNodes){if(node.nodeType!==1)continue;io.unobserve(node);watched.delete(node);for(const el of node.querySelectorAll(selector)){io.unobserve(el);watched.delete(el)}}
-        for(const node of record.addedNodes)register(node);
-      }
-    }).observe(body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','data-or-categories-state']});
+  function unregister(root){
+    if(!root||root.nodeType!==1||root.isConnected)return;
+    for(const el of [root,...root.querySelectorAll('.or-flow-item')])items.delete(el);
   }
+  function layoutTop(el){
+    let y=0;
+    for(let node=el;node;node=node.offsetParent)y+=node.offsetTop;
+    return y;
+  }
+  function viewport(){
+    const vv=window.visualViewport;
+    const top=vv?.pageTop??scrollY;
+    const offset=vv?.offsetTop??0;
+    let lo=offset,hi=offset+(vv?.height??innerHeight);
+    // Motion starts at the actual visible edge, not behind sticky navigation.
+    if(header){const b=header.getBoundingClientRect();if(b.height&&b.top<=lo+4&&b.bottom>lo)lo=Math.min(hi-100,b.bottom)}
+    if(bottomNav){const b=bottomNav.getBoundingClientRect();if(b.height&&b.bottom>=hi-4&&b.top<hi)hi=Math.max(lo+100,b.top)}
+    return {top:top+lo-offset,bottom:top+hi-offset,height:Math.max(100,hi-lo)};
+  }
+  function pose(top,height,view,card,index){
+    const side=index%2===0?-1:1,variant=index%3;
+    // A small column stagger lets each card bloom individually.
+    const travel=Math.max(card?105:64,Math.min(view.height*(card?.65:.33),height*(card?.90:1.4)+(card?side*22:0)));
+    const fromBottom=clamp((view.bottom-top)/travel);
+    const fromTop=clamp((top+height-view.top)/travel);
+    const edge=1-smooth(Math.min(fromBottom,fromTop));
+    if(edge<.002)return null;
+    const direction=fromBottom<fromTop?1:-1;
+    if(!card)return {y:direction*26*edge,x:0,scale:1-.035*edge,rotate:0,alpha:1-.15*edge,zoom:1};
+    // Three related movements: bloom, float/tilt and a soft sideways sweep.
+    return {
+      y:direction*[48,68,41][variant]*edge,
+      x:side*[3,5,10][variant]*edge,
+      scale:1-[.26,.18,.22][variant]*edge,
+      rotate:side*[1.7,3.6,2.5][variant]*edge,
+      alpha:1-.43*edge,
+      zoom:1+.16*edge
+    };
+  }
+  function applyPose(el,state,p){
+    const key=p?[p.x,p.y,p.scale,p.rotate,p.alpha,p.zoom].map(n=>n.toFixed(3)).join('|'):'rest';
+    if(state.key===key)return;
+    state.key=key;
+    if(!p){el.classList.remove('or-flow-active');return}
+    el.style.setProperty('--or-flow-x',p.x.toFixed(2)+'px');
+    el.style.setProperty('--or-flow-y',p.y.toFixed(2)+'px');
+    el.style.setProperty('--or-flow-scale',p.scale.toFixed(4));
+    el.style.setProperty('--or-flow-rotate',p.rotate.toFixed(2)+'deg');
+    el.style.setProperty('--or-flow-alpha',p.alpha.toFixed(3));
+    el.style.setProperty('--or-flow-zoom',p.zoom.toFixed(3));
+    el.classList.add('or-flow-active');
+  }
+  function updateProducts(){
+    const view=viewport(),updates=[],off=motionMedia?.matches;
+    for(const [el,state] of items){
+      if(!el.isConnected){items.delete(el);continue}
+      if(off||blocked(el)||!el.offsetHeight){updates.push([el,state,null]);continue}
+      const top=layoutTop(el),h=el.offsetHeight;
+      if(top+h<view.top-100||top>view.bottom+100){updates.push([el,state,null]);continue}
+      const focused=el.matches(':focus-visible')||!!el.querySelector(':focus-visible');
+      updates.push([el,state,focused?null:pose(top,h,view,state.card,state.index)]);
+    }
+    // Batch reads above and writes below; the transforms cannot change grid layout.
+    for(const [el,state,p] of updates)applyPose(el,state,p);
+  }
+  register(body);
+  new MutationObserver(records=>{
+    for(const record of records){
+      if(record.type==='attributes'){register(record.target);continue}
+      for(const node of record.removedNodes)unregister(node);
+      for(const node of record.addedNodes)register(node);
+    }
+    scheduleScroll();
+  }).observe(body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','data-or-categories-state']});
 
   // Scroll-linked accents: no scroll hijacking, no page masking, no forced scroll speed.
   const meter=document.createElement('div');meter.className='or-scroll-meter';meter.setAttribute('aria-hidden','true');
@@ -71,6 +124,7 @@
   let scrollFrame=0,heroPlayed=false;
   function updateScroll(){
     scrollFrame=0;
+    updateProducts();
     const height=Math.max(1,document.documentElement.scrollHeight-innerHeight);
     line.style.transform='scaleX('+Math.max(0,Math.min(1,scrollY/height))+')';
     if(hero){
@@ -82,6 +136,12 @@
   function scheduleScroll(){if(!scrollFrame)scrollFrame=requestAnimationFrame(updateScroll)}
   window.addEventListener('scroll',scheduleScroll,{passive:true});window.addEventListener('resize',scheduleScroll,{passive:true});
   if('ResizeObserver' in window)new ResizeObserver(scheduleScroll).observe(body);
+  window.visualViewport?.addEventListener('resize',scheduleScroll,{passive:true});
+  window.visualViewport?.addEventListener('scroll',scheduleScroll,{passive:true});
+  motionMedia?.addEventListener?.('change',scheduleScroll);
+  body.addEventListener('focusin',scheduleScroll);body.addEventListener('focusout',scheduleScroll);
+  window.addEventListener('load',scheduleScroll);
+  document.fonts?.ready.then(scheduleScroll).catch(()=>{});
   scheduleScroll();
   if(hero){
     function heroReady(){

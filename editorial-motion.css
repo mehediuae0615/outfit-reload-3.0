@@ -75,3 +75,31 @@
 .or-edit-title span:first-child{color:#fff}
 .or-edit-card img[hidden]{display:none!important}
 .or-edit-extras[hidden]{display:none!important}
+
+/* Position-linked product flow. No transitions on the live transform channels:
+   swiping backwards immediately reverses the pose instead of replaying a keyframe. */
+.or-flow-item.or-flow-active{
+  translate:var(--or-flow-x,0px) var(--or-flow-y,0px);
+  scale:var(--or-flow-scale,1);
+  rotate:var(--or-flow-rotate,0deg);
+  opacity:var(--or-flow-alpha,1);
+  transform-origin:50% 50%;
+}
+.or-flow-card.or-flow-active :is(.product-photo,.related-photo,.photo,.category-photo) img{
+  scale:var(--or-flow-zoom,1);
+  transform-origin:center;
+}
+/* Older WebKit fallback (modern iPhones use the separate transform channels). */
+@supports not (translate:0px 0px){
+  .or-flow-item.or-flow-active{
+    transform:translate3d(var(--or-flow-x,0px),var(--or-flow-y,0px),0) rotate(var(--or-flow-rotate,0deg)) scale(var(--or-flow-scale,1))!important;
+  }
+  .or-flow-card.or-flow-active :is(.product-photo,.related-photo,.photo,.category-photo) img{
+    transform:scale(var(--or-flow-zoom,1))!important;
+    transition:none!important;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .or-flow-item.or-flow-active{translate:none!important;scale:none!important;rotate:none!important;opacity:1!important;transform:none!important}
+  .or-flow-card.or-flow-active img{scale:none!important;transform:none!important}
+}
