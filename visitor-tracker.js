@@ -9,7 +9,8 @@
   const scriptSite = scriptUrl ? new URL(scriptUrl).searchParams.get('or-site') : null;
   const site = scriptSite || (location.hostname.includes('blogspot.') ? 'blogger' : 'github');
   const KEY = 'or_visitor_id_v1';
-  const number = value => Number(value || 0).toLocaleString('bn-BD');
+  const number = (value,locale) => Number(value || 0).toLocaleString(locale);
+  function showNumber(el,value){if(!el)return;el.dataset.orEn=number(value,'en-BD');el.dataset.orBn=number(value,'bn-BD');el.textContent=document.documentElement.lang==='bn'?el.dataset.orBn:el.dataset.orEn;}
 
   function visitorId() {
     let id = localStorage.getItem(KEY);
@@ -32,9 +33,9 @@
     box.innerHTML =
       '<div class="or-visitor-inner">' +
         '<span class="or-visitor-title">OUTFIT RELOAD VISITORS</span>' +
-        '<span class="or-visitor-item"><b id="or-visitors-today">—</b><small>আজকের ভিজিটর</small></span>' +
+        '<span class="or-visitor-item"><b id="or-visitors-today">—</b><small>Today\'s visitors</small></span>' +
         '<span class="or-visitor-divider"></span>' +
-        '<span class="or-visitor-item"><b id="or-visitors-month">—</b><small>এই মাসের ভিজিটর</small></span>' +
+        '<span class="or-visitor-item"><b id="or-visitors-month">—</b><small>This month\'s visitors</small></span>' +
       '</div>';
     const style = document.createElement('style');
     style.textContent = `
@@ -74,8 +75,8 @@
       const stats = await rpc('get_public_site_visitor_stats');
       const today = document.getElementById('or-visitors-today');
       const month = document.getElementById('or-visitors-month');
-      if (today) today.textContent = number(stats.today);
-      if (month) month.textContent = number(stats.month);
+      showNumber(today,stats.today);
+      showNumber(month,stats.month);
     } catch (error) {
       console.warn('Outfit Reload visitor counter:', error);
     }

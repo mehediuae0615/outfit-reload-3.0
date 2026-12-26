@@ -6,9 +6,16 @@
   if (!division || !district || !upazila) return;
   let hierarchy = [];
   const status = $('addressDataStatus');
+  // The option value always remains the canonical location ID. Only labels change.
+  const localizedOption = (en, bn, value) => {
+    const option = new Option(en || bn, value);
+    option.dataset.orEn = en || bn; option.dataset.orBn = bn || en;
+    if (document.documentElement.lang === 'bn') option.textContent = option.dataset.orBn;
+    return option;
+  };
   const setOptions = (select, rows, placeholder) => {
     select.replaceChildren(new Option(placeholder, ''));
-    rows.forEach(row => select.add(new Option(`${row.name.local} (${row.name.en})`, row.id)));
+    rows.forEach(row => select.add(localizedOption(row.name.en, row.name.local, row.id)));
     select.disabled = rows.length === 0;
   };
   const selected = (rows, id) => rows.find(row => row.id === id);
@@ -18,8 +25,8 @@
   };
   $('checkoutForm')?.addEventListener('reset', () => {
     setTimeout(() => {
-      division.value = ''; setOptions(district, [], 'আগে বিভাগ নির্বাচন করুন');
-      setOptions(upazila, [], 'আগে জেলা নির্বাচন করুন');
+      division.value = ''; setOptions(district, [], 'Select division first');
+      setOptions(upazila, [], 'Select district first');
       const village = $('addressVillage'); if (village) village.value = '';
       const extra = $('addressExtra'); if (extra) extra.value = '';
       const manual = $('addressManualText'); if (manual) manual.value = '';
@@ -28,14 +35,14 @@
   });
   division.addEventListener('change', () => {
     const d = selected(hierarchy, division.value);
-    setOptions(district, d?.district || [], 'জেলা নির্বাচন করুন');
-    setOptions(upazila, [], 'আগে জেলা নির্বাচন করুন');
+    setOptions(district, d?.district || [], 'Select district');
+    setOptions(upazila, [], 'Select district first');
     updateAddress();
   });
   district.addEventListener('change', () => {
     const d = selected(hierarchy, division.value);
     const z = selected(d?.district || [], district.value);
-    setOptions(upazila, z?.upazila || [], 'উপজেলা নির্বাচন করুন');
+    setOptions(upazila, z?.upazila || [], 'Select upazila');
     updateAddress();
   });
   [upazila, $('addressVillage'), $('addressExtra'), $('addressManualText')].filter(Boolean).forEach(el => {
@@ -58,12 +65,12 @@
     .then(payload => {
       hierarchy = Array.isArray(payload.data) ? payload.data : [];
       if (!hierarchy.length) throw new Error('Location data is empty');
-      setOptions(division, hierarchy, 'বিভাগ নির্বাচন করুন');
-      status.textContent = `বাংলাদেশের ${hierarchy.length}টি বিভাগ থেকে নির্বাচন করুন।`;
+      setOptions(division, hierarchy, 'Select division');
+      status.textContent = `Choose from ${hierarchy.length} divisions of Bangladesh.`;
       status.dataset.ready = 'true';
     })
     .catch(() => {
-      status.textContent = 'লোকেশনের তালিকা লোড হয়নি। নিচে সম্পূর্ণ ঠিকানা লিখুন।';
+      status.textContent = 'Location list could not load. Enter your full address below.';
       $('addressManualFallback').hidden = false;
       division.disabled = district.disabled = upazila.disabled = true;
       division.required = district.required = upazila.required = false;

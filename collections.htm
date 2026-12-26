@@ -188,7 +188,7 @@ footer{background:#171717}
 }
 @media(max-width:700px){body:not(.admin-body) .site-header nav.open{display:flex!important;position:fixed!important;top:70px!important;left:0!important;right:auto!important;bottom:0!important;width:min(82vw,420px)!important;height:calc(100dvh - 70px)!important;z-index:9999!important;background:#fff!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;overflow:auto!important;box-shadow:12px 0 30px #0002!important}}
 </style>
-<script src="promotion-popup.js?v=20261226-quiet" defer></script><link rel="stylesheet" href="storefront-theme.css?v=20261226-shop"><script src="storefront-load.js?v=20261225-firstpaint"></script><noscript><style>[data-or-announcement-pending]{display:none!important}</style></noscript></head>
+<script src="promotion-popup.js?v=20261226-quiet" defer></script><link rel="stylesheet" href="storefront-theme.css?v=20261226-shop"><link rel="stylesheet" href="checkout-theme.css?v=20261226-1"><script src="storefront-load.js?v=20261225-firstpaint"></script><noscript><style>[data-or-announcement-pending]{display:none!important}</style></noscript></head>
 <body data-or-shop-nav>
 <div class="announcement" id="announcement" aria-label="Store announcement" data-or-announcement-pending aria-busy="true"><span class="announcement-text" id="announcementText"></span></div>
 <header class="site-header">
@@ -223,100 +223,117 @@ footer{background:#171717}
 <div class="detail-backdrop" id="productDetail" aria-hidden="true">
  <section class="detail-panel" role="dialog" aria-modal="true"><button class="detail-close" id="closeDetail">×</button><div class="detail-layout">
   <div class="detail-gallery"><img id="detailImage" src="" alt="Product photo"><div id="detailThumbs" class="detail-thumbs"></div></div>
-  <div class="detail-copy"><p class="eyebrow">OUTFIT RELOAD 3.0</p><h2 id="detailName"></h2><p id="detailPrice" class="detail-price"></p><p id="detailDescription" class="detail-description"></p><p class="detail-meta"><b>Material:</b> <span id="detailMaterial"></span></p><div id="orQuickSizeGuide" hidden></div>
+  <div class="detail-copy"><p class="eyebrow">OUTFIT RELOAD 3.0</p><h2 id="detailName" data-or-no-translate></h2><p id="detailPrice" class="detail-price"></p><p id="detailDescription" data-or-no-translate class="detail-description"></p><p class="detail-meta"><b>Material:</b> <span id="detailMaterial"></span></p><div id="orQuickSizeGuide" hidden></div>
    <div class="detail-option"><b>Select size</b><div id="detailSizes" class="choice-list"></div></div><div class="detail-option"><b>Select colour</b><div id="detailColors" class="choice-list"></div></div><p id="detailAvailability" class="detail-availability">Select size and colour.</p><div class="detail-buy"><label>Qty <input id="detailQty" type="number" min="1" value="1"></label><button class="btn btn-dark" id="addToBag">ADD TO BAG </button></div><div class="product-review-panel"><h3>Customer reviews</h3><div id="productReviewSummary" class="product-review-summary"></div><div id="productReviews" class="product-reviews-list"></div><form id="reviewForm" class="review-form"><b>Write a verified-purchase review</b><p class="helper">Only customers with a Delivered order can submit a review. Enter the order number and checkout phone number.</p><input name="order_number" required minlength="5" maxlength="32" placeholder="Order number · OR-XXXXXXXX"><input name="phone" type="tel" required inputmode="tel" placeholder="Phone number used at checkout"><select name="rating" required><option value="5">★★★★★ · Excellent</option><option value="4">★★★★ · Very good</option><option value="3">★★★ · Good</option><option value="2">★★ · Fair</option><option value="1">★ · Poor</option></select><textarea name="review_text" required minlength="5" maxlength="1200" rows="3" placeholder="Share your experience"></textarea><button class="btn btn-light" type="submit">SUBMIT REVIEW</button><p id="reviewMessage" class="helper" role="status"></p></form></div><section class="related-products-panel"><div class="related-products-heading"><h3>You may also like</h3><span>Similar styles selected for you</span></div><div id="relatedProducts" class="related-products-grid"></div></section><p class="detail-delivery">Cash on Delivery · Delivery across Bangladesh · 7-day returns</p>
   </div>
  </div></section>
 </div>
 <div class="bag-backdrop" id="bagDrawer" aria-hidden="true"><aside class="bag-panel"><div class="bag-heading"><div><p class="eyebrow">YOUR SELECTION</p><h2>Shopping bag</h2></div><button class="bag-close" id="closeBag">×</button></div><div class="bag-items" id="bagItems"></div><div class="bag-summary"><div><span>Subtotal</span><strong id="bagSubtotal">৳ 0</strong></div><p>Delivery charge will be confirmed at checkout.</p><button class="btn btn-dark bag-checkout" id="bagCheckout" disabled>YOUR BAG IS EMPTY</button></div></aside></div>
 
-<!-- Three-step checkout markup required by the current app.js -->
-<div class="checkout-backdrop" id="checkoutModal" aria-hidden="true">
- <section class="checkout-panel checkout-wizard" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
-  <button class="detail-close" id="closeCheckout" type="button" aria-label="Close checkout">×</button>
-  <div id="checkoutFormWrap">
-   <div class="checkout-topline"><span class="eyebrow">OUTFIT RELOAD 3.0 · SECURE CHECKOUT</span><span class="checkout-lock">⌑ SECURE ORDER</span></div>
-   <h2 id="checkoutTitle">A better checkout experience.</h2>
-   <p class="checkout-intro">A few simple steps and your order will be on its way.</p>
-   <div class="checkout-progress" aria-label="Checkout progress">
-    <div class="checkout-progress-step active" data-progress="1"><span>1</span><b>CART</b></div><i></i>
-    <div class="checkout-progress-step" data-progress="2"><span>2</span><b>SHIPPING</b></div><i></i>
-    <div class="checkout-progress-step" data-progress="3"><span>3</span><b>PAYMENT</b></div>
-   </div>
-   <form id="checkoutForm" class="checkout-form" novalidate>
-    <section class="checkout-stage" data-checkout-stage="1">
-     <div class="checkout-stage-heading"><div><p class="eyebrow">STEP 01</p><h3>Your cart</h3></div><span id="checkoutItemCount">0 items</span></div>
-     <div class="checkout-cart-list" id="checkoutCartItems"></div>
-     <div class="checkout-mini-total"><span>Subtotal</span><strong id="checkoutCartSubtotal">৳ 0</strong></div>
-     <button type="button" class="btn btn-dark full-field checkout-next" id="checkoutToShipping">CONTINUE TO SHIPPING </button>
-    </section>
+  <div class="checkout-backdrop" id="checkoutModal" aria-hidden="true">
+    <section class="checkout-panel checkout-wizard" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
+      <header class="or-checkout-header">
+        <div class="or-checkout-top">
+          <div><h2 id="checkoutTitle">Checkout</h2><p class="or-checkout-secure"><span aria-hidden="true">✓</span> Secure checkout</p></div>
+          <button type="button" class="or-checkout-language" data-or-language-toggle data-or-no-translate aria-label="Switch language">বাংলা</button>
+          <button class="detail-close" id="closeCheckout" type="button" aria-label="Close checkout">×</button>
+        </div>
+        <div class="checkout-progress" aria-label="Checkout progress">
+          <div class="checkout-progress-step active" data-progress="1" aria-current="step"><span>1</span><b>Cart</b></div><i aria-hidden="true"></i>
+          <div class="checkout-progress-step" data-progress="2"><span>2</span><b>Delivery</b></div><i aria-hidden="true"></i>
+          <div class="checkout-progress-step" data-progress="3"><span>3</span><b>Payment</b></div>
+        </div>
+      </header>
+      <div id="checkoutFormWrap">
+        <form id="checkoutForm" class="checkout-form" novalidate>
+          <section class="checkout-stage" data-checkout-stage="1">
+            <div class="checkout-stage-heading"><div><h3 tabindex="-1">Your cart</h3><p>Select the items you want to order.</p></div><span id="checkoutItemCount">0 selected</span></div>
+            <div class="checkout-cart-list" id="checkoutCartItems"></div>
+            <div class="or-checkout-cart-note"><span aria-hidden="true">ⓘ</span><p>Delivery charge will be confirmed at checkout.</p></div>
+            <div class="or-checkout-footer"><div class="checkout-mini-total"><span>Selected subtotal</span><strong id="checkoutCartSubtotal">৳ 0</strong></div><button type="button" class="btn btn-dark full-field checkout-next" id="checkoutToShipping">Continue to delivery</button></div>
+          </section>
 
-    <section class="checkout-stage" data-checkout-stage="2" hidden>
-     <div class="checkout-stage-heading"><div><p class="eyebrow">STEP 02</p><h3>Shipping details</h3></div><span>Where should we deliver?</span></div>
-     <div class="checkout-fields">
-      <label>Full name<input name="customer_name" autocomplete="name" required minlength="2" placeholder="Your full name"></label>
-      <label>Phone number<input name="customer_phone" autocomplete="tel" required inputmode="tel" placeholder="01XXXXXXXXX"></label>
-      <label>Email address<input name="customer_email" type="email" autocomplete="email" placeholder="Optional"></label>
-      <label>Delivery area<select name="delivery_area" id="deliveryArea" required><option value="inside_dhaka">Inside Dhaka</option><option value="outside_dhaka">Outside Dhaka</option></select></label>
-      <label class="full-field">Full delivery address<textarea name="delivery_address" required minlength="8" rows="3" autocomplete="street-address" placeholder="House, road, area, district"></textarea></label>
-      <label class="full-field">Order note<textarea name="customer_note" rows="2" placeholder="Optional instructions"></textarea></label>
-     </div>
-     <div class="coupon-entry checkout-coupon"><label>Coupon code<input id="couponCode" type="text" placeholder="Enter promo code" autocomplete="off"></label><button type="button" class="btn btn-light" id="applyCoupon">APPLY</button><p id="couponMessage" class="helper" role="status"></p><p class="loyalty-checkout-hint">Sign in before ordering to earn Loyalty Points after delivery. <a href="account.html">Sign in / Create account </a></p></div>
-     <div class="checkout-review checkout-shipping-total">
-      <div><span>Subtotal</span><strong id="checkoutSubtotal">৳ 0</strong></div>
-      <div><span>Delivery</span><strong id="checkoutDelivery">৳ 0</strong></div>
-      <div id="couponDiscountRow" hidden><span>Coupon discount</span><strong id="checkoutDiscount">−৳ 0</strong></div>
-      <div class="checkout-total"><span>Order total</span><strong id="checkoutTotal">৳ 0</strong></div>
-     </div>
-     <div class="checkout-stage-actions"><button type="button" class="btn btn-light" data-checkout-back="1">← BACK TO CART</button><button type="button" class="btn btn-dark" id="checkoutToPayment">CONTINUE TO PAYMENT </button></div>
-    </section>
+          <section class="checkout-stage" data-checkout-stage="2" hidden>
+            <div class="checkout-stage-heading"><div><h3 tabindex="-1">Delivery details</h3><p>Where should we deliver?</p></div></div>
+            <p id="checkoutShippingError" class="checkout-error" role="alert"></p>
+            <h4 class="or-checkout-section-title">Contact information</h4>
+            <div class="checkout-fields">
+              <label>Full name<input name="customer_name" autocomplete="name" required minlength="2" placeholder="Your full name"></label>
+              <label>Phone number<input name="customer_phone" type="tel" autocomplete="tel" required inputmode="tel" placeholder="01XXXXXXXXX"></label>
+              <label class="full-field">Email address <span class="or-optional">(optional)</span><input name="customer_email" type="email" autocomplete="email" placeholder="Optional"></label>
+              </div>
+            <h4 class="or-checkout-section-title">Delivery address</h4>
+            <div class="checkout-fields or-delivery-fields"><label class="full-field">Delivery area<select name="delivery_area" id="deliveryArea" required><option value="inside_dhaka">Inside Dhaka</option><option value="outside_dhaka">Outside Dhaka</option></select></label>
+              <div class="full-field address-builder" id="bangladeshAddressBuilder">
+                
+                <div class="address-select-grid">
+                  <div class="or-country-row"><span>Country</span><strong>Bangladesh</strong></div>
+                  <label>Division<select id="addressDivision" required><option value="">Select division</option></select></label>
+                  <label>District<select id="addressDistrict" required disabled><option value="">Select division first</option></select></label>
+                  <label>Upazila<select id="addressUpazila" required disabled><option value="">Select district first</option></select></label>
+                </div>
+                <label class="address-village-label">Village / Area<input id="addressVillage" type="text" required minlength="2" placeholder="Enter village or area"></label>
+                <label class="address-extra-label">Additional address details<textarea id="addressExtra" rows="2" placeholder="House, road, landmark (optional)"></textarea></label>
+                <textarea id="deliveryAddressValue" name="delivery_address" hidden></textarea>
+                <p class="address-data-note" id="addressDataStatus" role="status">Loading Bangladesh locations…</p>
+                <label class="address-fallback full-field" id="addressManualFallback" hidden>Location list unavailable — write your full address<textarea id="addressManualText" rows="3" placeholder="Village, upazila, district, division, house/road"></textarea></label>
+              </div>
+              <label class="full-field">Order note <span class="or-optional">(optional)</span><textarea name="customer_note" rows="2" placeholder="Optional instructions"></textarea></label>
+            </div>
+            <div class="coupon-entry checkout-coupon"><h4 class="or-checkout-section-title">Discounts & rewards</h4><label>Coupon code<input id="couponCode" placeholder="Enter promo code" autocomplete="off"></label><button type="button" class="btn btn-light" id="applyCoupon">APPLY</button><p id="couponMessage" class="helper" role="status"></p><p class="loyalty-checkout-hint">Sign in before ordering to earn Loyalty Points after delivery. <a href="account.html">Sign in / Create account </a></p></div>
+            <div class="checkout-review checkout-shipping-total"><p id="freeDeliveryProgress" class="free-delivery-progress" hidden aria-live="polite"></p><div><span>Subtotal</span><strong id="checkoutSubtotal">৳ 0</strong></div><div><span>Delivery fee</span><strong id="checkoutDelivery">৳ 80</strong></div><div id="couponDiscountRow" hidden><span>Coupon discount</span><strong id="checkoutDiscount">−৳ 0</strong></div><div class="checkout-total"><span>Order total</span><strong id="checkoutTotal">৳ 0</strong></div></div>
+            <div class="or-checkout-footer"><div class="checkout-stage-actions"><button type="button" class="btn btn-light" data-checkout-back="1">← Back</button><button type="button" class="btn btn-dark" id="checkoutToPayment">Continue to payment</button></div></div>
+          </section>
 
-    <section class="checkout-stage" data-checkout-stage="3" hidden>
-     <div class="checkout-stage-heading"><div><p class="eyebrow">STEP 03</p><h3>Payment method</h3></div><span>Choose how to pay</span></div>
-     <div class="payment-choice selected" id="codPaymentChoice" aria-current="true"><span class="payment-radio">✓</span><span class="payment-symbol">৳</span><span class="payment-copy"><b>Cash on Delivery</b><small>Pay the order amount when your parcel arrives</small></span><span class="payment-status">AVAILABLE</span></div>
-     <div class="bkash-delivery-panel" id="bkashDeliveryPanel" hidden>
-      <p class="eyebrow">DELIVERY CHARGE PAYMENT</p><h3>bKash delivery charge payment</h3>
-      <p>Send the delivery charge to this bKash number:</p><strong class="bkash-pay-number" id="bkashPayNumber">Loading…</strong>
-      <p>After payment, enter the sender number and Transaction ID below. Your order will be submitted for payment verification.</p>
-      <div class="checkout-fields">
-       <label>bKash sender number<input id="bkashSenderNumber" name="bkash_sender_number" type="tel" inputmode="tel" placeholder="01XXXXXXXXX" disabled></label>
-       <label>bKash Transaction ID (TrxID)<input id="bkashTrxId" name="bkash_trxid" type="text" placeholder="Enter TrxID" disabled></label>
+          <section class="checkout-stage" data-checkout-stage="3" hidden>
+            <div class="checkout-stage-heading"><div><h3 tabindex="-1">Payment & review</h3><p>Choose how to pay</p></div></div>
+            <div class="payment-method-grid" id="checkoutPaymentMethods" role="radiogroup" aria-label="Choose payment method">
+              <button type="button" class="payment-choice selected" data-payment-method="cod" role="radio" aria-checked="true">
+                <span class="payment-radio">✓</span><span class="payment-symbol">৳</span><span class="payment-copy"><b>Cash on Delivery</b><small>Pay when your parcel arrives. Delivery charge may be paid in advance.</small></span><span class="payment-status" hidden></span>
+              </button>
+              <button type="button" class="payment-choice" data-payment-method="bkash" role="radio" aria-checked="false">
+                <span class="payment-radio"></span><span class="bkash-mark">bK</span><span class="payment-copy"><b>Pay with bKash</b><small>Pay the full order amount in advance.</small></span><span class="payment-status" hidden></span>
+              </button>
+              <button type="button" class="payment-choice" data-payment-method="nagad" role="radio" aria-checked="false">
+                <span class="payment-radio"></span><span class="nagad-mark">N</span><span class="payment-copy"><b>Pay with Nagad</b><small>Pay the full order amount in advance.</small></span><span class="payment-status" hidden></span>
+              </button>
+            </div>
+            <div id="paymentDetailsPanel" class="checkout-final-summary payment-details-panel" aria-live="polite" hidden>
+              <div class="checkout-stage-heading"><div><p class="eyebrow" id="paymentDetailsEyebrow">PAYMENT DETAILS</p><h3 id="paymentDetailsTitle">Complete your payment</h3></div></div>
+              <p class="payment-instruction" id="paymentInstructions"></p>
+              <strong id="paymentAccountNumber" class="bkash-pay-number">Loading…</strong>
+              <div class="payment-qr-wrap" id="paymentQrWrap" hidden><img id="paymentQrImage" alt="Payment QR code"><span>Scan with your payment app</span></div>
+              <div class="checkout-fields payment-entry-fields">
+                <label class="full-field" id="paymentSenderLabel">Sender mobile number<input id="bkashSenderNumber" name="bkash_sender_number" type="tel" inputmode="numeric" placeholder="01XXXXXXXXX" autocomplete="tel"></label>
+                <label class="full-field">Transaction ID (TrxID)<input id="bkashTrxId" name="bkash_trxid" type="text" placeholder="Enter transaction ID" autocomplete="off"></label>
+              </div>
+              <p class="helper payment-verification-note">We will verify the transaction before processing your order.</p>
+            </div>
+            <div class="checkout-final-summary"><div class="checkout-stage-heading"><div><h3>Order summary</h3></div></div><div id="checkoutReviewItems" class="checkout-review-items"></div><div class="checkout-review"><div><span>Subtotal</span><strong id="reviewSubtotal">৳ 0</strong></div><div><span>Delivery fee</span><strong id="reviewDelivery">৳ 0</strong></div><div id="reviewDiscountRow" hidden><span>Coupon discount</span><strong id="reviewDiscount">−৳ 0</strong></div><div class="checkout-total"><span id="reviewTotalLabel">Total payable on delivery</span><strong id="reviewTotal">৳ 0</strong></div></div></div>
+            <p id="checkoutError" class="checkout-error full-field" role="alert"></p>
+            <div class="or-checkout-footer"><div class="checkout-stage-actions"><button type="button" class="btn btn-light" data-checkout-back="2">← Back</button><button type="submit" class="btn btn-dark" id="placeOrderButton">Place order · Cash on Delivery</button></div></div>
+          </section>
+</form>
       </div>
-     </div>
-     <div class="payment-choice payment-coming-soon" id="bkashPaymentChoice" hidden><span class="payment-radio">✓</span><span class="bkash-mark">bK</span><span class="payment-copy"><b>bKash delivery payment + Cash on Delivery</b><small>Pay delivery charge by bKash; pay the remaining product amount on delivery.</small></span><span class="payment-status soon">bKASH</span></div>
-     <div class="checkout-final-summary">
-      <div class="checkout-stage-heading"><div><p class="eyebrow">ORDER REVIEW</p><h3>Order summary</h3></div></div>
-      <div id="checkoutReviewItems" class="checkout-review-items"></div>
-      <div class="checkout-review">
-       <div><span>Subtotal</span><strong id="reviewSubtotal">৳ 0</strong></div>
-       <div><span id="reviewDeliveryLabel">Delivery</span><strong id="reviewDelivery">৳ 0</strong></div>
-       <div id="reviewDiscountRow" hidden><span>Coupon discount</span><strong id="reviewDiscount">−৳ 0</strong></div>
-       <div class="checkout-total"><span id="reviewTotalLabel">Total payable on delivery</span><strong id="reviewTotal">৳ 0</strong></div>
+      <div id="orderSuccess" class="order-success" hidden>
+        <div class="success-mark" aria-hidden="true"><span>✓</span></div>
+        <p class="eyebrow success-eyebrow">ORDER CONFIRMED · OUTFIT RELOAD 3.0</p>
+        <h2>Thank you for your order!</h2>
+        <p class="success-description">Your order has been placed successfully. We’ll contact you if we need any details.</p>
+        <div class="success-confirmation-pill"><span></span> Your order is now in our system</div>
+        <div class="order-number-box"><span>YOUR ORDER NUMBER</span><strong id="successOrderNumber"></strong><small>Keep this number to track your order</small></div>
+        <div class="success-total-card"><span>PAYMENT METHOD</span><b id="successPaymentMethod">Cash on Delivery</b><div class="success-total-divider"></div><p id="successOrderTotal"></p></div>
+        <p class="success-tracking-hint">Want to check your order status? Use your order number and checkout phone number.</p>
+        <div class="success-actions"><button type="button" class="btn btn-dark" id="trackSuccessOrder">TRACK MY ORDER </button><button type="button" class="btn btn-light" id="continueShopping">CONTINUE SHOPPING</button></div>
       </div>
-     </div>
-     <p id="checkoutError" class="checkout-error full-field" role="alert"></p>
-     <div class="checkout-stage-actions"><button type="button" class="btn btn-light" data-checkout-back="2">← BACK TO SHIPPING</button><button type="submit" class="btn btn-dark" id="placeOrderButton">PLACE ORDER · COD </button></div>
     </section>
-   </form>
   </div>
-  <div id="orderSuccess" class="order-success" hidden>
-   <div class="success-mark" aria-hidden="true"><span>✓</span></div>
-   <p class="eyebrow success-eyebrow">ORDER CONFIRMED · OUTFIT RELOAD 3.0</p>
-   <h2>Thank you for your order!</h2>
-   <p class="success-description">Your order has been placed successfully. We’ll contact you if we need any details.</p>
-   <div class="success-confirmation-pill"><span></span> Your order is now in our system</div>
-   <div class="order-number-box"><span>YOUR ORDER NUMBER</span><strong id="successOrderNumber"></strong><small>Keep this number to track your order</small></div>
-   <div class="success-total-card"><span>PAYMENT METHOD</span><b>Cash on Delivery</b><div class="success-total-divider"></div><p id="successOrderTotal"></p></div>
-   <p class="success-tracking-hint">Want to check your order status? Use your order number and checkout phone number.</p>
-   <div class="success-actions"><button type="button" class="btn btn-dark" id="trackSuccessOrder">TRACK MY ORDER </button><button type="button" class="btn btn-light" id="continueShopping">CONTINUE SHOPPING</button></div>
-  </div>
- </section>
-</div>
+
 <section class="track-order-section" id="track-order"><div class="track-order-inner"><p class="eyebrow">ORDER UPDATES · OUTFIT RELOAD 3.0</p><h2>Track your order.</h2><p>Enter your order number and phone number used at checkout.</p><form id="trackingForm" class="tracking-form"><label>Order number<input name="order_number" required placeholder="OR-XXXXXXXX"></label><label>Phone number<input name="phone" required inputmode="tel"></label><button class="btn btn-dark" type="submit" id="trackOrderButton">TRACK ORDER </button></form><p id="trackingError" class="checkout-error"></p><div id="trackingResult" class="tracking-result" hidden></div></div></section>
 <footer><a class="brand footer-brand" href="index.html"><span class="brand-mark">OR</span><span>OUTFIT RELOAD<small>3.0 · MEN'S COLLECTION</small></span></a><div class="footer-links"><a href="index.html#about">Our Story</a><a href="#track-order">Track Order</a><a href="index.html#contact">Contact</a></div><p>© 2026 OUTFIT RELOAD 3.0 · BANGLADESH</p></footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>document.write('<script src="config.js?v='+Date.now()+'"><\/script>');</script>
-<script src="shop-features.js?v=20261226-shop"></script>
+<script src="bangladesh-address.js?v=20261226-i18n"></script><script src="shop-features.js?v=20261226-bilingual"></script>
 <script>document.write('<script src="app.js?v='+Date.now()+'"><\/script>');</script>
 
 
@@ -402,11 +419,11 @@ footer{background:#171717}
 
 </script>
 
-<script src="visitor-tracker.js?or-site=github"></script>
+<script src="visitor-tracker.js?v=20261226-bilingual&or-site=github"></script>
 
 <script src="homepage-motion.js?v=20261225-premium" defer></script>
 <script src="site-branding.js?v=20261225-firstpaint" defer></script>
-<script src="language.js?v=20261226-dynamic"></script>
+<script src="language.js?v=20261226-bilingual"></script>
   <nav class="mobile-bottom-nav" aria-label="Quick navigation">
     <a class="mobile-nav-item" href="index.html" aria-label="Home"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/></svg></span><span>HOME</span></a>
     <button class="mobile-nav-item" type="button" id="mobileCartButton" aria-label="Open cart"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M3.8 4.5h2.1l1.8 10.2a2 2 0 0 0 2 1.7h7.5a2 2 0 0 0 1.9-1.5l1.5-6.8H7"/><circle cx="10" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/></svg></span><span>CART</span></button>
