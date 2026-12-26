@@ -85,11 +85,11 @@
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-<script src="promotion-popup.js?v=20261215-2" defer></script><link rel="stylesheet" href="storefront-theme.css?v=20261225-premium"><script src="storefront-load.js?v=20261225-firstpaint"></script></head>
+<script src="promotion-popup.js?v=20261226-quiet" defer></script><link rel="stylesheet" href="storefront-theme.css?v=20261226-shop"><script src="storefront-load.js?v=20261225-firstpaint"></script></head>
 <body data-or-shop-nav>
   <header class="top">
     <a class="brand" href="./">OUTFIT RELOAD 3.0</a>
-    <a class="back" href="./">Back to store</a>
+    <div class="or-product-header-actions"><a class="or-product-search" href="collections.htm" data-or-search aria-label="Search products"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></a><a class="back" href="./">Back to store</a></div>
   </header>
   <main>
     <section id="loading" class="notice">Loading product...</section>
@@ -117,9 +117,10 @@
         <div class="buy-panel">
           <div class="buy-option"><strong>Size</strong><div id="buySizes" class="choice-list"><span class="muted">Loading options…</span></div></div>
           <div class="buy-option"><strong>Colour</strong><div id="buyColors" class="choice-list"><span class="muted">Loading options…</span></div></div>
-          <div class="buy-actions">
+          <div id="orProductSizeGuide" hidden></div>
+          <div class="buy-actions" id="orInlineBuy">
             <label for="buyQty">Qty</label><input id="buyQty" type="number" min="1" value="1">
-            <button id="addProductToBag" class="shop" type="button" disabled>ADD TO BAG </button>
+            <button id="addProductToBag" class="shop" type="button" disabled>ADD TO BAG</button><button id="buyProductNow" class="shop or-buy-now" type="button" disabled>BUY NOW</button>
           </div>
           <p id="buyMessage" class="buy-message" aria-live="polite">Select your size and colour.</p>
           <p class="buy-note">Cash on Delivery · Delivery across Bangladesh · Secure checkout</p>
@@ -144,10 +145,11 @@
       </div>
       <div class="standalone-related-panel" hidden><h2>You may also like</h2><div id="relatedProducts" class="standalone-related-grid" aria-label="Related products. Scroll to see more."></div></div>
     </section>
-  </main>
-  <footer>© <span id="year"></span> Outfit Reload 3.0 · Men's Fashion Bangladesh</footer>
+  <section class="or-recent-section" id="orRecentlyViewed" hidden><div class="or-recent-heading"><h2>Recently viewed</h2><button id="orClearRecent" type="button">Clear history</button></div><div class="or-recent-grid" id="orRecentGrid" aria-label="Recently viewed products"></div></section></main>
+  <div class="or-sticky-buy" id="orStickyBuy" hidden><div><small>Product price</small><strong id="orStickyPrice"></strong></div><button id="orStickyAdd" type="button">Add to bag</button><button id="orStickyNow" type="button" class="or-dark-action">Buy now</button></div><footer>© <span id="year"></span> Outfit Reload 3.0 · Men's Fashion Bangladesh</footer>
 
   
+<script src="shop-features.js?v=20261226-shop"></script>
 <script>
   const BASE_URL="https://mehediuae0615.github.io/outfit-reload-3.0/";
   const $=id=>document.getElementById(id);
@@ -250,14 +252,14 @@
     const needsColor=$('buyColors').querySelectorAll('[data-color]').length>1;
     if((needsSize&&!chosenSize)||(needsColor&&!chosenColor)){
       $('buyMessage').textContent='Please select '+(!chosenSize&&needsSize?'a size':'')+(!chosenColor&&needsColor?' a colour':'')+'.';
-      $('addProductToBag').disabled=true;return;
+      $('addProductToBag').disabled=true;$('buyProductNow').disabled=true;syncStickyBuy('choose');return;
     }
     const variant=matchedVariant();
     const stock=variants.length?(variant?Number(variant.stock):0):Number(productData.stock||0);
     const active=productData.is_active!==false;
     $('stock').innerHTML='<strong>Availability:</strong> '+(active&&stock>0?'In stock':'Currently unavailable');
     $('buyMessage').textContent=active&&stock>0?`In stock · ${stock} available`:'This product is currently out of stock.';
-    $('addProductToBag').disabled=!active||stock<=0;
+    $('addProductToBag').disabled=!active||stock<=0;$('buyProductNow').disabled=!active||stock<=0;syncStickyBuy(active&&stock>0?'ready':'unavailable');
   }
   function showProduct(p){
     productData=p;
@@ -321,9 +323,27 @@
         {"@type":"ListItem","position":3,"name":name,"item":url}
       ]
     },'breadcrumb-jsonld');
-    $('loading').hidden=true;$('product').hidden=false;
+    $('loading').hidden=true;$('product').hidden=false;window.ORShop?.recordView(p.id,true);window.ORShop?.sizeGuide($('orProductSizeGuide'),p,variants);$('orStickyPrice').textContent=money(amount);
   }
-  $('addProductToBag').addEventListener('click',()=>{
+  let stickyMode='choose',inlineVisible=false;
+  function syncStickyBuy(mode){
+    stickyMode=mode;
+    $('orStickyAdd').textContent=mode==='choose'?'Choose options':'Add to bag';
+    $('orStickyNow').textContent=mode==='unavailable'?'Out of stock':'Buy now';
+    $('orStickyAdd').disabled=mode==='unavailable';$('orStickyNow').disabled=mode==='unavailable';
+    $('orStickyBuy').hidden=!productData||inlineVisible;
+    document.body.classList.toggle('or-has-sticky-buy',!$('orStickyBuy').hidden);
+  }
+  if('IntersectionObserver' in window){
+    new IntersectionObserver(entries=>{inlineVisible=entries[0].isIntersecting;syncStickyBuy(stickyMode)},{threshold:.15,rootMargin:'0px 0px -130px 0px'}).observe($('orInlineBuy'));
+  }
+  function stickyAction(mode){
+    if(stickyMode==='ready')addStandalone(mode);
+    else if(stickyMode==='choose')document.querySelector('.buy-panel').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+  }
+  $('orStickyAdd').onclick=()=>stickyAction('add');$('orStickyNow').onclick=()=>stickyAction('buy');
+  $('addProductToBag').onclick=()=>addStandalone('add');$('buyProductNow').onclick=()=>addStandalone('buy');
+  function addStandalone(mode){
     if(!productData)return;
     const variant=matchedVariant();
     const stock=variants.length?(variant?Number(variant.stock):0):Number(productData.stock||0);
@@ -336,9 +356,12 @@
     const found=cart.find(x=>x.key===key);
     if(found){if(Number(found.qty)+qty>stock){$('buyMessage').textContent='The bag would exceed available stock.';return;}found.qty=Number(found.qty)+qty;}
     else cart.push({key,id:productData.id,name:productData.name,price,regularPrice:Number(productData.price),salePrice:price<Number(productData.price)?price:null,size:chosenSize==='One Size'?'':chosenSize,color:chosenColor==='Default'?'':chosenColor,qty});
-    try{sessionStorage.setItem('or_cart',JSON.stringify(cart));try{sessionStorage.setItem('or_added_to_bag','1')}catch{}window.location.href=BASE_URL+'?openBag=1';}
+    try{
+      if(mode==='buy'){cart.forEach(item=>item.selected=item.key===key);sessionStorage.setItem('or_cart',JSON.stringify(cart));window.location.href=BASE_URL+'?openCheckout=1';}
+      else{const item=cart.find(x=>x.key===key);if(item)item.selected=true;sessionStorage.setItem('or_cart',JSON.stringify(cart));try{sessionStorage.setItem('or_added_to_bag','1')}catch{}window.location.href=BASE_URL+'?openBag=1';}
+    }
     catch(err){$('buyMessage').textContent='Could not save your bag. Please enable site storage and try again.';}
-  });
+  }
   async function loadStandaloneReviews(client,productId){
     const host=$('productReviews'),summary=$('productReviewSummary');
     const {data,error}=await client.from('product_reviews').select('customer_name,rating,review_text,created_at,verified_purchase').eq('product_id',productId).eq('is_approved',true).eq('verified_purchase',true).order('created_at',{ascending:false}).limit(20);
@@ -372,7 +395,7 @@
     if(!id){$('loading').hidden=true;$('notFound').hidden=false;return;}
     try{
       if(!window.supabase||!window.SUPABASE_URL||!window.SUPABASE_ANON_KEY)throw new Error('Store connection is not configured.');
-      const client=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY);
+      const client=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY);window.ORShop?.useClient(client);
       const isUuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
       let query=client.from('products').select('*');
       const result=isUuid?await query.eq('id',id).maybeSingle():await query.ilike('name',id).eq('is_active',true).maybeSingle();
@@ -400,7 +423,7 @@
 
 <script src="homepage-motion.js?v=20261225-premium" defer></script>
 <script src="site-branding.js?v=20261225-firstpaint" defer></script>
-<script src="language.js?v=20261215-2"></script>
+<script src="language.js?v=20261226-dynamic"></script>
   <nav class="mobile-bottom-nav" aria-label="Quick navigation">
     <a class="mobile-nav-item" href="index.html" aria-label="Home"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/></svg></span><span>HOME</span></a>
     <a class="mobile-nav-item" href="index.html?openBag=1" id="mobileCartButton" aria-label="Open cart"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M3.8 4.5h2.1l1.8 10.2a2 2 0 0 0 2 1.7h7.5a2 2 0 0 0 1.9-1.5l1.5-6.8H7"/><circle cx="10" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/></svg></span><span>CART</span></a>
