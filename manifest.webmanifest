@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "Outfit Reload 3.0",
+  "short_name": "Outfit Reload",
+  "description": "Men\u2019s fashion \u00b7 We focus quality, not quantity.",
+  "lang": "en",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#faf7f2",
+  "theme_color": "#27231f",
+  "icons": [
+    {
+      "src": "app-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "app-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

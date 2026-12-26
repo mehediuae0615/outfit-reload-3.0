@@ -1,0 +1,28 @@
+/* Admin insights: aggregate only the order rows already authorized and loaded by admin.js. */
+(()=>{'use strict';
+const $=id=>document.getElementById(id);
+const n=x=>Number.isFinite(Number(x))?Number(x):0;
+const cash=x=>'৳ '+Math.round(n(x)).toLocaleString('en-BD');
+const rate=(a,b)=>b?Math.round(a/b*100):null;
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Use the store's Bangladesh calendar, regardless of which country admin is in.
+const day=d=>new Date(d).toLocaleDateString('en-CA',{timeZone:'Asia/Dhaka'});
+function dateKey(d){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dhaka',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d);return ['year','month','day'].map(k=>parts.find(p=>p.type===k).value).join('-')}
+function calculate(orders,days,now=new Date()){
+ const anchor=new Date(now.getTime());const finalKey=dateKey(anchor);const start=new Date(anchor.getTime()-(days-1)*86400000),prevStart=new Date(start.getTime()-days*86400000);const startKey=dateKey(start),previousKey=dateKey(prevStart);
+ const rows=orders.filter(o=>!isNaN(Date.parse(o.created_at))&&Date.parse(o.created_at)<=anchor.getTime());
+ const current=rows.filter(o=>{const k=dateKey(new Date(o.created_at));return k>=startKey&&k<=finalKey});const previous=rows.filter(o=>{const k=dateKey(new Date(o.created_at));return k>=previousKey&&k<startKey});
+ const total=list=>list.filter(o=>o.status!=='cancelled').reduce((a,o)=>a+n(o.total),0);
+ const revenue=total(current), prev=total(previous), delta=prev?(revenue-prev)/prev*100:null;
+ const delivered=current.filter(o=>o.status==='delivered'),cancelled=current.filter(o=>o.status==='cancelled'),open=current.filter(o=>['pending','confirmed','processing','shipped'].includes(o.status));
+ const payment={};current.filter(o=>o.status!=='cancelled').forEach(o=>{const key=({cod:'Cash on Delivery',cash_on_delivery:'Cash on Delivery',bkash:'bKash',nagad:'Nagad',bkash_delivery_cod:'bKash delivery + COD'})[o.payment_method]||'Other / unspecified';const v=payment[key]??={count:0,value:0};v.count++;v.value+=n(o.total)});
+ const products={};current.filter(o=>o.status!=='cancelled').forEach(o=>(o.order_items||[]).forEach(i=>{const label=String(i.product_name||'Unknown product');const v=products[label]??={units:0,value:0};v.units+=n(i.quantity);v.value+=n(i.line_total)}));
+ const trend=[];for(let i=days-1;i>=0;i--){const k=dateKey(new Date(anchor.getTime()-i*86400000));const os=current.filter(o=>dateKey(new Date(o.created_at))===k);trend.push({day:k,orders:os.length,delivered:os.filter(o=>o.status==='delivered').length,cancelled:os.filter(o=>o.status==='cancelled').length,value:total(os)})}
+ return {days,startKey,finalKey,revenue,prev,delta,orders:current.length,delivered:delivered.length,cancelled:cancelled.length,open:open.length,deliveryRate:rate(delivered.length,delivered.length+cancelled.length),cancelRate:rate(cancelled.length,current.length),payment,products,trend};
+}
+function exportReport(s){const csv=['Date,Orders,Delivered,Cancelled,Non-cancelled order value (BDT)',...s.trend.map(x=>[x.day,x.orders,x.delivered,x.cancelled,x.value].join(','))].join('\r\n');const href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=href;a.download='outfit-reload-sales-'+s.startKey+'-to-'+s.finalKey+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),1000)}
+function render(orders,days){const host=$('premiumAnalytics');if(!host)return;const s=calculate(orders,days);const delta=s.delta===null?'No prior-period baseline':(s.delta>=0?'+':'')+s.delta.toFixed(1)+'% vs previous period';const pct=v=>v===null?'—':v+'%';
+ host.hidden=false;host.innerHTML='<div class="or-insight-heading"><div><h3>Performance comparison</h3><p>'+esc(s.startKey)+' – '+esc(s.finalKey)+' · Bangladesh time</p></div><button class="btn btn-light" type="button" id="premiumExport">EXPORT DAILY CSV</button></div><div class="or-insight-kpis"><article><span>Order value change</span><strong class="'+(s.delta===null?'':s.delta>=0?'positive':'negative')+'">'+esc(delta)+'</strong><small>'+cash(s.revenue)+' vs '+cash(s.prev)+'</small></article><article><span>Completed orders</span><strong>'+s.delivered+'</strong><small>'+pct(s.deliveryRate)+' of resolved orders</small></article><article><span>Cancellation share</span><strong>'+pct(s.cancelRate)+'</strong><small>'+s.cancelled+' cancelled / '+s.orders+' orders</small></article><article><span>Open orders</span><strong>'+s.open+'</strong><small>Pending, confirmed, preparing, shipped</small></article></div><div class="or-insight-details"><section><h4>Order value by payment method</h4><div class="or-insight-list">'+(Object.entries(s.payment).sort((a,b)=>b[1].value-a[1].value).map(([k,v])=>'<div><span>'+esc(k)+'<small>'+v.count+' orders</small></span><b>'+cash(v.value)+'</b></div>').join('')||'<p>No orders in this period.</p>')+'</div></section><section><h4>Top products by order-item value</h4><div class="or-insight-list">'+(Object.entries(s.products).sort((a,b)=>b[1].value-a[1].value).slice(0,5).map(([k,v])=>'<div><span>'+esc(k)+'<small>'+v.units+' units</small></span><b>'+cash(v.value)+'</b></div>').join('')||'<p>No order items in this period.</p>')+'</div></section></div><p class="helper">Order values are not verified cash receipts or profit. Product costs, refunds and expenses are not present in this dataset. Export contains daily aggregates only, not customer information.</p>';host.querySelector('#premiumExport').onclick=()=>exportReport(s);
+}
+window.ORAdminPremium={render,calculate};
+})();

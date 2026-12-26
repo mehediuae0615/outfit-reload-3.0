@@ -85,7 +85,7 @@
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-<script src="promotion-popup.js?v=20261226-quiet" defer></script><link rel="stylesheet" href="storefront-theme.css?v=20261226-shop"><script src="storefront-load.js?v=20261225-firstpaint"></script></head>
+<script src="promotion-popup.js?v=20261226-quiet" defer></script><link rel="stylesheet" href="storefront-theme.css?v=20261226-shop"><script src="storefront-load.js?v=20261225-firstpaint"></script><link rel="manifest" href="manifest.webmanifest?v=20261226-1"><link rel="apple-touch-icon" href="app-icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="stylesheet" href="premium-experience.css?v=20261226-premium2"></head>
 <body data-or-shop-nav>
   <header class="top">
     <a class="brand" href="./">OUTFIT RELOAD 3.0</a>
@@ -129,6 +129,7 @@
       </div>
     </article>
     <section id="productExtras" class="product-extras" hidden>
+      <section id="orCompleteLook" class="or-complete-look" hidden></section>
       <div class="standalone-review-panel">
         <p class="eyebrow">CUSTOMER VOICE</p><h2>Verified customer reviews</h2>
         <div id="productReviewSummary" class="product-review-summary"></div>
@@ -150,6 +151,7 @@
 
   
 <script src="shop-features.js?v=20261226-bilingual"></script>
+<script src="premium-experience.js?v=20261226-premium2"></script>
 <script>
   const BASE_URL="https://mehediuae0615.github.io/outfit-reload-3.0/";
   const $=id=>document.getElementById(id);
@@ -289,7 +291,7 @@
     setMeta('meta[name="twitter:image"]',image);
     setCanonical(url);
     $('category').textContent=category;$('name').textContent=name;$('price').textContent=money(amount);
-    $('description').textContent=description;renderGallery(p,name);
+    $('description').textContent=description;renderGallery(p,name);window.ORPremium?.zoomGallery(p,$('productImage'),$('productGallery').closest('.or-product-gallery'));
     $('material').innerHTML=p.material?'<strong>Material:</strong> '+plain(p.material):'';
     const attributeLabels={fit:'Fit',sleeve_type:'Sleeve Type',collar_type:'Collar Type',waist_type:'Waist Type',length:'Length',shoe_type:'Shoe Type',sole_type:'Sole Type',closure:'Closure',dial_size:'Dial Size',strap_type:'Strap Type',display:'Display',style:'Style',neck_type:'Neck Type',wash:'Wash',frame_shape:'Frame Shape',lens_type:'Lens Type',frame_material:'Frame Material',volume:'Volume',fragrance_type:'Fragrance Type',scent:'Scent'};const attrs=p.attributes||{};$('attributes').innerHTML=Object.entries(attrs).filter(([k,v])=>v).map(([k,v])=>'<p><strong>'+plain(attributeLabels[k]||k)+':</strong> '+plain(v)+'</p>').join('');
     const sizes=toList(p.sizes),colors=toList(p.colors);
@@ -355,7 +357,7 @@
     const key=[productData.id,chosenSize==='One Size'?'':chosenSize,chosenColor==='Default'?'':chosenColor].join('|');
     const found=cart.find(x=>x.key===key);
     if(found){if(Number(found.qty)+qty>stock){$('buyMessage').textContent='The bag would exceed available stock.';return;}found.qty=Number(found.qty)+qty;}
-    else cart.push({key,id:productData.id,name:productData.name,price,regularPrice:Number(productData.price),salePrice:price<Number(productData.price)?price:null,size:chosenSize==='One Size'?'':chosenSize,color:chosenColor==='Default'?'':chosenColor,qty});
+    else cart.push({key,id:productData.id,name:productData.name,image:imageFor(productData),price,regularPrice:Number(productData.price),salePrice:price<Number(productData.price)?price:null,size:chosenSize==='One Size'?'':chosenSize,color:chosenColor==='Default'?'':chosenColor,qty});
     try{
       if(mode==='buy'){cart.forEach(item=>item.selected=item.key===key);sessionStorage.setItem('or_cart',JSON.stringify(cart));window.location.href=BASE_URL+'?openCheckout=1';}
       else{const item=cart.find(x=>x.key===key);if(item)item.selected=true;sessionStorage.setItem('or_cart',JSON.stringify(cart));try{sessionStorage.setItem('or_added_to_bag','1')}catch{}window.location.href=BASE_URL+'?openBag=1';}
@@ -364,8 +366,9 @@
   }
   async function loadStandaloneReviews(client,productId){
     const host=$('productReviews'),summary=$('productReviewSummary');
-    const {data,error}=await client.from('product_reviews').select('customer_name,rating,review_text,created_at,verified_purchase').eq('product_id',productId).eq('is_approved',true).eq('verified_purchase',true).order('created_at',{ascending:false}).limit(20);
+    const {data,error}=await client.from('product_reviews').select('customer_name,rating,review_text,created_at,verified_purchase,image_url').eq('product_id',productId).eq('is_approved',true).eq('verified_purchase',true).order('created_at',{ascending:false}).limit(20);
     if(error){host.innerHTML='<p class="muted">Reviews are temporarily unavailable.</p>';return;}
+    if(window.ORPremium){window.ORPremium.reviewPanel(host,summary,data||[]);return;}
     const rows=data||[],avg=rows.length?rows.reduce((n,r)=>n+Number(r.rating||0),0)/rows.length:0;
     summary.innerHTML=rows.length?`<strong>${avg.toFixed(1)} / 5</strong><span class="review-stars">${'★'.repeat(Math.round(avg))}${'☆'.repeat(5-Math.round(avg))}</span><small>${rows.length} approved review${rows.length===1?'':'s'}</small>`:'<small>No approved ratings yet.</small>';
     host.innerHTML=rows.map(r=>`<article class="product-review-card"><div class="review-stars">${'★'.repeat(r.rating)}${'☆'.repeat(5-r.rating)}</div><p>${esc(r.review_text)}</p><small>${esc(r.customer_name)} · ${new Date(r.created_at).toLocaleDateString()} ${r.verified_purchase?'<span class="verified-review">✓ Verified buyer</span>':''}</small></article>`).join('')||'<p class="muted">No approved reviews yet. Be the first verified buyer.</p>';
@@ -383,11 +386,11 @@
     panel.hidden=false;
   }
   function bindStandaloneReviewForm(client,productId){
-    const form=$('reviewForm');if(!form||form.dataset.bound)return;form.dataset.bound='1';
+    const form=$('reviewForm');if(!form||form.dataset.bound)return;form.dataset.bound='1';window.ORPremium?.attachReviewPhoto(form);
     form.addEventListener('submit',async e=>{
       e.preventDefault();const v=Object.fromEntries(new FormData(form).entries()),button=form.querySelector('button[type="submit"]'),msg=$('reviewMessage');
       msg.textContent='Verifying your delivered order…';button.disabled=true;button.textContent='VERIFYING…';
-      try{const {data,error}=await client.rpc('submit_verified_product_review',{p_order_number:String(v.order_number||'').trim(),p_phone:String(v.phone||'').trim(),p_product_id:productId,p_rating:Number(v.rating),p_review_text:String(v.review_text||'').trim()});if(error)throw error;const r=Array.isArray(data)?data[0]:data;form.reset();msg.textContent=r?.message||'Thank you! Your verified review has been sent for admin approval.';await loadStandaloneReviews(client,productId);}catch(err){msg.textContent=err.message||'Could not submit your review.';}finally{button.disabled=false;button.textContent='SUBMIT REVIEW';}
+      try{const args={p_order_number:String(v.order_number||'').trim(),p_phone:String(v.phone||'').trim(),p_product_id:productId,p_rating:Number(v.rating),p_review_text:String(v.review_text||'').trim()};const {data,error}=await (window.ORPremium?window.ORPremium.submitReview(client,args,form):client.rpc('submit_verified_product_review',args));if(error)throw error;const r=Array.isArray(data)?data[0]:data;form.reset();msg.textContent=r?.message||'Thank you! Your verified review has been sent for admin approval.';await loadStandaloneReviews(client,productId);}catch(err){msg.textContent=err.message||'Could not submit your review.';}finally{button.disabled=false;button.textContent='SUBMIT REVIEW';}
     });
   }
   async function init(){
@@ -408,7 +411,7 @@
       }
       const variantResult=await client.from('product_variants').select('size,color,stock').eq('product_id',p.id);
       variants=variantResult.error?[]:(variantResult.data||[]);
-      showProduct(p);renderChoices();$('productExtras').hidden=false;await Promise.all([loadStandaloneReviews(client,p.id),loadStandaloneRecommendations(client,p)]);bindStandaloneReviewForm(client,p.id);
+      showProduct(p);renderChoices();window.ORPremium?.fitGuide($('orProductSizeGuide'),p,variants,$('buySizes'));$('productExtras').hidden=false;window.ORPremium?.loadLook($('orCompleteLook'),p,client);window.ORPremium?.loadDeliveryInfo(document.querySelector('.buy-panel'),client);await Promise.all([loadStandaloneReviews(client,p.id),loadStandaloneRecommendations(client,p)]);bindStandaloneReviewForm(client,p.id);
     }catch(err){
       console.error('Product page error:',err);
       setRobots('noindex, follow');
@@ -423,7 +426,7 @@
 
 <script src="homepage-motion.js?v=20261225-premium" defer></script>
 <script src="site-branding.js?v=20261225-firstpaint" defer></script>
-<script src="language.js?v=20261226-bilingual"></script>
+<script src="language.js?v=20261226-premium2"></script>
   <nav class="mobile-bottom-nav" aria-label="Quick navigation">
     <a class="mobile-nav-item" href="index.html" aria-label="Home"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/></svg></span><span>HOME</span></a>
     <a class="mobile-nav-item" href="index.html?openBag=1" id="mobileCartButton" aria-label="Open cart"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M3.8 4.5h2.1l1.8 10.2a2 2 0 0 0 2 1.7h7.5a2 2 0 0 0 1.9-1.5l1.5-6.8H7"/><circle cx="10" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/></svg></span><span>CART</span></a>

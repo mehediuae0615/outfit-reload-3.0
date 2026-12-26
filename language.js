@@ -517,6 +517,13 @@
   "/ WARDROBE BASICS": "/ পোশাকের মৌলিক বিষয়"
 });
   const ATTRS=['placeholder','title','aria-label','alt'];
+  Object.assign(BN,{
+    'No approved reviews yet. Be the first verified buyer to review this product.':'এখনো অনুমোদিত রিভিউ নেই। প্রথম যাচাইকৃত ক্রেতা হিসেবে রিভিউ দিন।',
+    'ORDER UPDATES':'অর্ডারের আপডেট',
+    'Be the first to share your experience with Outfit Reload.':'Outfit Reload-এর সঙ্গে আপনার অভিজ্ঞতা সবার আগে জানান।',
+    'Usual size':'সাধারণ সাইজ',
+    'Filter by rating':'রেটিং অনুযায়ী দেখুন'
+  });
   const KEY_UI='or_language', skip='[data-or-no-translate],script,style,code,textarea,noscript';
   const norm=s=>String(s??'').replace(/\s+/g,' ').trim().toLocaleLowerCase('en');
   const dict=new Map(Object.entries(BN).map(([k,v])=>[norm(k),v.trim()]));
