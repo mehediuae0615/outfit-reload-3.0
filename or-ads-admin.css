@@ -1,0 +1,21 @@
+#advertisingPanel .or-ad-summary{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px;margin:18px 0;background:#f7f3ed;border:1px solid #e6d9cd;border-radius:12px;flex-wrap:wrap}
+#advertisingPanel .or-ad-check{display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.5;font-weight:600;text-transform:none;letter-spacing:0}
+#advertisingPanel .or-ad-check input{width:20px;height:20px;min-width:20px;accent-color:#a55e32;margin:0}
+#advertisingPanel .or-ad-admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin:20px 0}
+#advertisingPanel .or-ad-admin-card{padding:15px;border:1px solid #e6ddd4;background:#fff;border-radius:12px;min-width:0;display:grid;gap:12px}
+#advertisingPanel .or-ad-card-heading,#advertisingPanel .or-ad-card-foot{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#advertisingPanel .or-ad-card-heading h3{font-size:15px;margin:0 0 5px}
+#advertisingPanel .or-ad-card-heading p{margin:0;font-size:12px}
+#advertisingPanel .or-ad-layout-preview{display:grid;gap:6px;padding:9px;background:#f8f5f2;border-radius:7px;font-size:11px;text-align:center}
+#advertisingPanel .or-ad-preview-content{padding:8px;background:#ebe5df;color:#635549;border-radius:4px}
+#advertisingPanel .or-ad-preview-slot{padding:8px;border:1px dashed #ba815a;border-radius:4px;color:#97582c;font-weight:700;letter-spacing:.06em}
+#advertisingPanel .or-ad-code{display:block;width:100%;box-sizing:border-box;font:12px/1.6 ui-monospace,monospace;resize:vertical;min-height:90px;margin-top:6px}
+#advertisingPanel .or-ad-admin-type{font-size:12px;font-weight:600;color:#2f704a;overflow-wrap:anywhere}
+#advertisingPanel .or-ad-admin-type.invalid{color:#a33a2a}
+#advertisingPanel .or-ad-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px}
+#advertisingPanel .or-ad-toolbar .btn{flex:1;min-width:150px}
+#advertisingPanel .or-ad-stop{border:1px solid #bd5946;color:#9a3227;background:#fff}
+#advertisingPanel .or-ad-note{font-size:13px;line-height:1.65;margin:12px 0;color:#705a47}
+#advertisingPanel .or-ad-note a{color:#7f4727;text-decoration:underline}
+#advertisingPanel #orAdsStatus{min-height:24px;margin-top:14px}
+@media(max-width:760px){#advertisingPanel .or-ad-admin-grid{grid-template-columns:1fr}#advertisingPanel .or-ad-toolbar{display:grid;grid-template-columns:1fr}#advertisingPanel .or-ad-toolbar .btn{width:100%}}

@@ -39,7 +39,7 @@ function applyStaffNavigation(){
  }
  document.querySelectorAll('.sidebar a.side-link[href^="#"]').forEach(a=>{const id=a.getAttribute('href').slice(1);if(id==='overview'){a.hidden=false;return}const allowed=links[id]||[];a.hidden=!allowed.some(p=>adminCan(p));});
  Object.entries(links).forEach(([id,perms])=>{const section=$(id);if(section)section.hidden=!perms.some(p=>adminCan(p));});
- ['visitorDashboard','bulkSale','maintenance','pushNotifications','purchaseNotifications','siteBranding','settings'].forEach(id=>{const el=$(id);if(el)el.hidden=true});
+ ['visitorDashboard','bulkSale','maintenance','pushNotifications','purchaseNotifications','siteBranding','settings','advertisingPanel'].forEach(id=>{const el=$(id);if(el)el.hidden=true});
 }
 async function checkSession(){
  const {data:{session}}=await sb.auth.getSession();
@@ -51,6 +51,7 @@ async function checkSession(){
  applyStaffNavigation();
  login.hidden=true;app.hidden=false;$('adminEmail').textContent=admin.email||session.user.email;window.AdminWorkspace?.refresh(currentAdminRole,currentAdminPermissions);
  if(currentAdminRole==='owner'){
+  window.ORAdsAdmin?.load(sb);
   await loadProducts();await loadInventory();await loadAnalyticsInventory();await loadVisitorStats();await loadAnnouncement();await loadMaintenanceSettings();await loadPurchaseNotificationSettings();await loadHomepageSlides();await loadHomepageDisplaySettings();await loadPromoPopup();await loadBulkSaleStatus();await loadOrders();await loadWebsiteContent();await loadBkashSettings();await loadCheckoutPaymentOptions();await loadFreeDeliverySettings();await loadCoupons();await loadReviews();await loadCustomers();await loadLoyaltyOverview();await loadPushSettings();await loadPushStatus();await loadEmailMarketingSettings();await loadStaffAccounts();await loadAiPermissions();
  }else{
   if(adminCan('view_orders'))await loadOrders();

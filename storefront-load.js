@@ -36,6 +36,7 @@
     const keys = ['site_branding', 'announcement', 'announcement_enabled'];
     if (page === 'index') keys.push('homepage_slides', 'homepage_slider_options', 'homepage_categories');
     if (needsCMS) keys.push('cms_global', 'cms_page_' + page);
+    if (script?.hasAttribute('data-ads')) keys.push('advertising_v1');
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     let query = client.from('store_settings').select('key,value').in('key', keys);
     if (controller && typeof query.abortSignal === 'function') query = query.abortSignal(controller.signal);
