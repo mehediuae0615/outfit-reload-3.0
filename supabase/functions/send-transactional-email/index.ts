@@ -42,7 +42,7 @@ type OrderNotice = {
   items: OrderItem[];
 };
 
-const storeUrl = 'https://mehediuae0615.github.io/outfit-reload-3.0/';
+const storeUrl = 'https://outfit-reload-3-0.netlify.app/';
 const trackingUrl = storeUrl + 'index.html#track-order';
 const contactUrl = storeUrl + 'contact.html';
 const orderStages = [
@@ -416,7 +416,7 @@ Deno.serve(async req => {
 <tr><td style="padding:34px 32px 12px"><div style="font-size:10px;letter-spacing:2.4px;color:#a87955;font-weight:700;margin-bottom:13px">ACCOUNT UPDATE</div>
 <h1 style="font-size:29px;line-height:1.25;margin:0;color:#211f20;font-weight:750">${safeHeading}</h1>
 <div style="margin-top:22px;color:#625a54;font-size:15px;line-height:1.75"><p style="margin:0 0 12px">${esc(message)}</p></div></td></tr>
-<tr><td style="padding:26px 32px 32px;color:#766b62;font-size:13px;line-height:1.7">Thank you for being part of our community.${type === 'welcome' ? '<p style="margin:22px 0 0"><a href="https://mehediuae0615.github.io/outfit-reload-3.0/account.html" style="display:inline-block;background:#211f20;color:#fff;text-decoration:none;padding:13px 22px;border-radius:6px;font-size:12px;font-weight:700;letter-spacing:1px">VISIT MY ACCOUNT</a></p>' : ''}</td></tr>
+<tr><td style="padding:26px 32px 32px;color:#766b62;font-size:13px;line-height:1.7">Thank you for being part of our community.${type === 'welcome' ? '<p style="margin:22px 0 0"><a href="https://outfit-reload-3-0.netlify.app/account.html" style="display:inline-block;background:#211f20;color:#fff;text-decoration:none;padding:13px 22px;border-radius:6px;font-size:12px;font-weight:700;letter-spacing:1px">VISIT MY ACCOUNT</a></p>' : ''}</td></tr>
 <tr><td style="padding:21px 28px;background:#f8f6f3;border-top:1px solid #eee8e2;text-align:center;color:#897f76;font-size:11px;line-height:1.7"><strong style="color:#514840;letter-spacing:1px">${safeBrandName.toUpperCase()}</strong><br>This is an account or order service email. It is not a marketing subscription.<br>© ${new Date().getFullYear()} ${safeBrandName}. All rights reserved.</td></tr>
 </table><div style="padding:15px 8px;color:#a0978f;text-align:center;font-size:10px;line-height:1.5">You received this message because of an account or order activity.</div>
 </td></tr></table></body></html>`;
