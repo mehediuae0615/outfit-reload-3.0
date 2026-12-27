@@ -118,7 +118,7 @@
     syncLink();
     backup.replaceChildren(new Option('Select existing product photo',''));
     try{
-      const {data,error}=await client.from('products').select('id,name,image,image_urls').limit(100);
+      const {data,error}=await client.from('products').select('id,name,image_urls').limit(100);
       if(error)throw error;
       backupOptions=(data||[]).map(p=>({id:String(p.id),name:p.name,url:getPhoto(p)})).filter(p=>p.url);
       backupOptions.forEach(p=>backup.append(new Option(p.name,p.id)));
