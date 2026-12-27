@@ -33,7 +33,7 @@
     }
     if (expired) throw new Error('Display settings timed out');
     const client = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
-    const keys = ['site_branding', 'announcement', 'announcement_enabled'];
+    const keys = ['site_branding', 'announcement', 'announcement_enabled', 'phone_media_routing_v1'];
     if (page === 'index') keys.push('homepage_slides', 'homepage_slider_options', 'homepage_categories');
     if (needsCMS) keys.push('cms_global', 'cms_page_' + page);
     if (script?.hasAttribute('data-ads')) keys.push('advertising_v1');
@@ -62,6 +62,81 @@
     return settingsPromise;
   };
   window.ORStoreDisplay = {get, release};
+
+  // Verified public catalog images only; originals remain the default and the fallback.
+  (() => {
+    const FIXED='https://outfit-reload-media.myg4183.workers.dev';
+    const CLOUD='https://hhvpajotquhhatrraamx.supabase.co/storage/v1/object/public/product-images/';
+    const SEL='.product-photo img, #productGallery img, #detailImage, .detail-thumb img, .related-photo img';
+    const states=new WeakMap(), routes=new Map();
+    let active=false;
+    function pathFor(raw) {
+      if(typeof raw!=='string'||!raw.startsWith(CLOUD))return '';
+      const rel=raw.slice(CLOUD.length);
+      if(!/^[A-Za-z0-9_/-]+\.(?:webp|jpg|jpeg|png|avif|gif)$/i.test(rel)||rel.split('/').some(p=>!p||p.startsWith('.')))return '';
+      return FIXED+'/media/catalog/'+rel;
+    }
+    const clear=(img,state)=>{if(state?.timer)clearTimeout(state.timer);if(state)state.timer=null;visibility?.unobserve(img);};
+    function fallback(img,state) {
+      if(states.get(img)!==state||img.getAttribute('src')!==state.phone)return;
+      clear(img,state);state.failed=true;img.setAttribute('data-or-media-source','cloud-fallback');img.src=state.original;
+    }
+    function startTimeout(img,state) {
+      if(!state||state.failed||state.timer||img.getAttribute('src')!==state.phone)return;
+      if(img.complete&&img.naturalWidth>0){clear(img,state);return;}
+      state.timer=setTimeout(()=>{if(!img.complete||!img.naturalWidth)fallback(img,state);},2400);
+    }
+    const visibility=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+      for(const entry of entries)if(entry.isIntersecting){const img=entry.target;startTimeout(img,states.get(img));visibility.unobserve(img);}
+    },{rootMargin:'160px'}):null;
+    function consider(img) {
+      if(!active||!(img instanceof HTMLImageElement)||!img.matches(SEL)||img.srcset||img.closest('picture'))return;
+      const raw=img.getAttribute('src'),old=states.get(img);
+      if(old && (raw===old.phone || (old.failed&&raw===old.original)))return;
+      if(old){clear(img,old);states.delete(img);}
+      if(!routes.has(raw))return;
+      if(img.complete&&img.naturalWidth>0)return;
+      const state={original:raw,phone:routes.get(raw),failed:false,timer:null};
+      states.set(img,state);
+      img.setAttribute('data-or-media-source','phone');
+      img.referrerPolicy='no-referrer';
+      img.src=state.phone;
+      if(visibility)visibility.observe(img);else startTimeout(img,state);
+    }
+    function scan(node){
+      if(!(node instanceof Element))return;
+      if(node instanceof HTMLImageElement)consider(node);
+      node.querySelectorAll(SEL).forEach(consider);
+    }
+    document.addEventListener('error',event=>{const img=event.target,state=states.get(img);if(state)fallback(img,state);},true);
+    document.addEventListener('load',event=>{
+      const img=event.target,state=states.get(img);
+      if(state&&img.getAttribute('src')===state.phone&&img.naturalWidth>0)clear(img,state);
+    },true);
+    async function init() {
+      try{
+        const settings=await get(),cfg=JSON.parse(settings.phone_media_routing_v1||'{}');
+        if(cfg.enabled!==true||!Array.isArray(cfg.urls))return;
+        for(const u of cfg.urls.slice(0,400)){const p=pathFor(u);if(p)routes.set(u,p);}
+        if(!routes.size)return;
+        const c=new AbortController(),timer=setTimeout(()=>c.abort(),1800);
+        let resp;try{resp=await fetch(FIXED+'/health',{cache:'no-store',signal:c.signal});}finally{clearTimeout(timer);}
+        if(!resp.ok)return;const d=await resp.json();
+        if(d.service!=='Outfit Reload Media'||d.status!=='online')return;
+        active=true;
+        const observer=new MutationObserver(records=>{
+          for(const r of records){
+            if(r.type==='attributes')consider(r.target);
+            else r.addedNodes.forEach(scan);
+          }
+        });
+        observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['src']});
+        scan(document.documentElement);
+      }catch{/* Cloud-only remains the default. */}
+    }
+    init();
+  })();
+
 
   function clearAnnouncement(el) {
     el.hidden = true;
