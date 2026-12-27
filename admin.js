@@ -707,6 +707,18 @@ async function loadVisitorStats(){
  set('visitorMonth',data.month);set('visitorLast7',data.last7);set('visitorLast30',data.last30);
  set('visitorTodayGithub',data.today_github);set('visitorTodayBlogger',data.today_blogger);
  set('visitorMonthGithub',data.month_github);set('visitorMonthBlogger',data.month_blogger);
+ // Keep legacy site rows and include the main Netlify storefront in the same analytics cards.
+ function addNetlifyRow(anchor,id,value){
+  const existing=$(id);if(existing){set(id,value);return;}
+  const base=$(anchor)?.closest('.analytics-list-row');if(!base)return;
+  const row=document.createElement('div');row.className='analytics-list-row';
+  const label=document.createElement('span');label.textContent='Netlify Store';
+  const count=document.createElement('b');count.id=id;
+  row.append(label,count);base.parentElement.prepend(row);set(id,value);
+ }
+ addNetlifyRow('visitorTodayGithub','visitorTodayNetlify',data.today_netlify);
+ addNetlifyRow('visitorMonthGithub','visitorMonthNetlify',data.month_netlify);
+
  const chart=$('visitorDailyChart');
  if(chart){
   const rows=Array.isArray(data.daily)?data.daily:[];
@@ -717,7 +729,7 @@ async function loadVisitorStats(){
    return `<div class="analytics-bar-col"><span class="analytics-bar-value">${value||''}</span><div class="analytics-bar" title="${x.date}: ${value} visitors" style="height:${Math.max(2,value/max*72)}%"></div><span class="analytics-bar-label">${day}</span></div>`;
   }).join('');
  }
- if(message)message.textContent='Updated just now · GitHub + Blogger · Visitor dates use Bangladesh time.';
+ if(message)message.textContent='Updated just now · Netlify + GitHub + Blogger · Visitor dates use Bangladesh time.';
 }
 $('refreshVisitorStats')?.addEventListener('click',loadVisitorStats);
 
