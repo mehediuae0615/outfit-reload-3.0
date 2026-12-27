@@ -203,9 +203,151 @@ async function loadCheckoutDeliverySettings(){
  if(window.OUTFIT_RELOAD_SETTINGS)return;
  try{const {data,error}=await supabaseClient.from('store_settings').select('value').eq('key','cms_global').maybeSingle();if(error)throw error;const cfg=JSON.parse(data?.value||'{}');window.OUTFIT_RELOAD_SETTINGS={...cfg,deliveryInside:Number(cfg.deliveryInside??80),deliveryOutside:Number(cfg.deliveryOutside??130)};const area=$('deliveryArea');area.querySelector('[value=inside_dhaka]').textContent='Inside Dhaka · ৳'+window.OUTFIT_RELOAD_SETTINGS.deliveryInside.toLocaleString('en-BD');area.querySelector('[value=outside_dhaka]').textContent='Outside Dhaka · ৳'+window.OUTFIT_RELOAD_SETTINGS.deliveryOutside.toLocaleString('en-BD');}catch(err){console.warn('Delivery settings unavailable:',err);}
 }
-async function openCheckout(){if(!selectedCartItems().length)return;closeBag();$('checkoutForm').reset();appliedCoupon=null;if($('couponMessage'))$('couponMessage').textContent='';$('checkoutError').textContent='';if($('checkoutShippingError'))$('checkoutShippingError').textContent='';$('checkoutFormWrap').hidden=false;$('orderSuccess').hidden=true;$('checkoutModal').querySelector('.checkout-wizard').classList.remove('or-checkout-complete');$('checkoutTitle').textContent='Checkout';/* Always load the latest admin bKash setting before deciding which payment options to show. Direct Buy can reach checkout before the page's background settings request finishes. */await Promise.all([loadCheckoutDeliverySettings(),loadBkashDeliveryConfig()]);await loadCheckoutPaymentConfig();selectedPaymentMethod='cod';updateCheckoutTotals();setCheckoutStep(1);$('checkoutModal').classList.add('open');$('checkoutModal').setAttribute('aria-hidden','false');document.body.classList.add('no-scroll');$('checkoutModal').querySelector('.checkout-wizard').scrollTop=0;$('closeCheckout').focus({preventScroll:true})}
-function closeCheckout(){$('checkoutModal').classList.remove('open');$('checkoutModal').setAttribute('aria-hidden','true');document.body.classList.remove('no-scroll')}
+async function openCheckout(){if(orOrderSubmitting)return;if($('placeOrderButton'))$('placeOrderButton').disabled=false;if(!selectedCartItems().length)return;closeBag();$('checkoutForm').reset();appliedCoupon=null;if($('couponMessage'))$('couponMessage').textContent='';$('checkoutError').textContent='';if($('checkoutShippingError'))$('checkoutShippingError').textContent='';$('checkoutFormWrap').hidden=false;$('orderSuccess').hidden=true;$('checkoutModal').querySelector('.checkout-wizard').classList.remove('or-checkout-complete');delete $('checkoutTitle').dataset.orEn;delete $('checkoutTitle').dataset.orBn;$('checkoutTitle').textContent='Checkout';/* Always load the latest admin bKash setting before deciding which payment options to show. Direct Buy can reach checkout before the page's background settings request finishes. */await Promise.all([loadCheckoutDeliverySettings(),loadBkashDeliveryConfig()]);await loadCheckoutPaymentConfig();selectedPaymentMethod='cod';updateCheckoutTotals();setCheckoutStep(1);$('checkoutModal').classList.add('open');$('checkoutModal').setAttribute('aria-hidden','false');document.body.classList.add('no-scroll');$('checkoutModal').querySelector('.checkout-wizard').scrollTop=0;$('closeCheckout').focus({preventScroll:true})}
+function closeCheckout(){if(orOrderSubmitting)return;$('checkoutModal').classList.remove('open');$('checkoutModal').setAttribute('aria-hidden','true');document.body.classList.remove('no-scroll')}
 function updateCheckoutTotals(){const subtotal=selectedCartSubtotal(),discount=Number(appliedCoupon?.discount_amount||0),fee=checkoutDeliveryFee(subtotal,discount);updateFreeDeliveryMessage(subtotal,discount);$('checkoutSubtotal').textContent=money(subtotal);$('checkoutDelivery').textContent=money(fee);$('checkoutTotal').textContent=money(subtotal+fee-discount);$('couponDiscountRow').hidden=!appliedCoupon;$('checkoutDiscount').textContent='−'+money(appliedCoupon?.discount_amount||0);renderBkashCheckout();if(checkoutStep===3)renderCheckoutReview()}
+// Order receipt: only render after the database confirms the order. Shared by Home and Collections.
+const orReceiptLabel=(en,bn,tag='span')=>`<${tag} data-or-en="${escapeHtml(en)}" data-or-bn="${escapeHtml(bn)}">${escapeHtml(en)}</${tag}>`;
+const orReceiptIcons={
+ check:'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="m8 16 5 5 11-12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ copy:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
+ box:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5v8l-9 5-9-5V8l9-5Z"/><path d="m3 8 9 5 9-5M12 13v8M7.5 5.5l9 5"/></svg>',
+ truck:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h12v11H3zM15 10h3l3 3v4h-6"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg>',
+ arrow:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>'
+};
+const orReceiptCSS=`
+#checkoutModal .or-checkout-complete .or-checkout-header{background:#faf8f4;border-bottom:1px solid #e9e2d8}
+#checkoutModal #orderSuccess.or-receipt{--receipt-ink:#242a26;--receipt-muted:#686f68;--receipt-green:#28623f;--receipt-line:#e2e4dc;max-width:680px;margin:auto;padding:24px 25px 30px;text-align:left;color:var(--receipt-ink);font-family:'DM Sans',system-ui,sans-serif}
+#checkoutModal .or-receipt *{box-sizing:border-box}
+#checkoutModal .or-receipt svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none;display:block;flex:none}
+#checkoutModal .or-receipt-hero{position:relative;overflow:hidden;text-align:center;background:#ebf3e9;border:1px solid #dae7d7;border-radius:22px;padding:27px 15px 23px;color:#234a34;isolation:isolate}
+#checkoutModal .or-receipt-hero::before,#checkoutModal .or-receipt-hero::after{content:"";z-index:-1;position:absolute;width:220px;height:220px;border:1px solid #d4e4d3;border-radius:50%;right:-128px;top:-107px}
+#checkoutModal .or-receipt-hero::after{width:275px;height:275px;right:-157px;top:-134px}
+#checkoutModal .or-receipt-check{width:68px;height:68px;display:grid;place-items:center;border-radius:50%;margin:0 auto 15px;background:#28623f;color:#fff;box-shadow:0 0 0 7px #d8e9d6,0 6px 20px #28623f20;animation:orReceiptPop .48s cubic-bezier(.2,.85,.3,1.4) both}
+#checkoutModal .or-receipt-check svg{width:37px;height:37px}
+#checkoutModal .or-receipt-hero h2{font:750 clamp(24px,5vw,35px)/1.18 'DM Sans',system-ui,sans-serif;letter-spacing:-.8px;margin:6px 0 9px;color:#183a29}
+#checkoutModal .or-receipt-hero .or-receipt-status{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:#316947}
+#checkoutModal .or-receipt-status:before{content:"";width:7px;height:7px;border-radius:50%;background:#388254}
+#checkoutModal .or-receipt-hero p{max-width:430px;margin:0 auto;color:#47674f;font-size:13px;line-height:1.6}
+#checkoutModal .or-receipt-card{background:#fff;border:1px solid var(--receipt-line);border-radius:16px;margin-top:14px;padding:17px;box-shadow:0 3px 13px #302b2010}
+#checkoutModal .or-receipt-reference{display:flex;align-items:center;gap:12px;justify-content:space-between}
+#checkoutModal .or-receipt-label{font-size:12px;font-weight:650;color:var(--receipt-muted);margin:0 0 5px;display:block}
+#checkoutModal #successOrderNumber{font-size:clamp(18px,4.4vw,23px);font-weight:800;line-height:1.3;letter-spacing:.35px;color:var(--receipt-ink);display:block;overflow-wrap:anywhere;user-select:all}
+#checkoutModal .or-receipt-ref-main{min-width:0}
+#checkoutModal .or-receipt-copy{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #d9e3d7;background:#f5f8f3;color:#28623f;border-radius:10px;padding:0 12px;min-height:44px;font-weight:750;font-size:12px;cursor:pointer;white-space:nowrap}
+#checkoutModal .or-receipt-copy:focus-visible,#checkoutModal .or-receipt-actions button:focus-visible{outline:3px solid #c98a4c;outline-offset:3px}
+#checkoutModal .or-receipt-copy-status{font-size:12px;margin:8px 0 0;color:#28623f}
+#checkoutModal .or-receipt-copy-status:empty{display:none}
+#checkoutModal .or-receipt-heading{font:750 17px/1.35 'DM Sans',system-ui,sans-serif;margin:0 0 12px;color:var(--receipt-ink)}
+#checkoutModal .or-receipt-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:5px 0 2px;gap:0;text-align:center}
+#checkoutModal .or-receipt-step{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;font-size:11px;font-weight:650;color:#727a73}
+#checkoutModal .or-receipt-step:not(:last-child)::after{position:absolute;top:19px;left:calc(50% + 25px);width:calc(100% - 50px);border-top:1px dashed #cbd3c9;content:""}
+#checkoutModal .or-receipt-step-icon{width:39px;height:39px;background:#f3f5f1;border:1px solid #e0e5dc;color:#67766b;border-radius:12px;display:grid;place-items:center}
+#checkoutModal .or-receipt-step.active{color:#28623f;font-weight:800}
+#checkoutModal .or-receipt-step.active .or-receipt-step-icon{background:#28623f;border-color:#28623f;color:white}
+#checkoutModal .or-receipt-next-note{font-size:12px;line-height:1.55;color:var(--receipt-muted);margin:13px 0 0}
+#checkoutModal .or-receipt-items{display:grid;gap:0}
+#checkoutModal .or-receipt-item{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #edf0e9}
+#checkoutModal .or-receipt-item:first-child{border-top:0;padding-top:0}
+#checkoutModal .or-receipt-item:last-child{padding-bottom:0}
+#checkoutModal .or-receipt-photo{height:66px;width:56px;object-fit:cover;background:#f2f2ed;border-radius:8px;display:grid;place-items:center;color:#819081;overflow:hidden}
+#checkoutModal .or-receipt-photo svg{width:24px;height:24px}
+#checkoutModal .or-receipt-item strong{display:block;font-size:13px;font-weight:750;line-height:1.4;color:var(--receipt-ink);overflow-wrap:anywhere}
+#checkoutModal .or-receipt-item small{display:block;color:var(--receipt-muted);font-size:11px;line-height:1.35;margin-top:4px;overflow-wrap:anywhere}
+#checkoutModal .or-receipt-qty{color:#49594b;font-size:12px;font-weight:750;white-space:nowrap}
+#checkoutModal .or-receipt-payment{display:grid;gap:11px}
+#checkoutModal .or-receipt-pay-row{display:flex;gap:12px;align-items:center;justify-content:space-between}
+#checkoutModal .or-receipt-pay-row strong{font-size:13px;text-align:right;color:var(--receipt-ink);line-height:1.4}
+#checkoutModal .or-receipt-amount{padding-top:13px;border-top:1px solid #e6e9e1;display:flex;gap:10px;align-items:center;justify-content:space-between}
+#checkoutModal .or-receipt-amount strong{font-size:24px;font-weight:850;letter-spacing:-.6px;color:#234a34;white-space:nowrap}
+#checkoutModal .or-receipt-payment-note{margin:0;background:#f7f5ee;color:#69572e;border-radius:9px;padding:10px 12px;font-size:12px;line-height:1.5}
+#checkoutModal .or-receipt-actions{display:grid;gap:9px;margin-top:17px}
+#checkoutModal .or-receipt-actions .or-receipt-btn{border:0;border-radius:12px;padding:13px 16px;min-height:49px;display:flex;justify-content:center;align-items:center;gap:9px;width:100%;font:750 14px/1.3 'DM Sans',system-ui,sans-serif;cursor:pointer;text-decoration:none}
+#checkoutModal .or-receipt-actions .or-receipt-primary{background:#262b26;color:white}
+#checkoutModal .or-receipt-actions .or-receipt-primary:hover{background:#28623f}
+#checkoutModal .or-receipt-actions .or-receipt-secondary{background:white;color:#262b26;border:1px solid #d9ddd5}
+#checkoutModal .or-receipt-support{text-align:center;font-size:12px;color:var(--receipt-muted);padding:14px 0 0}
+#checkoutModal .or-receipt-support a{color:#28623f;font-weight:750;text-decoration:underline;text-underline-offset:3px}
+#checkoutModal .or-receipt-card,#checkoutModal .or-receipt-actions{animation:orReceiptRise .36s ease-out both}
+@keyframes orReceiptPop{0%{transform:scale(.72);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes orReceiptRise{0%{opacity:0;transform:translateY(7px)}100%{opacity:1;transform:translateY(0)}}
+@media(min-width:580px){#checkoutModal .or-receipt-actions{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){#checkoutModal #orderSuccess.or-receipt{padding:16px 15px max(25px,env(safe-area-inset-bottom));width:100%}#checkoutModal .or-receipt-card{padding:14px}#checkoutModal .or-receipt-hero{padding:22px 14px 19px}#checkoutModal .or-receipt-check{width:58px;height:58px}}
+html[lang=bn] #checkoutModal .or-receipt,html[lang=bn] #checkoutModal .or-receipt :is(h2,h3,button){font-family:'Noto Sans Bengali','Hind Siliguri','DM Sans',sans-serif;letter-spacing:0}
+@media(prefers-reduced-motion:reduce){#checkoutModal .or-receipt *{animation:none!important;transition:none!important}}
+`;
+function initOrderReceipt(){
+ const host=$('orderSuccess');if(!host||host.dataset.orReceiptReady)return;
+ const style=document.createElement('style');style.id='or-order-receipt-style';style.textContent=orReceiptCSS;document.head.append(style);
+ const l=orReceiptLabel,i=orReceiptIcons;
+ host.classList.add('or-receipt');
+ host.innerHTML=`
+ <section class="or-receipt-hero" aria-labelledby="orReceiptHeading">
+   <div class="or-receipt-check">${i.check}</div>
+   <div class="or-receipt-status">${l('Order received','অর্ডার গ্রহণ করা হয়েছে')}</div>
+   <h2 id="orReceiptHeading" tabindex="-1">${l('Thank you for your order!','আপনার অর্ডারের জন্য ধন্যবাদ!')}</h2>
+   <p>${l('We have received your order. Our team will review it and prepare it for delivery.','আমরা আপনার অর্ডার পেয়েছি। আমাদের টিম যাচাই করে ডেলিভারির জন্য প্রস্তুত করবে।')}</p>
+ </section>
+ <section class="or-receipt-card" aria-label="Order reference">
+   <div class="or-receipt-reference"><div class="or-receipt-ref-main"><p class="or-receipt-label">${l('Your order number','আপনার অর্ডার নম্বর')}</p><strong id="successOrderNumber" data-or-no-translate></strong></div><button id="orReceiptCopy" type="button" class="or-receipt-copy">${i.copy}${l('Copy','কপি করুন')}</button></div>
+   <p id="orReceiptCopyStatus" class="or-receipt-copy-status" aria-live="polite"></p>
+ </section>
+ <section class="or-receipt-card" aria-labelledby="orReceiptStepsHeading">
+   <h3 class="or-receipt-heading" id="orReceiptStepsHeading">${l('What happens next?','এরপর কী হবে?')}</h3>
+   <div class="or-receipt-steps" role="list">
+     <div class="or-receipt-step active" role="listitem" aria-current="step"><div class="or-receipt-step-icon">${i.check}</div>${l('Received','গৃহীত')}</div>
+     <div class="or-receipt-step" role="listitem"><div class="or-receipt-step-icon">${i.box}</div>${l('Processing','প্রস্তুত হচ্ছে')}</div>
+     <div class="or-receipt-step" role="listitem"><div class="or-receipt-step-icon">${i.truck}</div>${l('Delivery','ডেলিভারি')}</div>
+   </div>
+   <p class="or-receipt-next-note">${l('Track updates using your order number and the phone number used at checkout.','অর্ডার নম্বর ও চেকআউটে দেওয়া ফোন নম্বর দিয়ে আপডেট দেখুন।')}</p>
+ </section>
+ <section class="or-receipt-card" id="orReceiptItemsCard">
+   <h3 class="or-receipt-heading">${l('Your items','আপনার পণ্য')}</h3><div id="orReceiptItems" class="or-receipt-items"></div>
+ </section>
+ <section class="or-receipt-card or-receipt-payment" aria-label="Payment summary">
+   <div class="or-receipt-pay-row"><span class="or-receipt-label">${l('Payment method','পেমেন্ট পদ্ধতি')}</span><strong id="successPaymentMethod"></strong></div>
+   <div class="or-receipt-amount"><span>${l('Order total','অর্ডারের মোট মূল্য')}</span><strong id="successOrderTotal" data-or-no-translate></strong></div>
+   <p id="orReceiptPaymentNote" class="or-receipt-payment-note"></p>
+ </section>
+ <div class="or-receipt-actions"><button type="button" class="or-receipt-btn or-receipt-primary" id="trackSuccessOrder">${l('Track my order','আমার অর্ডার ট্র্যাক করুন')}${i.arrow}</button><button type="button" class="or-receipt-btn or-receipt-secondary" id="continueShopping">${l('Continue shopping','কেনাকাটা চালিয়ে যান')}</button></div>
+ <p class="or-receipt-support">${l('Need help?','সাহায্য লাগবে?')} <a href="contact.html">${l('Contact us','যোগাযোগ করুন')}</a></p>`;
+ host.dataset.orReceiptReady='1';
+ $('orReceiptCopy').addEventListener('click',async()=>{
+  const ref=$('successOrderNumber').textContent.trim();if(!ref)return;
+  const status=$('orReceiptCopyStatus');let ok=false;
+  try{await navigator.clipboard.writeText(ref);ok=true}catch(_){
+   try{const selection=window.getSelection(),range=document.createRange();range.selectNodeContents($('successOrderNumber'));selection.removeAllRanges();selection.addRange(range);ok=document.execCommand('copy');if(ok)selection.removeAllRanges()}catch(_){}
+  }
+  status.innerHTML=ok?l('Order number copied.','অর্ডার নম্বর কপি হয়েছে।'):l('Select the order number to copy it.','কপি করতে অর্ডার নম্বরটি নির্বাচন করুন।');
+  window.ORLanguage?.refresh();
+ });
+}
+function showOrderReceipt(result,items,method,needsPrepay){
+ initOrderReceipt();
+ const l=orReceiptLabel,host=$('orderSuccess'),panel=$('checkoutModal').querySelector('.checkout-wizard');
+ $('successOrderNumber').textContent=String(result.order_number);
+ const amount=Number(result.order_total);$('successOrderTotal').textContent=result.order_total!=null&&Number.isFinite(amount)?money(amount):'—';
+ const payment=method==='bkash'?l('bKash','বিকাশ'):method==='nagad'?l('Nagad','নগদ'):needsPrepay?l('Cash on delivery + bKash delivery fee','ক্যাশ অন ডেলিভারি + বিকাশে ডেলিভারি চার্জ'):l('Cash on delivery','ক্যাশ অন ডেলিভারি');
+ $('successPaymentMethod').innerHTML=payment;
+ $('orReceiptPaymentNote').innerHTML=needsPrepay?l('Payment details received. Our team will verify the transaction before confirming payment.','পেমেন্টের তথ্য পাওয়া গেছে। আমাদের টিম লেনদেন যাচাই করে পেমেন্ট নিশ্চিত করবে।'):l('Pay when your order is delivered.','অর্ডার হাতে পেয়ে মূল্য পরিশোধ করুন।');
+ $('orReceiptCopyStatus').textContent='';
+ const list=$('orReceiptItems');list.replaceChildren();
+ for(const item of items){
+  const row=document.createElement('div');row.className='or-receipt-item';
+  let photo=document.createElement('div');photo.className='or-receipt-photo';photo.innerHTML=orReceiptIcons.box;
+  if(item.image){try{const url=new URL(item.image,location.href);if(['https:','http:'].includes(url.protocol)){const img=document.createElement('img');img.className='or-receipt-photo';img.alt='';img.loading='lazy';img.src=url.href;img.addEventListener('error',()=>img.replaceWith(photo),{once:true});row.append(img)}else row.append(photo)}catch(_){row.append(photo)}}else row.append(photo);
+  const info=document.createElement('div'),title=document.createElement('strong'),variant=document.createElement('small');
+  title.dataset.orNoTranslate='1';title.textContent=item.name||'Product';variant.dataset.orNoTranslate='1';variant.textContent=[item.size,item.color].filter(Boolean).join(' · ');info.append(title);if(variant.textContent)info.append(variant);
+  const qty=document.createElement('span');qty.className='or-receipt-qty';qty.dataset.orNoTranslate='1';qty.textContent='× '+item.qty;row.append(info,qty);list.append(row);
+ }
+ $('orReceiptItemsCard').hidden=!items.length;
+ $('checkoutFormWrap').hidden=true;host.hidden=false;panel.classList.add('or-checkout-complete');
+ const checkoutTitle=$('checkoutTitle');checkoutTitle.textContent='Order received';checkoutTitle.dataset.orEn='Order received';checkoutTitle.dataset.orBn='অর্ডার গ্রহণ করা হয়েছে';
+ $('checkoutModal').classList.add('open');$('checkoutModal').setAttribute('aria-hidden','false');document.body.classList.add('no-scroll');
+ panel.scrollTop=0;window.ORLanguage?.refresh();$('orReceiptHeading')?.focus({preventScroll:true});
+}
+initOrderReceipt();
+
 $('trackSuccessOrder')?.addEventListener('click',()=>{const orderInput=document.querySelector('#trackingForm input[name="order_number"]');if(orderInput)orderInput.value=$('successOrderNumber').textContent.trim();closeCheckout();const section=$('track-order');section?.scrollIntoView({behavior:'smooth',block:'start'});document.querySelector('#trackingForm input[name="phone"]')?.focus({preventScroll:true});});
 $('bagCheckout').onclick=openCheckout;$('closeCheckout').onclick=closeCheckout;$('checkoutModal').addEventListener('click',e=>{if(e.target===$('checkoutModal'))closeCheckout()});$('deliveryArea').addEventListener('change',updateCheckoutTotals);$('continueShopping').onclick=()=>{closeCheckout();window.scrollTo({top:0,behavior:'smooth'})};
 $('checkoutToShipping').onclick=()=>setCheckoutStep(2);
@@ -222,56 +364,55 @@ $('checkoutToPayment').onclick=()=>{
 $('checkoutForm').addEventListener('input',e=>{e.target.removeAttribute('aria-invalid');if($('checkoutShippingError'))$('checkoutShippingError').textContent='';});
 document.querySelectorAll('[data-payment-method]').forEach(card=>card.addEventListener('click',()=>{if(card.disabled)return;selectedPaymentMethod=card.dataset.paymentMethod;renderPaymentCheckout();if(checkoutStep===3)renderCheckoutReview()}));
 document.querySelectorAll('[data-checkout-back]').forEach(b=>b.addEventListener('click',()=>setCheckoutStep(Number(b.dataset.checkoutBack))));
+let orOrderSubmitting=false;
 $('checkoutForm').addEventListener('submit',async e=>{
  e.preventDefault();
- if(checkoutStep!==3)return;
+ if(checkoutStep!==3||orOrderSubmitting||$('checkoutFormWrap').hidden)return;
  if(!selectedCartItems().length){$('checkoutError').textContent='Please select at least one product to place your order.';return}
- const form=e.currentTarget;
- const values=Object.fromEntries(new FormData(form).entries());
- const button=$('placeOrderButton');
- const feeNow=checkoutDeliveryFee(selectedCartSubtotal(),Number(appliedCoupon?.discount_amount||0));const needsPrepay=(selectedPaymentMethod==='cod'&&bkashDeliveryConfig.enabled&&feeNow>0)||selectedPaymentMethod==='bkash'||selectedPaymentMethod==='nagad';if(needsPrepay){const sender=String(values.bkash_sender_number||'').trim(),trx=String(values.bkash_trxid||'').trim();if(sender.replace(/\D/g,'').length<10){$('checkoutError').textContent='Enter the sender mobile number used to make the payment.';return}if(trx.length<6||trx.length>40){$('checkoutError').textContent='Enter a valid Transaction ID (at least 6 characters).';return}}
- button.disabled=true;button.textContent='SUBMITTING YOUR ORDER…';$('checkoutError').textContent='';
+ const form=e.currentTarget,values=Object.fromEntries(new FormData(form).entries()),button=$('placeOrderButton');
+ const orderItems=selectedCartItems().map(x=>{const product=productsCache.find(p=>p.id===x.id);return {...x,image:product?.image_urls?.[0]||product?.image||x.image||''}});
+ const method=selectedPaymentMethod,coupon=appliedCoupon?.code||null;
+ const feeNow=checkoutDeliveryFee(selectedCartSubtotal(),Number(appliedCoupon?.discount_amount||0));
+ const needsPrepay=(method==='cod'&&bkashDeliveryConfig.enabled&&feeNow>0)||method==='bkash'||method==='nagad';
+ if(needsPrepay){const sender=String(values.bkash_sender_number||'').trim(),trx=String(values.bkash_trxid||'').trim();if(sender.replace(/\D/g,'').length<10){$('checkoutError').textContent='Enter the sender mobile number used to make the payment.';return}if(trx.length<6||trx.length>40){$('checkoutError').textContent='Enter a valid Transaction ID (at least 6 characters).';return}}
+ orOrderSubmitting=true;button.disabled=true;button.textContent='SUBMITTING YOUR ORDER…';$('checkoutError').textContent='';
+ let result,checkoutEmail;
  try{
   const {data:{user:checkoutUser}}=await supabaseClient.auth.getUser();
-  const checkoutEmail=String(values.customer_email||checkoutUser?.email||'').trim().toLowerCase()||null;
-  const items=selectedCartItems().map(x=>({product_id:x.id,quantity:Number(x.qty),size:x.size||'One Size',color:x.color||'Default'}));
+  checkoutEmail=String(values.customer_email||checkoutUser?.email||'').trim().toLowerCase()||null;
+  const items=orderItems.map(x=>({product_id:x.id,quantity:Number(x.qty),size:x.size||'One Size',color:x.color||'Default'}));
   const {data,error}=await supabaseClient.rpc('place_cod_order',{
-   p_customer_name:values.customer_name,
-   p_customer_phone:values.customer_phone,
-   p_customer_email:checkoutEmail,
-   p_delivery_area:values.delivery_area,
-   p_delivery_address:values.delivery_address,
-   p_customer_note:values.customer_note||null,
-   p_items:items,
-   p_coupon_code:appliedCoupon?.code||null,
-   p_bkash_sender_number:needsPrepay?String(values.bkash_sender_number||'').trim():null,
-   p_bkash_trxid:needsPrepay?String(values.bkash_trxid||'').trim():null,
-   p_payment_method:selectedPaymentMethod
+   p_customer_name:values.customer_name,p_customer_phone:values.customer_phone,p_customer_email:checkoutEmail,
+   p_delivery_area:values.delivery_area,p_delivery_address:values.delivery_address,p_customer_note:values.customer_note||null,
+   p_items:items,p_coupon_code:coupon,p_bkash_sender_number:needsPrepay?String(values.bkash_sender_number||'').trim():null,
+   p_bkash_trxid:needsPrepay?String(values.bkash_trxid||'').trim():null,p_payment_method:method
   });
   if(error)throw error;
-  const result=Array.isArray(data)?data[0]:data;
+  result=Array.isArray(data)?data[0]:data;
   if(!result?.order_number)throw new Error('Order response was incomplete. Please contact the store before trying again.');
-  // Send confirmation after the order is safely created; email failure must not undo the order.
-  try{
-   const {data:confirmation,error:confirmationError}=await supabaseClient.functions.invoke('send-transactional-email',{body:{type:'order_confirmation',order_number:result.order_number,customer_phone:values.customer_phone}});
-   if(confirmationError||confirmation?.error||confirmation?.skipped)console.warn('Order confirmation email was not sent:',confirmationError||confirmation);
-  }catch(mailError){console.warn('Order confirmation email request failed:',mailError)}
-  const total=result.order_total;
-  const finalDeliveryFee=checkoutDeliveryFee(selectedCartSubtotal(),Number(appliedCoupon?.discount_amount||0));
-  cart=cart.filter(x=>!isCartItemSelected(x));saveBag();
-  $('checkoutFormWrap').hidden=true;
-  $('orderSuccess').hidden=false;
-  $('checkoutModal').querySelector('.checkout-wizard').classList.add('or-checkout-complete');$('checkoutTitle').textContent='Order confirmed';$('checkoutModal').querySelector('.checkout-wizard').scrollTop=0;
-  $('successOrderNumber').textContent=result.order_number;
-  saveMyOrder(result.order_number, values.customer_phone);
-  const deliveryFee=finalDeliveryFee;
-  $('successPaymentMethod').textContent=selectedPaymentMethod==='bkash'?'bKash · Full payment':selectedPaymentMethod==='nagad'?'Nagad · Full payment':(bkashDeliveryConfig.enabled&&deliveryFee>0?'Cash on Delivery · Delivery paid by bKash':'Cash on Delivery');$('successOrderTotal').textContent=selectedPaymentMethod==='bkash'?'Paid by bKash: '+money(total):selectedPaymentMethod==='nagad'?'Paid by Nagad: '+money(total):(bkashDeliveryConfig.enabled&&deliveryFee>0?'Delivery charge paid by bKash: '+money(deliveryFee)+' · Remaining COD: '+money(Math.max(0,Number(total)-deliveryFee)):'Total payable on delivery: '+money(total));
  }catch(err){
   console.error('Checkout error:',err);
   $('checkoutError').textContent=err.message||'Your order could not be submitted. Please check your details and try again.';
- }finally{
-  button.disabled=false;renderPaymentCheckout();
+  orOrderSubmitting=false;button.disabled=false;renderPaymentCheckout();return;
  }
+ // Once a receipt exists, never report that the order failed because a local UI or email request failed.
+ try{
+  const submitted=new Map(orderItems.map(x=>[x.key,Number(x.qty)]));
+  cart=cart.map(x=>submitted.has(x.key)?{...x,qty:Math.max(0,Number(x.qty)-submitted.get(x.key))}:x).filter(x=>Number(x.qty)>0);
+  saveBag();
+ }catch(err){console.warn('Order saved; cart could not be refreshed:',err)}
+ try{saveMyOrder(result.order_number,values.customer_phone)}catch(err){console.warn('Order saved; local order history unavailable:',err)}
+ try{showOrderReceipt(result,orderItems,method,needsPrepay)}catch(err){
+  console.error('Order saved; receipt layout fallback:',err);
+  $('checkoutFormWrap').hidden=true;$('orderSuccess').hidden=false;
+  $('checkoutModal').querySelector('.checkout-wizard').classList.add('or-checkout-complete');
+  $('checkoutTitle').textContent='Order received';$('successOrderNumber').textContent=String(result.order_number);
+  $('checkoutModal').classList.add('open');$('checkoutModal').setAttribute('aria-hidden','false');document.body.classList.add('no-scroll');
+ }
+ orOrderSubmitting=false; // Keep the hidden submit button disabled until a new checkout starts.
+ // Dispatch the existing transactional-email request without holding up the customer's receipt.
+ try{Promise.resolve(supabaseClient.functions.invoke('send-transactional-email',{body:{type:'order_confirmation',order_number:result.order_number,customer_phone:values.customer_phone}})).then(({data,error})=>{if(error||data?.error||data?.skipped)console.warn('Order confirmation email unavailable:',error||data)}).catch(err=>console.warn('Order confirmation email request failed:',err))}
+ catch(err){console.warn('Order confirmation email request failed:',err)}
 });
 let lastFlashSignature='';
 function refreshFlashSales(){
