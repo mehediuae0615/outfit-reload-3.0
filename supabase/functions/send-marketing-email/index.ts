@@ -30,7 +30,7 @@ Deno.serve(async req=>{
   if(type==='new_product'){
    if(cfg.email_new_product_enabled!=='true')return json({error:'Automatic new-product emails are disabled.'},403);
    const {data:p,error}=await admin.from('products').select('id,name,price,sale_price,description,image_urls,is_active').eq('id',body.product_id).single();if(error||!p||!p.is_active)return json({error:'Active product not found.'},404);
-   subject=`New arrival: ${p.name} | Outfit Reload`;headline=p.name;message=p.description||'Discover our latest addition.';link=`https://mehediuae0615.github.io/outfit-reload-3.0/product.html?id=${encodeURIComponent(p.id)}`;campaignKey=`new-product:${p.id}`;
+   subject=`New arrival: ${p.name} | Outfit Reload`;headline=p.name;message=p.description||'Discover our latest addition.';link=`https://outfit-reload-3-0.netlify.app/product.html?id=${encodeURIComponent(p.id)}`;campaignKey=`new-product:${p.id}`;
   }else if(type==='offer'){
    if(cfg.email_offer_enabled!=='true')return json({error:'Offer email campaigns are disabled.'},403);
    subject=String(body.subject||'').trim().slice(0,120);headline=subject;message=String(body.message||'').trim().slice(0,1500);link=String(body.link||'').trim();campaignKey=`offer:${String(body.campaign_id||'').replace(/[^a-zA-Z0-9-]/g,'').slice(0,80)}`;
@@ -40,7 +40,7 @@ Deno.serve(async req=>{
   const {data:campaign,error:campaignError}=await admin.from('or_email_campaigns').insert({campaign_key:campaignKey,campaign_type:type,subject,status:'sending',product_id:type==='new_product'?body.product_id:null,created_by:userData.user.id}).select('id').single();if(campaignError)throw campaignError;
   const {data:subs,error:subsError}=await admin.from('or_email_subscribers').select('email').eq('status','subscribed').eq('consent',true);if(subsError)throw subsError;
   let sent=0,failed=0;for(const sub of (subs||[])){
-   const encoded=btoa(sub.email).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');const unsubToken=`${encoded}.${await sign(sub.email,unsubSecret)}`;const unsubUrl=`https://mehediuae0615.github.io/outfit-reload-3.0/unsubscribe.html?t=${encodeURIComponent(unsubToken)}`;
+   const encoded=btoa(sub.email).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');const unsubToken=`${encoded}.${await sign(sub.email,unsubSecret)}`;const unsubUrl=`https://outfit-reload-3-0.netlify.app/unsubscribe.html?t=${encodeURIComponent(unsubToken)}`;
    const html=`<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#30241d"><h2>${esc(headline)}</h2><p style="white-space:pre-line">${esc(message)}</p>${link?`<p><a href="${esc(link)}" style="display:inline-block;background:#30241d;color:#fff;padding:12px 20px;text-decoration:none">SHOP NOW</a></p>`:''}<hr><p style="font-size:12px;color:#777">You received this because you subscribed to Outfit Reload updates. <a href="${unsubUrl}">Unsubscribe</a></p></div>`;
    try{const resp=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':brevo,'accept':'application/json','content-type':'application/json'},body:JSON.stringify({sender:{name:senderName,email:sender},to:[{email:sub.email}],subject,htmlContent:html,headers:{'List-Unsubscribe':`<${unsubUrl}>`}})});if(resp.ok)sent++;else{failed++;console.error('Brevo send failed',resp.status,await resp.text())}}catch(e){failed++;console.error('Brevo request failed',e)}
   }
