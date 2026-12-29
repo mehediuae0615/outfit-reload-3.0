@@ -49,6 +49,7 @@ async function checkSession(){
  currentAdminRole=admin.role||'staff';currentAdminPermissions=admin.permissions&&typeof admin.permissions==='object'?admin.permissions:{};
  $('staffNavLink').hidden=currentAdminRole!=='owner';$('staffManagement').hidden=currentAdminRole!=='owner';$('aiPermissionsNavLink').hidden=currentAdminRole!=='owner';$('aiPermissions').hidden=currentAdminRole!=='owner';
  applyStaffNavigation();
+ if(adminCan("manage_homepage"))loadSignatureSwitch();
  login.hidden=true;app.hidden=false;$('adminEmail').textContent=admin.email||session.user.email;window.AdminWorkspace?.refresh(currentAdminRole,currentAdminPermissions);
  if(currentAdminRole==='owner'){
   window.ORAdsAdmin?.load(sb);
@@ -337,6 +338,62 @@ async function writeStoreSetting(key,value){
  const {error}=await sb.from('store_settings').upsert({key,value:JSON.stringify(value)},{onConflict:'key'});
  if(error)throw error;
 }
+// The same public settings row is already fetched for the banner on first paint.
+// Only patch the fields being edited. A stale slider form must not undo the switch.
+const signatureSwitch=$('signatureSwitch'),signatureStatus=$('signatureStatus');
+const heroKey='homepage_slider_options';
+function parseHeroOptions(raw){
+ const options=raw==null?{}:JSON.parse(raw);
+ if(!options||typeof options!=='object'||Array.isArray(options))throw Error('Invalid slider settings');
+ return options;
+}
+async function patchHeroOptions(fields){
+ for(let attempt=0;attempt<2;attempt++){
+  const raw=await readStoreSetting(heroKey);
+  const next={...parseHeroOptions(raw),...fields};
+  const update={value:JSON.stringify(next),updated_at:new Date().toISOString()};
+  const query=raw===null?sb.from('store_settings').insert({key:heroKey,...update}):
+    sb.from('store_settings').update(update).eq('key',heroKey).eq('value',raw);
+  const {data,error}=await query.select('value');
+  if(error&&error.code!=='23505')throw error;
+  if(!error&&data?.length===1&&data[0].value===update.value)return next;
+ }
+ throw Error('Refresh the settings and try again.');
+}
+function showSignature(enabled,message,failed=false){
+ signatureSwitch.setAttribute('aria-checked',String(enabled));
+ signatureSwitch.querySelector('span').textContent=enabled?'ON':'OFF';
+ signatureStatus.toggleAttribute('data-error',failed);
+ signatureStatus.textContent=message;
+}
+async function loadSignatureSwitch(){
+ if(!signatureSwitch)return;
+ signatureSwitch.disabled=true;$('signatureRetry').hidden=true;
+ signatureStatus.textContent='সেটিং লোড হচ্ছে…';
+ try{
+  const enabled=parseHeroOptions(await readStoreSetting(heroKey)).showSignature===true;
+  showSignature(enabled,enabled?'চালু আছে। বদলালে নিজে থেকেই সেভ হবে।':'বন্ধ আছে। বদলালে নিজে থেকেই সেভ হবে।');
+  signatureSwitch.disabled=false;
+ }catch{
+  signatureSwitch.querySelector('span').textContent='—';
+  signatureStatus.textContent='সেটিং লোড হয়নি।';$('signatureRetry').hidden=false;
+ }
+}
+$('signatureRetry')?.addEventListener('click',loadSignatureSwitch);
+signatureSwitch?.addEventListener('click',async()=>{
+ if(signatureSwitch.disabled||!adminCan('manage_homepage'))return;
+ const was=signatureSwitch.getAttribute('aria-checked')==='true';
+ signatureSwitch.disabled=true;
+ signatureStatus.textContent='সেভ হচ্ছে…';
+ try{
+  await patchHeroOptions({showSignature:!was});
+  showSignature(!was,was?'সেভ হয়েছে। সেকশনটি বন্ধ।':'সেভ হয়েছে। সেকশনটি চালু।');
+  signatureSwitch.disabled=false;
+ }catch{
+  showSignature(was,'সেভ নিশ্চিত হয়নি। সেটিং আবার লোড করুন।',true);
+  $('signatureRetry').hidden=false;
+ }
+});
 async function loadHomepageDisplaySettings(){
  try{
   const [heroRaw,catRaw]=await Promise.all([readStoreSetting('homepage_slider_options'),readStoreSetting('homepage_categories')]);
@@ -368,7 +425,7 @@ function renderHomepageCategoryEditor(){
 }
 $('saveHeroOptions')?.addEventListener('click',async()=>{
  const b=$('saveHeroOptions'),m=$('heroOptionsMessage');b.disabled=true;m.textContent='Saving…';
- try{heroOptions={interval:Number($('heroInterval').value),animation:$('heroAnimation').value,duration:Number($('heroDuration').value)};await writeStoreSetting('homepage_slider_options',heroOptions);m.textContent='Slider settings saved.'}
+ try{heroOptions={interval:Number($('heroInterval').value),animation:$('heroAnimation').value,duration:Number($('heroDuration').value)};heroOptions=await patchHeroOptions(heroOptions);m.textContent='Slider settings saved.'}
  catch(e){m.textContent='Save failed: '+(e.message||e)}finally{b.disabled=false}
 });
 $('saveHomepageCategories')?.addEventListener('click',async()=>{

@@ -1,8 +1,14 @@
 /* Outfit Reload Style Studio — original, live-catalogue showroom. */
-(() => {
+(async () => {
  'use strict';
  const root=document.getElementById('orEditorial');
  if(!root)return;
+ // Hidden is the default, including while settings are being fetched or unavailable.
+ root.hidden=true;
+ try{
+  const settings=await window.ORStoreDisplay.get();
+  if(JSON.parse(settings.homepage_slider_options||'{}')?.showSignature!==true)return;
+ }catch{return}
  const lang=()=>document.documentElement.lang==='bn', t=(a,b)=>lang()?b:a;
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
  const clamp=(n,min=0,max=1)=>Math.min(max,Math.max(min,n));
