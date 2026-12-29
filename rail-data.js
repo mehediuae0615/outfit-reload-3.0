@@ -24,6 +24,14 @@
   const prefix=window.SUPABASE_URL+'/storage/v1/object/public/product-images/rail/';
   return typeof src==='string'&&src.startsWith(prefix)&&/^[a-f0-9-]+\.(webp|png|jpg)$/i.test(src.slice(prefix.length));
  }
- const valid=(p,url)=>custom(url)||photos(p).includes(url);
- window.RailData={key,read,types,eq,photos,art,custom,valid};
+ // Only these four product-specific, local back illustrations are permitted.
+ const rearArt=new Map(Object.entries({
+  "ff8b0899-9bd5-45ac-8cca-e10c3da09490": "or-back-0.webp",
+  "476f09c6-7a0a-4bd9-abf0-f5cf19f0a805": "or-back-1.webp",
+  "316c01e0-0b6e-4449-8e18-6a91dfb846a5": "or-back-2.webp",
+  "0a2bff1d-48e0-483a-ab05-0cb6ad673b90": "or-back-3.webp"
+}));
+ const isPreviewBack=(p,url)=>!!url&&rearArt.get(p?.id)===url;
+ const valid=(p,url)=>custom(url)||photos(p).includes(url)||isPreviewBack(p,url);
+ window.RailData={key,read,types,eq,photos,art,custom,valid,isPreviewBack};
 })();

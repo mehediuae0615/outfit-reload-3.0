@@ -127,7 +127,7 @@ function draw(){
  by('.label span').textContent=t('The Rail','পোশাকের র‍্যাক');
  by('.mode').textContent=detail?t('← All styles','← সবগুলো'):t('Shop all ↗','সব পণ্য ↗');
  by('.counter b').textContent=count(at+1);by('.counter span').textContent=count(looks.length);
- const canTurn=detail&&!!l.back;
+ const canTurn=!!l.back;
  by('.flip').hidden=!canTurn;
  by('.flip').textContent=rear?t('↻ Show front','↻ সামনে দেখুন'):t('↻ Show back','↻ পেছন দেখুন');
  by('.hint').hidden=canTurn;
@@ -135,12 +135,14 @@ function draw(){
  by('.color').textContent=(bn()?l.bg:l.color)+'  /  '+(l.art>=0?(l.art%2?t('Check','চেক'):t('Solid','সলিড')):t(...D.types[l.type]))+(rear?t(' · Back',' · পেছন'):'');
  by('.prev').disabled=by('.next').disabled=looks.length<2;
  for(const look of looks)look.el.classList.toggle('rear',rear&&look===l);
- if(l.preview&&!rear){
+ if(rear?D.isPreviewBack?.(l.p,l.back):l.preview){
   const link=document.createElement('a');
   link.href='product.html?id='+encodeURIComponent(l.p.id);
   link.style.cssText='color:inherit;letter-spacing:.06em;text-underline-offset:3px;display:inline-block;padding:4px 0';
   link.textContent=t('Photos ↗','আসল ছবি ↗');
-  by('.color').append(t(' · AI preview · ',' · এআই প্রিভিউ · '),link);
+  by('.color').append(rear
+   ?t(' · AI preview, actual back may differ · ',' · এআই প্রিভিউ, আসল পেছনের নকশা ভিন্ন হতে পারে · ')
+   :t(' · AI preview · ',' · এআই প্রিভিউ · '),link);
  }
  by('h2').textContent=l.p.name;price();
  for(const v of looks)v.el.setAttribute('aria-label',v.p.name+' · '+(bn()?v.bg:v.color));
@@ -169,7 +171,7 @@ function choose(idx,zoom,dir=0){
  }else swing.animate([{transform:'rotate('+(-dir*10||-5)+'deg)'},{transform:'rotate(4deg)'},{transform:'rotate(-2deg)'},{transform:'rotate(0deg)'}],{duration:830,easing:'ease-out'});
 }
 function turn(dir=1){
- const current=looks[at];if(!detail||!current.back)return;
+ const current=looks[at];if(!current?.back)return;
  const swing=current.el.firstChild,ghost=swing.cloneNode(true);
  ghost.classList.add('ghost');ghost.classList.toggle('was-back',rear);
  rear=!rear;draw();

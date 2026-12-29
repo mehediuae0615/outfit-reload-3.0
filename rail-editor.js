@@ -34,7 +34,7 @@
    return `<article><div class="thumb">${valid?'<img loading="lazy" src="'+esc(x.front)+'" alt="">':'—'}</div>
     <div class="description"><strong>${esc(p?.name||'ক্যাটালগে নেই')}</strong>
     <div>${D.types[x.type][1]} · ${esc(x.color)}</div>
-    <div class="badges">${x.first?'<em>প্রথমে</em>':''}<em>${x.back&&D.valid(p,x.back)?'দুই পাশ':'শুধু সামনে'}</em>${!stock||!valid?'<em class="error">লুকানো</em>':''}</div></div>
+    <div class="badges">${x.first?'<em>প্রথমে</em>':''}<em>${D.isPreviewBack?.(p,x.back)?'দুই পাশ · পেছনে এআই প্রিভিউ':x.back&&D.valid(p,x.back)?'দুই পাশ':'শুধু সামনে'}</em>${!stock||!valid?'<em class="error">লুকানো</em>':''}</div></div>
     <div class="buttons" data-i="${i}"><button data-key="up" aria-label="আগে আনুন" ${!i?'disabled':''}>↑</button><button data-key="down" aria-label="পরে নিন" ${i===cfg.items.length-1?'disabled':''}>↓</button><button data-key="edit" ${p?'':'disabled'}>সম্পাদনা</button><button data-key="remove" class="danger">সরান</button></div></article>`;
   }).join('')||'<p>র‍্যাক খালি। উপরে পোশাক যোগ করুন চাপুন।</p>';
  }
@@ -152,7 +152,10 @@
   if(url&&(photos[side]?.preview===url||D.valid(p,url))){
    const img=new Image();img.src=url;img.alt=side==='front'?'সামনে':'পেছনে';el.append(img);
   }else el.textContent='＋';
-  if(side==='back')q('#clear').hidden=!form.back;
+  if(side==='back'){
+   q('#clear').hidden=!form.back;
+   q('#clear').textContent=D.isPreviewBack?.(p,url)?'পেছনের এআই প্রিভিউ সরান':'পেছনের ছবি সরান';
+  }
  }
  const controls=(id,label)=>`<div class="photo"><strong>${label}</strong><div class="preview" id="${id}View"></div><label class="upload">ছবি আপলোড<input type="file" id="${id}File" accept="image/*" aria-label="${label}"></label><select id="${id}Select" aria-label="${label} ক্যাটালগ"></select></div>`;
  function labelPicks(){
