@@ -288,7 +288,7 @@ body:not(.admin-body) #product #buyProductNow{grid-column:1/-1;background:#29292
  body:has(> iframe#nl-badge-frame){
    --or-nav-inset:max(66px, env(safe-area-inset-bottom, 0px));
  }
- body:has(> iframe#nl-badge-frame) .ca-mobile-nav{padding-bottom:calc(8px + var(--or-nav-inset))}
+ body:has(> iframe#nl-badge-frame) .ca-mobile-nav:not(.or-dock){padding-bottom:calc(8px + var(--or-nav-inset))}
  body:has(> iframe#nl-badge-frame) .ca-shell{margin-bottom:calc(76px + var(--or-nav-inset))}
  body:has(> iframe#nl-badge-frame) :is(.mobile-bottom-nav,.ca-mobile-nav)::after{
    content:"OUTFIT RELOAD";position:absolute;inset:auto 0 0;height:var(--or-nav-inset);
@@ -305,4 +305,138 @@ body:not(.admin-body) #product #buyProductNow{grid-column:1/-1;background:#29292
 }
 @media (max-width:359px){
  body:has(> iframe#nl-badge-frame) :is(.mobile-bottom-nav,.ca-mobile-nav)::after{content:""}
+}
+
+/* Glass navigation. Leave the existing safe area and Netlify row outside the pill. */
+body:not(.admin-body) nav.or-dock:is(.ca-mobile-nav,.mobile-bottom-nav){
+  grid-template-columns:1fr;box-sizing:border-box;border:0;box-shadow:none;
+  background:linear-gradient(transparent 0,#faf9f655 48px,#faf9f6 60px);
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+  min-height:0;padding:1px 8px calc(3px + var(--or-nav-inset,env(safe-area-inset-bottom,0px)));
+  view-transition-name:shop-dock;pointer-events:none;
+}
+.or-dock .or-track{
+  width:min(100%,610px);margin:auto;padding:5px;height:56px;position:relative;box-sizing:border-box;
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));isolation:isolate;border-radius:99px;
+  background:linear-gradient(115deg,#fffcf8ee,#f6f3efcf 60%,#faf8f5db);
+  box-shadow:inset 0 0 0 1px #ffffffea,inset 0 -1px 3px #a3988860,0 5px 20px #2c1e1226,0 0 0 1px #3e2c1712;
+  -webkit-backdrop-filter:blur(20px) saturate(155%);backdrop-filter:blur(20px) saturate(155%);pointer-events:auto;
+}
+.or-dock .or-cursor{
+  position:absolute;inset:5px auto 5px 5px;width:calc((100% - 10px)/5);border-radius:99px;
+  background:linear-gradient(152deg,#312d2b,#100f0e 70%);box-shadow:0 3px 7px #2116102b,inset 0 1px 2px #ffffff3d;
+  transform:translateX(calc(var(--slot) * 100%));pointer-events:none;
+}
+body:not(.admin-body) .or-dock .or-track .or-stop{
+  border:0;position:relative;display:flex;align-items:center;justify-content:center;flex-flow:row;
+  gap:clamp(3px,1vw,7px);padding:0;min-width:0;min-height:46px;color:#26221e;
+  font:600 clamp(10px,2.65vw,13px)/1.25 'DM Sans',Arial,sans-serif;letter-spacing:0;
+  text-transform:none;text-decoration:none;background:none;cursor:pointer;border-radius:99px;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+}
+body:not(.admin-body) .or-dock .or-track .or-stop.or-current{color:#fff}
+.or-dock .or-track .or-stop .or-caption{font:inherit;letter-spacing:inherit}
+.or-dock .or-track .or-stop svg,.or-secret svg{width:1.5em;height:1.5em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.or-dock .or-track .or-stop:focus-visible{outline:2px solid #da5918;outline-offset:1px}
+body .or-dock .or-track .or-stop .or-mobile-cart-count{position:absolute;top:-3px;left:auto;right:3px;min-width:16px;height:16px;padding:0 3px;border:1px solid white;border-radius:20px;display:grid;place-items:center;background:#c45018;color:white;font:700 9px/1 Arial,sans-serif}
+body .or-dock .or-track .or-mobile-cart-count[hidden]{display:none}
+@media(max-width:374px){
+  body:not(.admin-body) .or-dock .or-track .or-stop{flex-direction:column;gap:2px;font-size:10px}
+  .or-dock .or-track .or-stop svg{width:17px;height:17px}
+}
+@media(max-width:470px){
+  html[lang=bn] body:not(.admin-body) .or-dock .or-track .or-stop{flex-direction:column;gap:2px;font-size:11px}
+}
+
+/* Account entry */
+.ca-shell:has(> #authPanel:not([hidden])){width:min(100% - 44px,1040px);margin-top:clamp(28px,6vh,74px)}
+#authPanel:has(.or-access){
+  display:grid;grid-template-columns:1fr 1fr;overflow:hidden;border:1px solid #e9e3dc;
+  border-radius:24px;background:white;box-shadow:0 18px 56px #3c241214;padding:0;margin:0;
+}
+#authPanel .or-portrait{
+  min-height:540px;padding:clamp(26px,4vw,54px);display:flex;flex-direction:column;justify-content:flex-end;
+  color:#fffaf2;background:linear-gradient(0deg,#160d08db,transparent 58%),#362316 url('account-look.webp') 69% 27%/cover no-repeat;
+}
+.or-portrait p{margin:0 0 14px;color:#ffdab2;display:flex;align-items:center;gap:10px;font:700 11px/1.4 'DM Sans',sans-serif;letter-spacing:.19em}
+.or-portrait p::before{content:'';width:26px;height:2px;background:#ff914b}
+#authPanel .or-portrait h1{color:inherit;font:600 clamp(42px,5vw,66px)/1.05 'Playfair Display',Georgia,serif;letter-spacing:-.045em;text-wrap:balance;max-width:9em}
+#authPanel .or-access{min-width:0;padding:clamp(25px,4vw,56px);align-self:center}
+.or-access #authIntro{font-size:16px;line-height:1.5;color:#554c44;margin:0;text-wrap:pretty}
+.or-access .ca-tabs{padding:4px;background:#f3f1ee;border-radius:14px;margin:22px 0;border:0;gap:2px}
+.or-access .ca-tabs:has(#loginTab[hidden]){display:none}
+.or-access .ca-tabs button{flex:1;padding:0 4px;margin:0;color:#645a50;border-radius:11px;min-height:42px;border:none;font-size:14px}
+.or-access .ca-tabs button.active{background:white;color:#211b15;box-shadow:0 2px 7px #3a281c16}
+.or-access .ca-form{gap:17px;grid-template-columns:minmax(0,1fr)}
+.or-access .ca-form label:not(.ca-marketing-consent){color:#372f29;font-size:13px;font-weight:600;gap:7px}
+.or-access .ca-form input:not([type=checkbox]){font-size:16px;min-width:0;height:50px;background:#fdfcfb;border:1px solid #dcd6cf;border-radius:12px;padding:0 14px;scroll-margin:86px 0 165px}
+.or-access .ca-form input:not([type=checkbox]):focus{outline:0;border-color:#bb642b;box-shadow:0 0 0 3px #d97f3a22;background:white}
+.or-access .ca-form input::placeholder{color:#8c857f;font-size:14px}
+.or-secret{position:relative;margin-top:-10px}
+.or-access .or-secret input:not([type=checkbox]){padding-right:48px}
+.or-secret button{height:100%;width:46px;position:absolute;right:0;top:0;display:grid;place-items:center;background:none;border:0;cursor:pointer;color:#635a51;border-radius:12px;font-size:13px}
+.or-secret input[type=password]+button .or-slash{display:none}
+.or-access .ca-text-button{justify-self:center;padding:5px;color:#69452e;font-size:13px;text-underline-offset:4px}
+#authPanel .or-access .ca-primary{min-height:51px;border:none;border-radius:13px;background:#231f1c!important;box-shadow:0 6px 16px #291b101a;font-size:13px;letter-spacing:.08em;display:flex;gap:12px;align-items:center;justify-content:center}
+.or-access .ca-primary::before{content:"";order:1;width:16px;height:16px;background:currentColor;clip-path:polygon(0 44%,77% 44%,42% 10%,51% 1%,100% 50%,51% 99%,42% 90%,77% 56%,0 56%)}
+.or-access #authMessage:empty{margin:0;min-height:0}
+.or-access #authMessage:not(:empty){font-size:14px;text-align:center;overflow-wrap:anywhere}
+html[lang=bn] #authPanel .or-portrait h1{line-height:1.25;font-size:clamp(26px,4vw,46px)}
+@media(max-width:760px){
+  .ca-shell:has(> #authPanel:not([hidden])){width:min(100% - 26px,490px);margin-top:14px}
+  #authPanel:has(.or-access){grid-template-columns:minmax(0,1fr);border-radius:20px}
+  #authPanel .or-portrait{min-height:clamp(135px,42vw,205px);justify-content:center;padding:18px 6%;background-image:linear-gradient(90deg,#1f100993,transparent 70%),url('account-look.webp');background-position:50% 8%}
+  .or-portrait p{font-size:9px;gap:7px;margin-bottom:9px}
+  .or-portrait p::before{width:17px}
+  #authPanel .or-portrait h1{max-width:52%;font-size:clamp(28px,8.3vw,41px);line-height:1.07}
+  html[lang=bn] #authPanel .or-portrait h1{font-size:clamp(21px,5.9vw,29px)}
+  #authPanel .or-access{padding:19px 5.5%}
+  .or-access #authIntro{font-size:14px;line-height:1.45}
+  .or-access .ca-tabs{margin:14px 0 17px}
+  .or-access .ca-tabs button{font-size:13px;min-height:39px}
+  .or-access .ca-form{gap:14px}
+  .or-secret{margin-top:-7px}
+  .or-access .ca-form input:not([type=checkbox]){height:47px}
+  .ca-header .ca-brand small{font-size:8px;letter-spacing:.08em}
+  .ca-header .ca-brand{gap:7px}
+  .ca-header .ca-back{margin-left:auto;margin-right:10px}
+}
+@media(max-width:359px){.ca-header .ca-brand small{display:none}.ca-header .ca-brand{font-size:9px}.ca-header{padding:0 10px}}
+
+/* Same-origin cross-document transitions never delay the actual link or form. */
+@view-transition{navigation:auto}
+@keyframes or-lift{from{opacity:.45;transform:translateY(20px)}}
+@keyframes or-leave{to{opacity:0;transform:translateY(-12px) scale(.988)}}
+@keyframes or-arrive{from{opacity:0;transform:translateY(24px) scale(.986)}}
+@keyframes or-form-in{from{opacity:.35;transform:translateY(8px)}}
+@media(prefers-reduced-motion:no-preference){
+  ::view-transition-old(root){animation:or-leave .24s ease-out both}
+  ::view-transition-new(root){animation:or-arrive .42s cubic-bezier(.2,.76,.25,1) both}
+  ::view-transition-group(shop-dock){z-index:2;animation-duration:.32s}
+  .or-dock .or-cursor{transition:transform .42s cubic-bezier(.23,.92,.26,1.09)}
+  body:not(.admin-body) .or-dock .or-stop{transition:color .18s ease .06s}
+  .or-dock .or-stop svg{transition:transform .22s ease}
+  .or-dock .or-stop:active svg{transform:scale(.8)}
+  .or-access form:not([hidden]){animation:or-form-in .32s ease-out}
+  main.or-page-enter{animation:or-lift .42s cubic-bezier(.2,.76,.25,1)}
+}
+@media(prefers-reduced-motion:reduce){
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+  html:has(.ca-shell){scroll-behavior:auto}
+  body:not(.admin-body) .or-dock .or-track .or-stop{transition:none}
+}
+
+@media(max-width:760px){
+  #authPanel:has(#signupForm:not([hidden])) .or-portrait{min-height:112px;background-position:50% 16%}
+  #authPanel:has(#signupForm:not([hidden])) .or-portrait h1{font-size:25px}
+  #authPanel:has(#signupForm:not([hidden])) .or-portrait p{margin-bottom:6px}
+  #authPanel:has(#signupForm:not([hidden])) .or-access{padding-block:14px}
+  #authPanel:has(#signupForm:not([hidden])) .ca-tabs{margin:10px 0 12px}
+  .or-access #signupForm{gap:10px}
+  .or-access #signupForm .or-secret{margin-top:-3px}
+  .or-access #signupForm input:not([type=checkbox]){height:44px}
+}
+@media(max-width:1024px){
+  .ca-footer{padding-bottom:calc(76px + var(--or-nav-inset,env(safe-area-inset-bottom,0px)))}
+  .ca-shell:has(> #authPanel:not([hidden])){margin-bottom:24px}
 }
