@@ -1,0 +1,257 @@
+/* Account — a copper diagonal travels between the two sides of the card. */
+.ca-shell #authPanel:has(.or-access){
+ --coal:#1c1b20; --peach:#ffad78;--sweep:cubic-bezier(.66,.02,.2,1);
+ isolation:isolate;position:relative;color-scheme:dark;color:#fff8f3;
+ background:radial-gradient(ellipse at 54% 0,#33252a,transparent 54%),var(--coal);
+ border:1px solid #c56b40;box-shadow:0 20px 56px #4326162e,0 0 14px #e273351f;
+}
+.ca-shell #authPanel .or-portrait{
+ position:relative;isolation:isolate;grid-area:1/2;min-height:526px;
+ padding:42px 8% 50px 20%;background:none;text-align:right;align-items:flex-end;
+}
+.ca-shell #authPanel .or-portrait::before{
+ content:"";position:absolute;inset:0 0 0 -12%;z-index:-1;
+ background:linear-gradient(0deg,#421708 0%,#6f2a10a8 34%,transparent 69%),
+ linear-gradient(126deg,#ec7129 6%,#ef702a73 39%,#d3550012 67%),#c85520 url('account-look.webp') 82% 20%/cover no-repeat;
+ clip-path:polygon(0 0,100% 0,100% 100%,23% 100%);
+}
+.ca-shell #authPanel .or-portrait p{color:#ffe0c2}
+.ca-shell #authPanel .or-portrait h1{font-size:clamp(38px,5vw,68px);letter-spacing:-.045em}
+.ca-shell #authPanel .or-access{grid-area:1/1;padding:38px 12% 38px 10%}
+.ca-shell #authPanel:has(#signupForm:not([hidden])) .or-access{grid-column:2;padding:30px 10% 30px 12%}
+.ca-shell #authPanel:has(#signupForm:not([hidden])) .or-portrait{grid-column:1;align-items:flex-start;text-align:left;padding:42px 20% 50px 8%}
+#authPanel:has(#signupForm:not([hidden])) .or-portrait::before{inset:0 -12% 0 0;transform:scaleX(-1)}
+#authPanel #authIntro,#authPanel .ca-muted{color:#dfd7d5}
+#authPanel .ca-tabs{background:#100f13a6;border:1px solid #ffffff20;position:relative;isolation:isolate;border-radius:30px}
+#authPanel .ca-tabs:before{content:"";position:absolute;inset:4px auto 4px 4px;width:calc(50% - 5px);border-radius:30px;background:#48322c;border:1px solid #fc996880;box-sizing:border-box;z-index:-1}
+#authPanel .ca-tabs:has(#signupTab.active):before{transform:translateX(calc(100% + 2px))}
+#authPanel .ca-tabs button{color:#d5cdd1;border-radius:25px;background:none;box-shadow:none}
+#authPanel .ca-tabs button.active{color:#ffb888}
+#authPanel .ca-form label{color:#fff6ef;gap:4px}
+#authPanel .ca-form input:not([type=checkbox]){
+ background:none;color:#fff;border:0;border-bottom:1px solid #756b6a;border-radius:0;
+ padding-left:0;height:44px;box-shadow:none;caret-color:var(--peach)
+}
+#authPanel .ca-form input::placeholder{color:#b8aeb0}
+#authPanel .ca-form input:focus{border-color:var(--peach);box-shadow:0 1px var(--peach)}
+#authPanel .ca-form label:focus-within,#authPanel label:has(+ .or-secret:focus-within),#authPanel .or-secret button,#authPanel .ca-text-button{color:var(--peach)}
+#authPanel .or-secret button{right:-9px}
+#authPanel .or-access form .ca-primary{
+ background:linear-gradient(168deg,#ffbd85,#ff8d49 80%)!important;color:#301607!important;letter-spacing:.075em;
+ border-radius:30px;box-shadow:0 5px 22px #ff752524,inset 0 1px #ffe4ce;min-height:48px;margin-top:5px
+}
+#authPanel .ca-primary:hover{filter:brightness(1.09)}
+#authPanel #authMessage:not(:empty){color:#ffe2c8!important}
+#authPanel button:focus-visible{outline:2px solid var(--peach);outline-offset:2px}
+#authPanel #signupForm{gap:13px}
+#authPanel #signupForm .or-secret{margin-top:-10px}
+@media(max-width:760px){
+ .ca-shell:has(> #authPanel:not([hidden])){width:min(100% - 24px,490px);margin-top:14px}
+ .ca-shell #authPanel:has(.or-access){grid-template-columns:minmax(0,1fr)}
+ .ca-shell #authPanel:has(.or-access) .or-portrait,.ca-shell #authPanel:has(#signupForm:not([hidden])) .or-portrait{
+  grid-area:1/1;min-height:clamp(140px,39vw,186px);padding:18px 6% 30px;
+  justify-content:center;text-align:left;align-items:flex-start
+ }
+ .ca-shell #authPanel:has(#signupForm:not([hidden])) .or-portrait{align-items:flex-end;text-align:right}
+ .ca-shell #authPanel:has(.or-access) .or-portrait:before{
+  inset:0;background-image:linear-gradient(105deg,#662207eb 4%,#cb5119b0 42%,#ff7e290c 75%),url('account-look.webp');
+  background-size:cover;background-position:50% 18%;clip-path:polygon(0 0,100% 0,100% 82%,0 100%)
+ }
+ .ca-shell #authPanel:has(.or-access) .or-portrait h1{max-width:58%;font-size:clamp(26px,8.4vw,39px);line-height:1.08}
+ html[lang=bn] .ca-shell #authPanel:has(.or-access) .or-portrait h1{font-size:clamp(21px,6vw,30px);line-height:1.23}
+ .ca-shell #authPanel:has(.or-access) .or-portrait p{font-size:10px;margin-bottom:6px}
+ .ca-shell #authPanel:has(.or-access) .or-access,.ca-shell #authPanel:has(#signupForm:not([hidden])) .or-access{grid-area:2/1;padding:9px 6% 16px}
+ #authPanel #authIntro{font-size:14px}
+ #authPanel .ca-tabs{margin:13px 0 16px}
+ #authPanel #signupForm{gap:10px}
+ #authPanel #signupForm .or-secret{margin-top:-7px}
+ #authPanel .ca-form input:not([type=checkbox]){height:40px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #authPanel .ca-tabs:before{transition:transform .38s var(--sweep)}
+ #authPanel .or-access form:not([hidden]){animation:none}
+ #authPanel[data-switch]::after{
+  content:"";position:absolute;inset:0;z-index:3;pointer-events:none;
+  background:linear-gradient(125deg,#883a18,#ed7130 55%,#ffc088);
+  animation:or-cut .77s var(--sweep) both
+ }
+ #authPanel[data-switch="in"]::after{transform:scaleX(-1)}
+ #authPanel[data-switch] .or-access{--enter:-40px;animation:or-in .45s .23s ease-out backwards}
+ #authPanel[data-switch="up"] .or-access{--enter:40px}
+ #authPanel[data-switch] .or-portrait{--enter:36px;animation:or-in .5s .24s ease-out backwards}
+ #authPanel[data-switch="up"] .or-portrait{--enter:-36px}
+ #authPanel[data-switch] form:not([hidden])>*{animation:or-in .4s .31s ease-out backwards}
+ #authPanel[data-switch] form:not([hidden])>:nth-child(n+2){animation-delay:.37s}
+ #authPanel[data-switch] form:not([hidden])>:nth-child(n+4){animation-delay:.43s}
+}
+@keyframes or-cut{
+ 0%{clip-path:polygon(100% 0,100% 0,120% 100%,120% 100%)}
+ 45%{clip-path:polygon(-25% 0,100% 0,125% 100%,0 100%)}
+ 100%{clip-path:polygon(-25% 0,-25% 0,0 100%,0 100%)}
+}
+@keyframes or-in{from{opacity:0;transform:translateX(var(--enter))}}
+
+/* Workspace. Keep the existing navigation and permission states authoritative. */
+body.admin-body{
+ --admin-ink:#142145;--admin-muted:#536286;--admin-line:#d8e0f1;--admin-paper:#eef3ff;
+ --admin-accent:#3056cf;--admin-accent-light:#e7edff;--admin-dark:#141f4a;
+ --blue:linear-gradient(120deg,#5477ff,#294fde);--frost:linear-gradient(120deg,#ffffffef,#f5f8ffcf);
+ --lift:0 4px 16px #1729630b,0 1px 3px #1729630b;--pad:clamp(16px,1.8vw,30px);
+ background:radial-gradient(ellipse at 0 0,#3348a5,transparent 45%),radial-gradient(ellipse at 100% 60%,#396dc0,transparent 54%),#101739;
+ background-attachment:fixed;color:var(--admin-ink)
+}
+.admin-body .or-symbol{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;width:18px;height:18px;flex:none}
+.admin-body #adminApp{padding:16px;gap:18px}
+.admin-body #sidebar{
+ top:16px;height:calc(100dvh - 32px);background:linear-gradient(170deg,#273478c9,#11173aec 55%,#141f49ed);
+ border:1px solid #ffffff28;border-radius:22px;box-shadow:0 16px 50px #02082130,inset 0 1px #ffffff0f;
+ scrollbar-color:#465891 transparent;padding:18px 11px 0
+}
+#sidebar .admin-brand{color:white;margin:0 7px 25px}
+#sidebar .admin-brand small{color:#bbc8ff}
+#sidebar .admin-brand .brand-mark,#adminLogin .brand-mark{background:var(--blue);color:white;box-shadow:0 6px 20px #3251f74d,inset 0 1px #ffffff52;border-radius:13px}
+#sidebar .side-label{color:#a3b5ed;font-size:10px;letter-spacing:1.2px}
+#sidebar .side-link{display:flex;align-items:center;gap:11px;border-radius:11px;color:#e0e8ff;padding:10px 11px;line-height:1.4}
+#sidebar .side-link:before{content:none}
+#sidebar .side-link:hover{background:#ffffff14;color:white}
+#sidebar .side-link.active{color:white;background:var(--blue);box-shadow:0 4px 18px #264ae852,inset 0 1px #ffffff50}
+#sidebar .sidebar-bottom{background:#141e46;border-color:#ffffff25;box-shadow:0 -6px 12px #121b40b3}
+#sidebar .sidebar-bottom a{color:#ecf2ff}
+#adminApp .admin-main{
+ background:linear-gradient(135deg,#e4e8ffd9,#f2f6ffe8 48%,#d6ebffdc) fixed;border:1px solid #ffffff6e;
+ padding:0 var(--pad) 88px;border-radius:23px;box-shadow:0 22px 65px #050e3422
+}
+#adminApp .admin-top{
+ top:10px;color:white;background:linear-gradient(115deg,#202f66fa,#101941f2);backdrop-filter:blur(22px);
+ margin:10px calc(10px - var(--pad)) var(--pad);padding:12px 18px;min-height:72px;gap:12px;
+ border-radius:17px;box-shadow:0 5px 18px #14224922;border:1px solid #ffffff2b
+}
+#adminApp .admin-heading{flex:1;min-width:0}
+#adminApp .admin-date,#adminApp #adminEmail{color:#bdcbef}
+#adminApp #adminPageTitle,#adminApp #adminRoleLabel{color:white}
+#adminApp #adminPageTitle{font-size:clamp(18px,1.6vw,24px)}
+#adminApp .admin-user .avatar{background:#ffdfbf;color:#60391f;border:2px solid #ffffff40}
+#adminApp #logoutBtn,#adminApp #adminMenu,#orFind{
+ background:#ffffff10;border:1px solid #ffffff2e;color:#fff;border-radius:12px;cursor:pointer
+}
+#adminApp #logoutBtn:hover,#adminApp #adminMenu:hover,#orFind:hover{background:#ffffff25}
+#orFind{display:flex;align-items:center;gap:10px;padding:0 12px;width:min(23vw,330px);min-height:41px;font-size:13px;color:#e5ebff}
+#orFind kbd{margin-left:auto;font:600 10px system-ui;border:1px solid #ffffff3b;border-radius:6px;padding:3px}
+#orFinder{width:min(94vw,480px);max-width:94vw;margin:9vh auto auto;background:#f6f8ff;padding:0;border:1px solid #ffffffaf;box-shadow:0 24px 92px #08102e60;border-radius:20px;color:var(--admin-ink)}
+#orFinder::backdrop{background:#050d2f94;backdrop-filter:blur(5px)}
+#orFinder>div{display:flex;gap:10px;background:white;padding:14px;border-bottom:1px solid var(--admin-line)}
+#orFinder input{font:inherit;font-size:16px;flex:1;min-width:0;padding:9px}
+#orFinder button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;display:flex;align-items:center;gap:12px;text-align:left;padding:10px 12px;min-height:44px;border-radius:10px}
+#orFinder button:hover,#orFinder button:focus-visible{background:#e0e9ff}
+#orFinder>div button{font-size:24px;line-height:1}
+#orFinder nav{display:grid;gap:2px;padding:12px;max-height:53dvh;overflow:auto;font-size:14px}
+#orFinder .or-symbol{color:#3a5cff}
+#adminApp .admin-panel,#adminApp .stat-card,#adminApp .analytics-card,#adminApp .analytics-kpi,#adminApp .admin-shortcut{
+ border:1px solid #ffffffb8;background:var(--frost);border-radius:17px;box-shadow:var(--lift)
+}
+#adminApp .stat-card{position:relative}
+#adminApp .stat-card .or-symbol{position:absolute;top:13px;right:13px;width:33px;height:33px;padding:7px;color:#3153d4;background:#e1e9ff;border-radius:11px}
+#adminApp .stat-card:nth-child(2) .or-symbol{background:#eae5ff;color:#7142d6}
+#adminApp .stat-card:nth-child(3) .or-symbol{background:#d2f4ed;color:#00745f}
+#adminApp .stat-card:nth-child(4) .or-symbol{background:#ffe6d8;color:#b44918}
+#adminApp .stat-card:first-child{background:radial-gradient(ellipse at 100% 0,#829cff,#436bf7 47%,#254ad2)}
+#adminApp .stat-card:first-child :is(span,strong,small){color:white}
+#adminApp .stat-card:first-child .or-symbol{background:#ffffff29;color:white}
+#adminApp .stat-card span{display:block;padding-right:30px}
+#adminApp .stat-card strong{margin:14px 0 3px;letter-spacing:-.04em}
+#adminApp #adminQuickActions,#adminApp #analytics,#adminApp #visitorDashboard{padding:0;background:none;box-shadow:none;border:0}
+#adminQuickActions .panel-heading{margin-bottom:10px}
+#adminApp #adminQuickActions h2{font-size:15px}
+#adminApp .admin-shortcut{justify-content:flex-start;gap:9px;font-weight:600;border-radius:13px}
+#adminApp .admin-shortcut .or-symbol{color:#335bdf}
+#adminApp .admin-shortcut span:last-child{margin-left:auto}
+#adminApp .admin-shortcut:hover{background:white;border-color:#96aeff}
+#adminApp #analytics .analytics-toolbar select,#adminApp .btn-light,#adminApp th{background:#f6f8ff;border-color:#d1dcf6;color:#2a3a69}
+#adminApp .analytics-card,#adminApp .analytics-kpi{border-radius:15px}
+#adminApp .analytics-status span{background:#ffffffa3;color:#27365a}
+#adminApp .analytics-grid>.analytics-card:nth-child(2){background:linear-gradient(135deg,#243875,#10193e);color:#edf2ff;border-color:#ffffff33}
+#adminApp .analytics-grid>.analytics-card:nth-child(2) :is(h3,b){color:white}
+#adminApp .analytics-grid>.analytics-card:nth-child(2) :is(.analytics-sub,.helper){color:#c5d1f6}
+#adminApp .analytics-track{background:#ffffff20}
+#adminApp .analytics-track span{background:linear-gradient(90deg,#6883ff,#77c9ff)}
+#adminApp .analytics-bars{position:relative;overflow:hidden;gap:clamp(1px,.21vw,4px);padding:0 12px;background:repeating-linear-gradient(0deg,#647fc31c 0 1px,transparent 1px 25%);border-color:#d9e3fa}
+#adminApp .analytics-bar{background:linear-gradient(#779dff,#345be5);border-radius:5px 5px 2px 2px;transform-origin:bottom}
+#adminApp .analytics-bar-col[role=button]{cursor:pointer;outline-offset:-2px}
+#adminApp .or-selected .analytics-bar{background:#18285f}
+#adminApp .analytics-bar-col .analytics-bar-value{display:none}
+#adminApp .analytics-bar-col .analytics-bar-label{visibility:hidden;max-width:none;font:500 10px/1.5 'DM Sans',sans-serif}
+#adminApp .analytics-bar-col.or-tick .analytics-bar-label{visibility:visible}
+#adminApp .or-reading{font-size:12px;color:#2648b8;font-weight:700;display:block;text-align:right;margin:-8px 0 4px;min-height:18px}
+#adminApp .or-reading:empty{display:none}
+#adminApp .analytics-card:has(.analytics-bar[title]) .or-reading{display:block}
+body.admin-body .btn-dark,body.admin-body .or-ai-launcher{background:var(--blue);border-color:#4261ee;border-radius:11px}
+.admin-body :is(#adminApp,#adminLogin,#orFinder) :is(a,button,input,textarea,select):focus-visible{outline:2px solid #7294ff;outline-offset:2px}
+body.admin-body :is(#adminApp,#adminLogin,#orFinder) :is(input,textarea,select):focus{border-color:#5170fd!important;box-shadow:0 0 0 3px #4c6dfd19!important}
+body.admin-body #adminLogin{background:radial-gradient(ellipse at 80% 23%,#5377ff70,transparent 44%),radial-gradient(ellipse at 0% 80%,#4569e4a3,transparent 53%),#101637;min-height:100dvh}
+#adminLogin .login-card{border-radius:24px;background:var(--frost);border:1px solid #ffffffa3;box-shadow:0 32px 105px #02041d70;padding:clamp(22px,5vw,42px)}
+#adminLogin .login-card .eyebrow{letter-spacing:.13em;color:#3653aa}
+#adminLogin .login-card h1{font-size:30px;letter-spacing:-1px}
+#adminLogin .login-card input{font-size:16px;border-radius:11px!important;min-height:48px}
+#adminLogin .login-card button{min-height:49px;font-size:13px}
+@media(max-width:1130px){
+ #orFind{width:43px;height:43px;justify-content:center;padding:0;flex:none}
+ #orFind span,#orFind kbd,#adminApp .admin-identity{display:none}
+}
+@media(max-width:800px){
+ .admin-body #adminApp{padding:0;gap:0}
+ .admin-body #sidebar{top:0;height:100dvh;border-radius:0 22px 22px 0;background:linear-gradient(#22316e,#11183c);padding-top:25px}
+ #adminApp .admin-main{--pad:12px;border:0;border-radius:0}
+ #adminApp .admin-top{top:5px;gap:6px;padding:9px 8px;min-height:64px;margin:6px -6px 14px}
+ #adminApp #adminPageTitle{font-size:17px}
+ #adminApp .admin-heading{gap:7px}
+ #adminApp #logoutBtn{padding:7px;font-size:11px;min-height:40px}
+ #adminApp .stat-card .or-symbol{width:26px;height:26px;top:9px;right:9px;padding:5px;border-radius:8px}
+ #adminApp .admin-shortcut{gap:6px;padding:9px 7px;font-size:12px}
+ #adminApp .admin-shortcut .or-symbol{width:16px;height:16px}
+ #adminApp .admin-shortcut span:last-child{display:none}
+ #adminApp #analytics .analytics-toolbar{gap:6px}
+ #adminApp .analytics-card{padding:14px}
+ #adminApp .analytics-kpis:not(.analytics-kpis-secondary)>.analytics-kpi:last-child:nth-child(odd){grid-column:1/-1}
+ #adminApp .analytics-kpis:not(.analytics-kpis-secondary)>.analytics-kpi:first-child:nth-last-child(3){grid-column:1/-1}
+ #adminApp .analytics-kpis:not(.analytics-kpis-secondary)>.analytics-kpi:last-child:nth-child(3){grid-column:auto}
+ #adminApp .analytics-bar-col .analytics-bar-label{font-size:9px}
+ #adminApp .admin-user .admin-demo-badge{background:#dbe3ff;color:#243468;font-size:9px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #adminApp :is(.side-link,.stat-card,.admin-shortcut,.analytics-kpi,.analytics-card){transition:transform .22s,background-color .22s,box-shadow .22s}
+ #adminApp .side-link.active{animation:or-focus .3s ease-out}
+ #adminApp .analytics-bar{animation:or-grow .56s var(--delay,0s) cubic-bezier(.16,.76,.28,1) backwards}
+ #adminApp .analytics-track span{transform-origin:left;animation:or-track-in .65s .18s backwards}
+ #adminLogin .login-card,#orFinder[open]{animation:or-up .44s ease-out}
+ @media(hover:hover){
+  #adminApp :is(.stat-card,.admin-shortcut,.analytics-kpi,.analytics-card):hover{transform:translateY(-4px);box-shadow:0 10px 22px #19285918}
+  #adminApp .side-link:not(.active):hover{transform:translateX(3px)}
+ }
+}
+@keyframes or-focus{from{transform:translateX(-6px);opacity:.45}}
+@keyframes or-grow{from{transform:scaleY(0)}}
+@keyframes or-track-in{from{transform:scaleX(0)}}
+@keyframes or-up{from{opacity:0;transform:translateY(18px)}}
+.admin-body #adminApp{background:transparent}
+#adminApp .admin-top{width:auto;max-width:none}
+#adminApp .admin-user .admin-demo-badge{display:inline-block}
+#adminApp[data-admin-view="overview"] #analytics{display:flex;flex-direction:column}
+#adminApp[data-admin-view="overview"] #analytics .panel-heading{order:-2;margin-bottom:0}
+#adminApp[data-admin-view="overview"] #analytics .analytics-grid{order:-1}
+#adminApp[data-admin-view="overview"] #analytics .analytics-grid>.analytics-card:nth-child(n+3){display:none}
+@media(max-width:800px){
+ #adminApp #analytics .analytics-toolbar{display:flex;flex-flow:row nowrap;width:100%;align-items:center}
+ #adminApp #analytics .analytics-toolbar select{width:auto;min-width:0;flex:1;padding:6px}
+ #adminApp #analytics .analytics-toolbar .btn{width:auto;flex:none}
+ #adminApp #analytics .analytics-toolbar label{width:auto}
+ #adminApp .admin-current{min-width:0}
+ #adminApp .admin-user{gap:0}
+}
+#adminApp :is(#analyticsOrderSummary,#analyticsLowStock){overflow-x:auto}
+#adminApp .analytics-card table.analytics-table{min-width:0;width:100%;overflow-wrap:anywhere}
+#adminApp .analytics-card table.analytics-table td{padding:10px 5px;white-space:normal}
+#adminApp .analytics-list-row{overflow-wrap:anywhere}
+@media(min-width:801px) and (max-width:1000px){
+ #adminApp .analytics-grid{grid-template-columns:minmax(0,1fr)}
+ #adminApp .analytics-kpis-secondary{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
