@@ -87,3 +87,18 @@ s{font-size:.73em;color:#766c60;font-weight:400}
 @media(max-width:355px){.counter i,.counter span{display:none}.counter b:before{content:"#"}header{gap:6px}.label{letter-spacing:0}.sizes button{min-width:36px;padding:0 8px}}
 :host(:lang(bn)) :is(.color,.label){letter-spacing:0;font-size:13px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+[hidden]{display:none!important}
+.cut.auto{width:100%;height:91.5%;overflow:visible}
+.cut.auto.pants{width:78%}
+.cut.auto.tee{width:106%}
+.cut.auto img{height:100%;object-fit:contain;object-position:center top;top:0;border-radius:5px}
+.cut.auto:before{content:'';position:absolute;top:-1%;height:4%;width:28%;left:36%;background:#966840;border-radius:55% 55% 0 0}
+.cut.auto.pants:before{width:65%;left:17.5%;background:#504135;border-radius:3px}
+.cut.back,.rear .swing:not(.ghost) .cut:not(.back),.ghost.was-back .cut:not(.back){display:none}
+.rear .swing:not(.ghost) .back,.ghost.was-back .back{display:block}
+.flip{border:1px solid #88755d80;gap:6px;font-weight:600;padding:10px 18px;min-height:40px;border-radius:25px}
+.sizes{flex-wrap:wrap;justify-content:flex-end}
+.sizes button{min-width:40px;padding-inline:10px}
+.tools button:disabled{opacity:.35}
+@media(max-width:430px){.choices{flex-wrap:wrap}.sizes{max-width:100%}.tools{gap:10px}}
