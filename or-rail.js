@@ -41,22 +41,30 @@ const scene=by('section'),stage=by('.stage');
 const css=by('link');css.onload=()=>{ready=true;if(looks.length){host.hidden=false;done()}};
 if(css.sheet)ready=true;
 const srcFor=(group,photo)=>'or-p'+group+'-'+photo+'.webp';
+// Only use a rack preview for its matching catalog photo. A new upload supersedes it.
+const rackPreviews=new Map(Object.entries({
+ "or-lite-b7c9ddea-55c9-4cb3-ab0f-a187b417ec56.webp": "or-cut-0.webp",
+ "c4b05273-3599-4089-ab1b-ed01c52feb83.webp": "or-cut-1.webp",
+ "bab894ad-07b4-4418-97fb-bd8e44bdb375.webp": "or-cut-2.webp",
+ "0bc9080e-3dfe-4123-a801-5aada3be99aa.webp": "or-cut-3.webp"
+}));
 function buildLook(entry,p,variants){
  const {type,color,front,back}=entry,group=p.id;
  const art=D.art(p,color,front),row=styles[art];
+ const preview=rackPreviews.get(front.split("/").pop());
  const bg=colors[color.toLowerCase()]||color;
  const url=D.photos(p).includes(front)?front:entry.original||'';
  const el=document.createElement('button');
  el.className='look';el.type='button';
  el.innerHTML=`<span class="swing"><svg viewBox="0 0 50 66" aria-hidden="true"><path d="M10 19C10 -2 40 -3 40 17C40 31 25 28 25 43V65" fill="none" stroke="#5b5143" stroke-width="3"/></svg><span class="cut"><img draggable="false" alt=""></span><span class="tag">OR<small>03</small></span></span>`;
  const cut=el.querySelector('.cut'),img=el.querySelector('img');
- const item={el,p,url,variants,group,color:variants[0]?.color||color,bg,type,front,art,back:D.valid(p,back)?back:'',first:entry.first};
+ const item={el,p,url,variants,group,color:variants[0]?.color||color,bg,type,front,art,preview,back:D.valid(p,back)?back:'',first:entry.first};
  if(row){
   const [g,photo,,,,top,bottom,points]=row,h=bottom-top;
   cut.style.width=300/h*100*.915/.81+'%';
   cut.style.clipPath='polygon('+points.split(' ').map(pt=>{const [x,y]=pt.split(',');return x/3+'% '+(y-top)/h*100+'%'}).join(',')+')';
   img.style.top=-top/h*100+'%';img.src=srcFor(g,photo);
- }else{cut.classList.add('auto',type);img.src=front}
+ }else{cut.classList.add('auto',type);img.src=preview||front}
  if(item.back){
   const other=document.createElement('span');other.className='cut auto back '+type;
   const backImg=new Image();backImg.alt='';backImg.draggable=false;
@@ -64,7 +72,13 @@ function buildLook(entry,p,variants){
   other.append(backImg);cut.after(other);backImg.src=item.back;
  }
  el.onclick=()=>{if(performance.now()-swiped<300)return;const n=looks.indexOf(item);if(n<0)return;choose(n,n===at?!detail:true)};
- img.onerror=()=>{const i=looks.indexOf(item);if(i<0)return;const before=looks[at];looks.splice(i,1);el.remove();if(!looks.length){host.hidden=true;return}choose(Math.max(0,looks.indexOf(before)),false)};
+ img.onerror=()=>{
+  if(item.preview){
+   item.preview=null;img.src=front;
+   if(looks[at]===item)draw();
+   return;
+  }
+  const i=looks.indexOf(item);if(i<0)return;const before=looks[at];looks.splice(i,1);el.remove();if(!looks.length){host.hidden=true;return}choose(Math.max(0,looks.indexOf(before)),false)};
  return item;
 }
 function position(){
@@ -121,6 +135,13 @@ function draw(){
  by('.color').textContent=(bn()?l.bg:l.color)+'  /  '+(l.art>=0?(l.art%2?t('Check','চেক'):t('Solid','সলিড')):t(...D.types[l.type]))+(rear?t(' · Back',' · পেছন'):'');
  by('.prev').disabled=by('.next').disabled=looks.length<2;
  for(const look of looks)look.el.classList.toggle('rear',rear&&look===l);
+ if(l.preview&&!rear){
+  const link=document.createElement('a');
+  link.href='product.html?id='+encodeURIComponent(l.p.id);
+  link.style.cssText='color:inherit;letter-spacing:.06em;text-underline-offset:3px;display:inline-block;padding:4px 0';
+  link.textContent=t('Photos ↗','আসল ছবি ↗');
+  by('.color').append(t(' · AI preview · ',' · এআই প্রিভিউ · '),link);
+ }
  by('h2').textContent=l.p.name;price();
  for(const v of looks)v.el.setAttribute('aria-label',v.p.name+' · '+(bn()?v.bg:v.color));
  for(const dir of [-1,1])by(dir<0?'.prev':'.next').setAttribute('aria-label',dir<0?t('Previous','আগেরটি'):t('Next','পরেরটি'));
