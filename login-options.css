@@ -1,0 +1,43 @@
+/* Keep the diagonal animation in atelier.css, including the sign-up flip. */
+.ca-shell #authPanel:has(.or-access) .or-portrait::before{
+ background-image:linear-gradient(0deg,#421708,#6f2a10a8 34%,transparent 69%),
+ linear-gradient(126deg,#ec7129 6%,#ef702a73 39%,#d3550012 67%),var(--portrait-image,none);
+ background-position:82% var(--portrait-y,20%)
+}
+@media(max-width:760px){
+ .ca-shell #authPanel:has(.or-access) .or-portrait::before{
+  background-image:linear-gradient(105deg,#662207eb 4%,#cb5119b0 42%,#ff7e290c 75%),var(--portrait-image,none);
+  background-position:50% var(--portrait-y,18%)
+ }
+}
+#socialLogin[hidden],#authPanel:has(#emailVerifyForm:not([hidden])) :is(#socialLogin,#socialNotice){display:none!important}
+#socialLogin .or-other{display:flex;gap:10px;align-items:center;justify-content:center;margin:16px 0 12px;color:#d9cfca;font-size:13px}
+.or-other::before,.or-other::after{content:'';flex:1;height:1px;background:#ffffff36}
+#socialButtons{display:flex;gap:8px;flex-wrap:wrap}
+#socialButtons button{display:flex;justify-content:center;align-items:center;flex:1 0 84px;min-height:46px;gap:6px;background:#fff;color:#17171a;border:1px solid #dadce0;border-radius:28px;font:600 13px 'DM Sans',sans-serif;cursor:pointer}
+#socialButtons svg{width:19px;height:19px}
+#socialButtons button:hover{background:#f9ede6}
+#socialButtons button:disabled{opacity:.72;cursor:wait}
+#socialNotice{color:#ffcead;font-size:14px;margin-top:14px;text-align:center}
+#socialNotice:empty{display:none}
+#portraitEditor{margin-top:20px;padding:clamp(13px,2vw,22px);background:#f8faff;border-radius:16px}
+#portraitEditor .panel-heading{margin-bottom:16px;gap:8px}
+#portraitEditor a{font-size:13px;font-weight:600;color:#274ec9}
+.or-editor-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:start;gap:20px}
+.or-login-preview{isolation:isolate;position:relative;display:flex;align-items:center;background:#1c1b20;aspect-ratio:2.39;border-radius:15px;overflow:hidden;padding:6%;container-type:inline-size}
+.or-login-preview:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(105deg,#662207eb 4%,#cb5119b0 42%,#ff7e290c 75%),#c85520 var(--portrait-image,url("account-look.webp")) 50% var(--portrait-y,18%)/cover no-repeat;clip-path:polygon(0 0,100% 0,100% 82%,0 100%)}
+.or-login-preview b{color:white;font:bold 26px/1 Georgia,serif;font-size:10cqw;letter-spacing:-.045em;margin-bottom:5%}
+#portraitFile{display:block;width:100%;margin:6px auto;padding:8px;font-size:13px}
+#portraitEditor .or-crop{display:grid;grid-template-columns:auto minmax(60px,1fr);align-items:center;gap:12px;font-size:13px;font-weight:600;margin:8px 0}
+#portraitEditor #portraitCrop{accent-color:#3251df;background:none;padding:0;width:100%;min-width:0}
+.or-editor-actions,#providerStatus{display:flex;flex-wrap:wrap;gap:8px}
+#portraitEditor button:disabled{opacity:.5;cursor:default}
+#portraitNote:not(:empty){margin:10px 0 0}
+#portraitNote[data-error=true]{color:#9c3120}
+.or-connections{border-top:1px solid var(--admin-line);margin-top:20px;padding-top:16px}
+.or-connections h3{font-size:16px;margin-bottom:4px}
+#providerStatus{margin:10px 0 15px}
+#providerStatus span{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;font-size:12px;color:#475271;background:#e6ebf8;border-radius:20px}
+#providerStatus span[data-ready=true]{color:#01644e;background:#d1f5e7}
+@media(max-width:1050px){.or-editor-grid{grid-template-columns:minmax(0,1fr);gap:14px}.or-login-preview{max-width:440px;width:100%}}
+@media(max-width:355px){#socialButtons{gap:5px}#socialButtons button{font-size:11px;gap:4px;flex-basis:74px;padding:2px}}

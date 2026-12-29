@@ -38,6 +38,7 @@
 @media(max-width:800px){#phoneMediaPanel .or-phone-summary,#phoneMediaPanel .or-phone-grid{grid-template-columns:1fr}#phoneMediaPanel .or-phone-summary>div,#phoneMediaPanel .or-phone-box{padding:15px}#phoneMediaPanel .or-phone-preview{height:230px}#phoneMediaPanel .or-phone-actions button{flex:1 1 140px}}
 </style>
 <link rel="stylesheet" href="atelier.css?v=1">
+<link rel="stylesheet" href="login-options.css?v=1">
 </head>
 <body class="admin-body">
 <div id="adminLogin" class="login-screen"><form id="loginForm" class="login-card"><span class="brand-mark">OR</span><p class="eyebrow">OUTFIT RELOAD 3.0</p><h1>Admin sign in</h1><label>Email<input id="loginEmail" type="email" autocomplete="username" placeholder="you@example.com" required></label><label>Password<input id="loginPassword" type="password" required autocomplete="current-password"></label><button class="btn btn-dark" type="submit">SIGN IN</button><p id="loginMessage" class="helper"></p></form></div>
@@ -299,6 +300,24 @@
 </div><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:14px"><div id="siteLogoPreview" style="width:64px;height:64px;border:1px solid #d9cfc3;background:#fbf9f5;display:grid;place-items:center;color:#9a7859;font:600 22px Georgia;overflow:hidden">OR</div><span class="helper">Logo preview · appears in the website header and footer.</span><button class="btn" id="removeSiteLogo" type="button">REMOVE IMAGE</button></div>
 <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px"><button class="btn btn-dark" id="saveSiteBranding" type="button">SAVE BRANDING</button><span id="siteBrandingMessage" class="helper" role="status">Loading website branding…</span></div>
 <p class="helper" style="margin-top:10px">The logo and logo text update on pages that load the shared branding script. The GitHub repository name and website URL do not change.</p></div>
+<div id="portraitEditor" class="cms-group" hidden>
+  <div class="panel-heading"><div><h2>Login page photo</h2><p class="helper">Customer sign-in and registration · Mobile preview</p></div><a href="account.html" target="_blank" rel="noopener">View page ↗</a></div>
+  <div class="or-editor-grid">
+    <div class="or-login-preview"><b>Welcome<br>back.</b></div>
+    <div>
+      <label for="portraitFile" class="field-label">Choose a photo</label>
+      <input id="portraitFile" type="file" accept="image/jpeg,image/png,image/webp">
+      <p class="helper">JPG, PNG or WebP up to 12 MB. Keep the subject on the right. The photo flips on sign-up.</p>
+      <label class="or-crop">Vertical position <input id="portraitCrop" type="range" min="0" max="100" value="18"></label>
+      <div class="or-editor-actions"><button type="button" id="portraitSave" class="btn btn-dark" disabled>Save photo</button><button type="button" id="portraitReset" class="btn btn-light">Use original</button></div>
+      <p id="portraitNote" role="status" class="helper"></p>
+    </div>
+  </div>
+  <div class="or-connections"><h3>Social sign-in</h3><p class="helper">Only providers enabled in Supabase appear on the customer page.</p>
+    <div id="providerStatus" role="status"></div>
+    <button type="button" id="recheckProviders" class="btn btn-light">Check again</button>
+  </div>
+</div>
 </section>
 <section class="admin-panel" id="settings"><div class="panel-heading"><div><p class="eyebrow">STORE CONFIGURATION</p><h2>Payment settings</h2><p class="helper">Control whether customers must pay the delivery charge through bKash before placing an order.</p></div></div>
 <div class="settings-grid"><div><span>Currency</span><b>BDT (৳)</b></div><div><span>Shipping · Inside Dhaka</span><b>৳80</b></div><div><span>Shipping · Outside Dhaka</span><b>৳130</b></div><div><span>Admin email</span><b>mh7112650@gmail.com</b></div></div>
@@ -350,5 +369,6 @@
  <nav aria-label="Matching sections"></nav>
 </dialog>
 <script defer src="atelier.js?v=1"></script>
+<script defer src="login-options.js?v=1"></script>
 </body></html>
 

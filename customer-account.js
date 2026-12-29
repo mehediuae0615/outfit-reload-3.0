@@ -2,6 +2,7 @@
   const sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
   const $ = id => document.getElementById(id);
   const authPanel = $('authPanel'), dashboardPanel = $('dashboardPanel');
+  window.ORLoginOptions?.customer(sb);
   let currentUser = null, currentOrders = [], wishlistBusy = false, activeOrderId = null;
   const AVATAR_BUCKET = 'customer-avatars';
   function message(id, text, type = '') { const el=$(id); if(el){el.textContent=text||'';el.className='ca-message'+(type?' '+type:'');} }
@@ -73,6 +74,10 @@
   $('refreshOrdersButton').addEventListener('click',loadOrders);window.setInterval(()=>{if(currentUser)loadOrders();},60000);$('refreshWishlistButton').addEventListener('click',loadWishlist);window.addEventListener('storage',e=>{if(e.key==='or_wishlist')loadWishlist();});
   document.querySelector('.ca-mobile-nav').addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;if((a.hash==='#ordersSection'||a.hash==='#profileSection'||a.hash==='#wishlistSection')&&!currentUser){e.preventDefault();showAuth('login');window.scrollTo({top:0,behavior:'smooth'});message('authMessage','Please sign in to view your account.','error');}});
   $('signOutButton').addEventListener('click',async()=>{const {error}=await sb.auth.signOut();if(error){message('profileMessage',error.message,'error');return;}currentUser=null;showAuth('login');});
-  sb.auth.onAuthStateChange(async(event,session)=>{if(event==='PASSWORD_RECOVERY'){const pass=prompt('Enter your new password (at least 8 characters):');if(pass&&pass.length>=8){const {error}=await sb.auth.updateUser({password:pass});message('authMessage',error?error.message:'Password updated. Please sign in.',error?'error':'success');if(!error)await sb.auth.signOut();}return;}if(session?.user&&!currentUser){try{await loadAccount(session.user);}catch(e){showAuth('login');message('authMessage',e.message||'Could not load your account.','error');}}else if(!session?.user){currentUser=null;showAuth('login');}});
+  sb.auth.onAuthStateChange((event,session)=>{
+    if(event==='INITIAL_SESSION')return; // getSession below handles the initial redirect
+    setTimeout(async()=>{if(event==='PASSWORD_RECOVERY'){const pass=prompt('Enter your new password (at least 8 characters):');if(pass&&pass.length>=8){const {error}=await sb.auth.updateUser({password:pass});message('authMessage',error?error.message:'Password updated. Please sign in.',error?'error':'success');if(!error)await sb.auth.signOut();}return;}if(session?.user&&!currentUser){try{await loadAccount(session.user);}catch(e){showAuth('login');message('authMessage',e.message||'Could not load your account.','error');}}else if(!session?.user){currentUser=null;showAuth('login');}
+    },0);
+  });
   sb.auth.getSession().then(({data,error})=>{if(error){showAuth('login');message('authMessage',error.message,'error');}else if(data.session?.user){loadAccount(data.session.user).catch(e=>{showAuth('login');message('authMessage',e.message||'Could not load your account.','error');});}else showAuth('login');});
 })();
