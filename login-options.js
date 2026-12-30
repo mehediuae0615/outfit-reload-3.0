@@ -60,6 +60,15 @@
     }catch{paint(node,'account-look.webp',18)}
     finally{clearTimeout(timer)}
   }
+  // Meta enforces app roles. This flag controls storefront visibility only.
+  const fbKey='facebook_login_published';
+  async function facebookVisible(client){
+    try{
+      const {data,error}=await client.from('store_settings').select('value').eq('key',fbKey).maybeSingle();
+      if(!error) return data?.value==='true';
+    }catch{}
+    return null;
+  }
   function customer(client){
     customerPhoto(client);
     const notice=byId('socialNotice'), row=byId('socialButtons');
@@ -70,9 +79,11 @@
     if(hash.has('error') || new URLSearchParams(location.search).has('error')) failed();
     const unlock=()=>row.querySelectorAll('button').forEach(b=>b.disabled=false);
     window.addEventListener('pageshow',event=>{unlock();if(event.persisted)notice.textContent=''});
-    settings().then(external=>{
+    settings().then(async external=>{
       for(const [provider,label] of Object.entries(providers)){
         if(external?.[provider]!==true) continue;
+        if(provider==='facebook' && new URLSearchParams(location.search).get('facebook')!=='test'
+            && !await facebookVisible(client)) continue;
         const b=document.createElement('button');
         b.type='button';
         b.innerHTML=icons[provider];
@@ -89,6 +100,7 @@
           }catch{unlock();failed()}
         };
         row.append(b);
+        byId('socialLogin').hidden=false;
       }
       byId('socialLogin').hidden=!row.childElementCount;
     });
@@ -133,16 +145,45 @@
       paint(preview,local||url(client,photo.path),photo.y);
       update();
     }
+    const help=status.parentElement.querySelector('.helper');
+    if(help)help.textContent='Facebook stays in test mode until you show it on the sign-in page. Publish the app in Meta first.';
+    const previewLink=document.createElement('a'), publish=document.createElement('button');
+    previewLink.href='account.html?facebook=test';
+    previewLink.target='_blank';previewLink.rel='noopener';
+    previewLink.className=publish.className=refresh.className;
+    previewLink.textContent='Test Facebook';publish.type='button';
+    previewLink.hidden=publish.hidden=true;
+    refresh.after(previewLink,publish);
+    let shown=null;
+    publish.onclick=async()=>{
+      if(shown===null||publish.disabled)return;
+      if(!shown&&!confirm('Only continue if Meta has published Outfit Reload and Facebook Login works for customers. Show Facebook on the sign-in page?'))return;
+      publish.disabled=true;
+      const value=String(!shown);
+      try{
+        const {error,data}=await client.from('store_settings').upsert({key:fbKey,value},{onConflict:'key'}).select('value').single();
+        if(error||data?.value!==value)throw Error();
+      }catch{message('Could not save Facebook visibility. Check the setting and retry.',true)}
+      await check();
+    };
     async function check(){
       refresh.disabled=true;
       status.textContent='Checking…';
       const config=await settings();
+      shown=config?.facebook===true?await facebookVisible(client):null;
+      previewLink.hidden=config?.facebook!==true;
+      publish.disabled=publish.hidden=shown===null;
+      publish.textContent=shown?'Hide Facebook':'Show Facebook';
       status.replaceChildren();
       for(const [id,name] of Object.entries({...providers,apple:'Apple'})){
         const badge=document.createElement('span');
         const enabled=id!=='apple' && config?.[id]===true;
         badge.dataset.ready=String(enabled);
         badge.textContent=name+' · '+(id==='apple'?'Off':!config?'Unknown':enabled?'Enabled':'Setup needed');
+        if(id==='facebook'&&enabled&&!shown){
+          badge.textContent='Facebook · '+(shown===null?'Visibility unknown':'Test only');
+          badge.dataset.ready='false';
+        }
         status.append(badge);
       }
       refresh.disabled=false;
