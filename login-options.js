@@ -66,8 +66,10 @@
     try{
       const {data,error}=await client.from('store_settings').select('value').eq('key',fbKey).maybeSingle();
       if(!error){
-        if(data?.value==='netlify-test' && location.hostname==='outfit-reload-3-0.netlify.app') return 'test';
-        return data?.value==='true';
+        // The previous Netlify build reads "true" as visible. Keep that value
+        // scoped to Netlify test access until the owner confirms Meta approval.
+        if(data?.value==='true' && location.hostname==='outfit-reload-3-0.netlify.app') return 'test';
+        return data?.value==='public';
       }
     }catch{}
     return null;
@@ -166,7 +168,7 @@
       if(shown===null||publish.disabled)return;
       if(!shown&&!confirm('Only continue if Meta has published Outfit Reload and Facebook Login works for customers. Show Facebook on the sign-in page?'))return;
       publish.disabled=true;
-      const value=String(!shown);
+      const value=shown?'false':'public';
       try{
         const {error,data}=await client.from('store_settings').upsert({key:fbKey,value},{onConflict:'key'}).select('value').single();
         if(error||data?.value!==value)throw Error();
