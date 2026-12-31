@@ -182,10 +182,10 @@ function shoulderFit(data,w,box){
  return {anchor,tilt,shoulderY,hasHook,apex,hookX};
 }
 function placement(box,prefs){
- const {left,top,width,height,neck,fit}=box;
+ const {left,width,height,neck,fit}=box;
  const crop=height*prefs.trim/100,h=height-crop;
  const anchor=prefs.original?(fit?.hookX??neck):(fit?.anchor??neck);
- const tilt=prefs.angle*Math.PI/180;
+ const tilt=(prefs.angle??0)*Math.PI/180;
  const cos=Math.cos(tilt),sin=Math.sin(tilt);
  let extent=0,minY=0,maxY=0;
  for(const x of [left-anchor,left+width-anchor])for(const y of [0,h]){
@@ -194,30 +194,31 @@ function placement(box,prefs){
  }
  const scale=Math.min(388/extent,820/(maxY-minY))*prefs.zoom/100;
  const y=(prefs.original?1:38-minY*scale)+prefs.y*9.15;
- return {scale,tilt,anchor,crop,y,depth:Math.max(112,Math.min(205,y+((fit?.shoulderY??height*.1)-crop)*scale+24))};
+ return {scale,tilt,anchor,crop,y,depth:Math.max(136,Math.min(250,y+((fit?.shoulderY??height*.1)-crop)*scale+68))};
 }
 function compose(photo,prefs){
- const {src,box}=photo,{left,top,width,height,neck,shoulder}=box;
+ const {src,box}=photo,{left,top,width,height}=box;
  const result=canvas(810,915),g=context(result);
  const {scale,tilt,anchor,crop,y,depth}=placement(box,prefs);
  if(!prefs.original){
- const arm=Math.min(315,Math.max(115,(shoulder||width)*scale*.4));
- const wood=prefs.finish==='wood',paint=g.createLinearGradient(0,0,0,150);
- const tones=wood?['#77452a','#e6b57b','#a26339','#683518']:['#101115','#545761','#25262a','#08090b'];
- tones.forEach((v,i)=>paint.addColorStop(i/3,v));
- g.save();g.translate(405,0);g.scale(1,depth/154);g.lineJoin=g.lineCap='round';
- g.fillStyle=paint;g.strokeStyle=tones[3];g.lineWidth=3;
- g.beginPath();g.moveTo(-20,4);g.quadraticCurveTo(0,-2,20,4);
- g.bezierCurveTo(42,43,arm*.85,70,arm,130);
- g.quadraticCurveTo(arm+13,158,arm-18,154);
- g.quadraticCurveTo(0,-18,18-arm,154);
- g.quadraticCurveTo(-arm-13,158,-arm,130);
- g.bezierCurveTo(-arm*.85,70,-42,43,-20,4);g.closePath();g.fill();g.stroke();
- g.strokeStyle=wood?'#f8d7a591':'#ffffff32';g.lineWidth=3;
- for(const side of [-1,1]){
-  g.beginPath();g.moveTo(side*20,17);g.quadraticCurveTo(side*45,44,side*(arm-20),117);g.stroke();
- }
- g.restore();
+  // Tuck the tips under the fabric at the sampled shoulder line.
+  const arm=Math.min(260,Math.max(84,width*scale*.265));
+  const wood=prefs.finish==='wood',paint=g.createLinearGradient(0,0,0,150);
+  const tones=wood?['#77452a','#e6b57b','#a26339','#683518']:['#101115','#545761','#25262a','#08090b'];
+  tones.forEach((v,i)=>paint.addColorStop(i/3,v));
+  g.save();g.translate(405,0);g.scale(1,depth/154);g.lineJoin=g.lineCap='round';
+  g.fillStyle=paint;g.strokeStyle=tones[3];g.lineWidth=3;
+  g.beginPath();g.moveTo(-20,4);g.quadraticCurveTo(0,-2,20,4);
+  g.bezierCurveTo(42,43,arm*.85,70,arm,130);
+  g.quadraticCurveTo(arm+13,158,arm-18,154);
+  g.quadraticCurveTo(0,-18,18-arm,154);
+  g.quadraticCurveTo(-arm-13,158,-arm,130);
+  g.bezierCurveTo(-arm*.85,70,-42,43,-20,4);g.closePath();g.fill();g.stroke();
+  g.strokeStyle=wood?'#f8d7a591':'#ffffff32';g.lineWidth=3;
+  for(const side of [-1,1]){
+   g.beginPath();g.moveTo(side*20,17);g.quadraticCurveTo(side*45,44,side*(arm-20),117);g.stroke();
+  }
+  g.restore();
  }
  g.translate(405+prefs.x*8.1,y);g.rotate(tilt);
  g.shadowColor='#20170e26';g.shadowBlur=8;g.shadowOffsetY=5;

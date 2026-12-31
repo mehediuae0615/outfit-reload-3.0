@@ -23,7 +23,7 @@
   form=null;idx=-1;photos={};q('#editor').replaceChildren();q('#editor').hidden=true;
   q('#list').hidden=false;q('#actions').hidden=false;
  }
- ui.innerHTML=`<link rel="stylesheet" href="rail-editor.css?v=6">
+ ui.innerHTML=`<link rel="stylesheet" href="rail-editor.css?v=7">
  <div class="top"><div><small>STOREFRONT &nbsp; / &nbsp; THE RAIL</small><h2>পোশাকের র‍্যাক</h2></div><a href="index.html?v=rail3" target="_blank" rel="noopener">সাইট দেখুন ↗</a></div>
  <div id="message" role="status" aria-live="polite">র‍্যাক খুললে এখানে পণ্যের তালিকা দেখাবে।</div>
  <fieldset><div id="actions" hidden><button id="new" class="primary">＋ পোশাক যোগ করুন</button><button id="power"></button><button id="refresh">রিফ্রেশ</button></div>
