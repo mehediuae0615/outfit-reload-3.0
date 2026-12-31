@@ -1,4 +1,4 @@
-import {catalog,match,reference,money,addSet} from './or-catalog.js';
+import {catalog,match,amountIn,reference,money,addSet} from './or-catalog.js?v=20261231.2';
 
 const endpoint='https://outfit-reload-chat.myg4183.workers.dev/';
 const bn=()=>document.documentElement.lang==='bn';
@@ -38,9 +38,9 @@ function bubble(text,user=false){
  const el=node(log,'div',text,user?'user':'answer');el.dir='auto';return el;
 }
 function bottom(){main.scrollTop=main.scrollHeight}
-let turns=[],pending=null,previous='',idle;
+let offer=[],turns=[],pending=null,previous='',idle;
 function reset(){
- pending?.abort();pending=null;turns=[];previous='';log.replaceChildren();
+ pending?.abort();pending=null;offer=[];turns=[];previous='';log.replaceChildren();
  $('.start').hidden=false;input.value='';resize();clearTimeout(idle);
 }
 function locale(){
@@ -153,6 +153,68 @@ function sensitive(s){
  const q=s.replace(/[০-৯]/g,c=>'০১২৩৪৫৬৭৮৯'.indexOf(c));
  return /[\w.+-]+@[\w.-]+\.\w+|(?:\d[ .()-]*){9,}|(?:otp|pin|password|পাসওয়ার্ড|ওটিপি)\s*[:=]?\s*\d{3,}|\bOR-[A-Za-z0-9]{6,}/i.test(q);
 }
+const sumPrices=items=>items.reduce((total,p)=>total+p.price,0);
+const deliveryTopic=q=>/deliver|shipping|postage|courier|ডেলিভারি|ডেলিভারী|শিপিং|কুরিয়ার|কুরিয়ার|ডেলিভেরি/i.test(q);
+function deliveryText(store,total,say){
+ const unknown=say('Please check delivery at checkout.','ডেলিভারি চার্জ চেকআউটে দেখে নাও।');
+ if(!store||store.threshold==null)return unknown;
+ const {threshold,fees}=store;
+ const rule=threshold?say('Delivery is free nationwide from '+money(threshold)+' after discounts.',
+  'ছাড়ের পর পণ্যের মোট দাম '+money(threshold)+' বা বেশি হলে সারা দেশে ডেলিভারি ফ্রি।'):'';
+ if(total&&threshold&&total>=threshold)return say('Delivery is free inside and outside Dhaka for '+money(total)+'. ',
+  'মোট '+money(total)+' হলে ঢাকায় ও ঢাকার বাইরে ডেলিভারি ফ্রি। ')+rule;
+ const rates=fees.every(v=>Number.isFinite(v)&&v>=0)?
+  say('Delivery in Dhaka is '+money(fees[0])+', outside Dhaka '+money(fees[1])+'.',
+      'ঢাকার ভেতরে ডেলিভারি '+money(fees[0])+', ঢাকার বাইরে '+money(fees[1])+'।'):unknown;
+ const below=total&&threshold?say('The subtotal of '+money(total)+' is below the free delivery threshold. ',
+  'মোট '+money(total)+' হওয়ায় ফ্রি ডেলিভারির শর্ত পূরণ হয়নি। '):'';
+ return (below+rates+' '+rule).trim();
+}
+
+function shopReply(q,store,query,previousOffer){
+ const bengali=!/in english|ইংরেজিতে/i.test(q)&&(/in bangla|in bengali|[অ-হ]/i.test(q)||(!/[a-z]/i.test(q)&&bn()));
+ const say=(en,bd)=>bengali?bd:en;
+ const delivery=deliveryTopic(q)&&(!/track|time|days?|when|how long|cancel|late|status|return|cash on delivery|কবে|সময়|সময়|দিন|বাতিল|ট্র্যাক|ক্যাশ অন ডেলিভারি/i.test(q)||/ফ্রি|খরচ|চার্জ|free|charge|cost|\bfee/i.test(q));
+ const selection=query.outfit||query.wanted.length||query.named;
+ const wantsSet=query.outfit&&(query.budget||query.wanted.length>1||/show|want|suggest|recommend|full set|দেখাও|চাই|সাজা|কম্বো/i.test(q));
+ const lookup=selection&&(wantsSet||query.specific||query.budget||/stock|available|find|show|price|buy|lagbe|স্টক|দাম|আছে|দেখাও|খুঁজ|কিন|চাই|লাগবে/i.test(q));
+ const refersBack=/this|that|these|এটা|সেটটি|এগুল|ওই|এই|আগের/i.test(q);
+ if(delivery&&(!lookup||(refersBack&&!query.wanted.length&&!query.named))){
+  const discount=/coupon|discount|কুপন|ছাড়|ছাড়/i.test(q);
+  let total=discount&&!/after discount|ছাড়ের পর|ছাড়ের পর/i.test(q)?0:amountIn(q);
+  if(!total&&previousOffer.length&&store&&!discount&&!/cart|bag|ব্যাগ/i.test(q)){
+   const current=previousOffer.map(id=>store.products.find(p=>p.id===id));
+   if(current.every(Boolean))total=sumPrices(current);
+  }
+  return {text:deliveryText(store,total,say),items:[],keep:true};
+ }
+ if(!lookup||/how to wash|style tips|কীভাবে ধু|how to style|return policy/i.test(q))return null;
+ if(!store)return {text:say('I couldn’t check live stock. Please try again or open the collection.',
+  'এখন স্টক যাচাই করতে পারছি না। আবার চেষ্টা করো বা কালেকশন দেখো।'),items:[],retry:true};
+ const items=query.outfit?query.picks:query.list.slice(0,4);
+ if(!items.length)return {text:say('I couldn’t match all the requested options in the current catalog. Try another size, colour or budget.',
+  'বর্তমান তালিকায় সব শর্ত একসঙ্গে মেলাতে পারিনি। অন্য সাইজ, রং বা বাজেট দিয়ে দেখতে পারো।'),items:[]};
+ const total=sumPrices(items);
+ const lines=items.map(p=>{
+  const v=p.options.length===1?p.options[0]:null;
+  const choice=v?[v.size,v.color].filter(s=>s&&s!=='One Size'&&s!=='Default').join(' · '):'';
+  return p.name+(choice?' ('+choice+')':'')+' — '+money(p.price);
+ });
+ if(query.outfit)lines.push(say('Set subtotal: ','সেটের মোট দাম ')+money(total));
+ if(delivery)lines.push(deliveryText(store,query.outfit||items.length===1?total:0,say));
+ return {text:lines.join('\n'),items,set:query.outfit};
+}
+
+// Strip internal product records and markers before rendering a model reply.
+function parseReply(answer){
+ const ids=[];
+ const text=answer.replace(/\[\[\s*items\s*:\s*([^\]]*)\]\]/gi,(_,numbers)=>{
+  ids.push(...numbers.replace(/[০-৯]/g,c=>'০১২৩৪৫৬৭৮৯'.indexOf(c)).split(',').map(Number));return '';
+ }).replace(/\*\*/g,'').split('\n')
+ .filter(line=>!/(?:\|.*\||^\s*#?[0-9০-৯]+\s*—.*—|^\s*(?:public catalog|budget picks|only this set|\x60{3})|\[\[\s*items)/i.test(line))
+ .join('\n').replace(/\n{3,}/g,'\n\n').trim();
+ return {text,ids};
+}
 function forget(){clearTimeout(idle);idle=setTimeout(reset,15*60*1000)}
 async function ask(q){
  if(!q||pending)return;
@@ -161,51 +223,53 @@ async function ask(q){
  forget();const ctrl=new AbortController();pending=ctrl;
  input.value='';resize();bubble(q,true);
  const wait=node(log,'div',t('Thinking…','ভাবছি…'),'wait');bottom();
- let store,query,answer,timeout;
+ let store,query,local,answer='',timeout;
  try{
-  store=await catalog().catch(()=>null);
+  const intent=match(q,[]);
+  const refresh=deliveryTopic(q)||intent.outfit||intent.wanted.length>0||/stock|price|available|size|স্টক|দাম|আছে|সাইজ/i.test(q);
+  store=await catalog(refresh).catch(()=>null);
   if(ctrl.signal.aborted)return;
   const all=store?.products||[];
-  const follow=/আরও|আরো|এর মধ্যে|এটার|ওটার|cheaper|instead|another|কম দামে|অন্যটা/i.test(q);
-  query=match(follow?q+' '+previous:q,all);
-  let shop=store?reference(store,query):'Catalog unavailable. Do not quote prices, stock or sizes. Refer store questions to support.';
-  const context=[...turns,q];
-  while(context.length>11||context.join('').length>5100)context.splice(0,2);
-  timeout=setTimeout(()=>ctrl.abort(),42000);
-  const r=await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl.signal,
-    headers:{'Content-Type':'application/json'},body:JSON.stringify({turns:context,shop})});
-  if(!r.ok)throw Error();
-  answer=(await r.json()).answer;
-  if(!answer?.trim())throw Error();
+  const follow=!deliveryTopic(q)&&/আরও|আরো|এটার|ওটার|cheaper|instead|another|কম দামে|অন্যটা/i.test(q);
+  const direct=match(q,all);
+  query=follow&&!direct.wanted.length&&!direct.outfit?match(q+' '+previous,all):direct;
+  local=shopReply(q,store,query,offer);
+  if(!local){
+   const shop=store?reference(store,query):'Catalog unavailable. Do not quote prices, stock or sizes. Refer store questions to support.';
+   const context=[...turns,q];
+   while(context.length>11||context.join('').length>5100)context.splice(0,2);
+   timeout=setTimeout(()=>ctrl.abort(),42000);
+   const r=await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl.signal,
+     headers:{'Content-Type':'application/json'},body:JSON.stringify({turns:context,shop})});
+   if(!r.ok)throw Error();
+   const data=await r.json();
+   if(typeof data.answer==='string')answer=data.answer;
+  }
  }catch{answer=''}finally{clearTimeout(timeout)}
  if(pending!==ctrl)return;
  const waitBefore=wait.previousElementSibling;wait.remove();pending=null;resize();forget();
- const all=store?.products||[],ids=[];
- const text=answer.replace(/\[\[\s*items\s*:\s*([\d,\s]+)\]\]/gi,(_,numbers)=>{ids.push(...numbers.split(',').map(Number));return ''}).replace(/\*\*/g,'').trim();
- const isSupport=/refund|deliver|shipping|exchange|return policy|order status|track order|support|contact|ডেলিভারি|ফেরত|রিটার্ন|যোগাযোগ|অর্ডার|কুরিয়ার|কুরিয়ার/i.test(q);
- let picks=[...new Set(ids)].map(i=>all[i-1]).filter(p=>p&&(!query?.budget||p.price<=query.budget)).slice(0,5);
- let set=false;
- if(query?.outfit&&(picks.length||!text||query.wanted.length||/বাজেট|টাকা|৳|budget|outfit/i.test(q))){
-  if(query.picks.length){
-   if(picks.length<2||query.budget)picks=query.picks;
-   set=true;
-  }else if(query.budget)picks=[];
- }else if(!picks.length&&query?.wanted.length&&(!text||/খুঁজ|দেখাও|দাম|show|find|stock|price|lagbe/i.test(q)))picks=query.list.slice(0,4);
- if(text||answer&&picks.length){
-  const reply=text||t('Here are the options.','এগুলো দেখতে পারো।');
-  bubble(reply);turns.push(q,reply.slice(0,1100));turns=turns.slice(-10);previous=q;
+ const all=store?.products||[];
+ const {text,ids}=parseReply(answer);
+ const isSupport=deliveryTopic(q)||/refund|exchange|return policy|order status|track order|support|contact|ফেরত|রিটার্ন|যোগাযোগ|অর্ডার/i.test(q);
+ const allowed=query?.wanted.length||query?.named?query.list:all;
+ const suggested=[...new Set(ids)].map(i=>allowed.find(p=>p.n===i)).filter(p=>p&&(!query?.budget||p.price<=query.budget)).slice(0,5);
+ const picks=local?.items??suggested;
+ const set=!!local?.set;
+ const reply=local?.text||text||(picks.length?t('Here are the options.','এগুলো দেখতে পারো।'):'');
+ if(!local?.keep)offer=set||picks.length===1?picks.map(p=>p.id):[];
+ if(reply&&!local?.retry){
+  bubble(reply);turns.push(q,reply.slice(0,1100));turns=turns.slice(-10);
+  if(!local?.keep)previous=q;
  }else{
-  bubble(t('AI is temporarily unavailable. You can retry or browse the store.','AI এখন সাড়া দিচ্ছে না। আবার চেষ্টা করো বা দোকানে দেখে নাও।'));
+  bubble(reply||t('AI is temporarily unavailable. You can retry or browse the store.','AI এখন সাড়া দিচ্ছে না। আবার চেষ্টা করো বা দোকানে দেখে নাও।'));
   const row=node(log,'div','','links');
   node(row,'button',t('Retry','আবার চেষ্টা')).onclick=()=>{if(!pending){row.remove();ask(q)}};
   link(row,t('Browse','পণ্য দেখো'),'collections.htm');
-  if(picks.length)bubble(t('Store matches','স্টোরে মিলেছে'));
-  if(store&&isSupport&&store.fees.every(Number.isFinite))bubble(t('Delivery in Dhaka / elsewhere','ঢাকায় / ঢাকার বাইরে ডেলিভারি')+' · '+store.fees.map(money).join(' / ')+(store.threshold?t(' · Free from ',' · ফ্রি ডেলিভারি শুরু ')+money(store.threshold):''));
  }
  const firstNew=waitBefore?.nextElementSibling||log.firstElementChild;
  if(picks.length)cards(picks,set);
- if(all.length&&/সাইজ|মাপ বাছ|মাপ ঠিক|\bsize\b|sizing|ফিটিং/i.test(q))sizeFinder(all);
- if(isSupport||!answer)support();
+ if(!local&&all.length&&/সাইজ|মাপ বাছ|মাপ ঠিক|\bsize\b|sizing|ফিটিং/i.test(q))sizeFinder(all);
+ if(isSupport||!reply||local?.retry)support();
  while(log.children.length>55)log.firstElementChild.remove();
  bottom();
  if(firstNew?.isConnected&&firstNew.getBoundingClientRect().top<main.getBoundingClientRect().top)firstNew.scrollIntoView({block:'start'});

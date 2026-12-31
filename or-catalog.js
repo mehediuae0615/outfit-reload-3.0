@@ -4,12 +4,11 @@ const unique = values => [...new Set(values.filter(Boolean))];
 export const money = n => '৳'+n.toLocaleString('en-BD');
 const numeric = s => clean(s).replace(/[০-৯]/g,c=>'০১২৩৪৫৬৭৮৯'.indexOf(c)).replace(/(\d),(?=\d{3})/g,'$1');
 const groups=[
- ['top',/shirt|shart|shrt|shrit|tee\b|polo|drop shoulder|শার্ট|টিশার্ট|গেঞ্জি/i],
- ['bottom',/pant|pent|trouser|jeans|baggy|প্যান্ট|পেন্ট|জিন্স/i],
+ ['top',/shirt|shart|shrt|shrit|tee\b|polo|drop shoulder|শার্ট|সার্ট|টিশার্ট|গেঞ্জি/i],
+ ['bottom',/\b(?:pants?|pent|trousers?|jeans|baggy)\b|প্যান্ট|পেন্ট|জিন্স/i],
  ['shoe',/shoe|sneaker|juta|জুতা|জুতো|স্নিকার/i],
- ['accessory',/watch|ghori|ঘড়ি|ঘড়ি|sunglass/i]
+ ['accessory',/\bwatch(?:es)?\b|ghori|ঘড়ি|ঘড়ি|sunglass/i]
 ];
-const colors=[['black',/black|kalo|kala|কালো/],['white',/white|sada|সাদা/],['red',/red|lal|লাল/],['blue',/blue|nil\b|নীল/],['cream',/cream|ক্রিম/],['green',/green|sobuj|সবুজ/],['brown',/brown|বাদামি/]];
 async function read(path){
  const c=new AbortController(),timer=setTimeout(()=>c.abort(),7500);
  try{
@@ -25,48 +24,114 @@ export async function catalog(force=false){
   read('products?select=id,name,price,sale_price,sale_starts_at,sale_ends_at,image_urls,sizes,colors,category_id,stock,material,size_guide&is_active=eq.true&stock=gt.0&order=name.asc&limit=100'),
   read('categories?select=id,name').catch(()=>[]),
   read('product_variants?select=product_id,size,color,stock&stock=gt.0&limit=1000'),
-  read('store_settings?select=key,value&key=in.(cms_global,free_delivery_settings)').catch(()=>[])
+  read('store_settings?select=key,value&key=in.(cms_global,free_delivery_settings)').catch(()=>null)
  ]);
- const setting=k=>{try{return JSON.parse(settings.find(x=>x.key===k).value)||{}}catch{return {}}};
+ const setting=k=>{
+  if(!settings)return null;
+  const raw=settings.find(x=>x.key===k)?.value;
+  try{return typeof raw==='string'?JSON.parse(raw||'{}'):raw||{}}catch{return null}
+ };
  const cfg=setting('cms_global'),free=setting('free_delivery_settings');
  const products=rows.map(p=>{
   const category=categories.find(c=>c.id===p.category_id)?.name||'';
   const name=clean(p.name).slice(0,70);
-  const group=groups.find(([,re])=>re.test(category||name))?.[0]||'other';
+  const group=groupNames(category)[0]||groupNames(name)[0]||'other';
   const options=variants.filter(v=>v.product_id===p.id&&v.stock>0);
-  const price=window.ORStoreDisplay.price(p);
+  const price=Number(window.ORStoreDisplay.price(p));
   return {id:p.id,name,category,group,material:clean(p.material).slice(0,35),guide:clean(p.size_guide).slice(0,170),
    price,options,image:p.image_urls?.[0],sizes:unique(options.map(v=>v.size)),colors:unique(options.map(v=>v.color))};
  }).filter(p=>p.price>0&&p.options.length);
  products.forEach((p,i)=>p.n=i+1);
- const fees=[Number(cfg.deliveryInside),Number(cfg.deliveryOutside)];
- const threshold=free.enabled&&Number(free.threshold)>0?Number(free.threshold):0;
+ const fees=cfg?[Number(cfg.deliveryInside??80),Number(cfg.deliveryOutside??130)]:[NaN,NaN];
+ // Same rule as checkoutDeliveryFee, applied to the discounted subtotal.
+ const threshold=!free?null:(free.enabled===true?Math.max(1,Number(free.threshold)||1500):0);
  cache={products,fees,threshold};last=Date.now();return cache;
 }
+const colours = [
+ ['black',/\b(?:black|kalo|kala)\b|কালো|কালা/], ['white',/\b(?:white|sada)\b|সাদা/],
+ ['red',/\b(?:red|lal)\b|লাল/], ['sky blue',/\bsky blue\b|আকাশি/],
+ ['navy blue',/\bnavy(?: blue)?\b|নেভি/], ['blue',/\b(?:blue|nil|neel)\b|নীল|নিল রং/], ['cream',/\bcream\b|ক্রিম/],
+ ['green',/\b(?:green|sobuj)\b|সবুজ/], ['brown',/\bbrown\b|বাদামি|বাদামী/],
+ ['gray',/\bgr[ae]y\b|ধূসর|গ্রে/], ['yellow',/\byellow\b|হলুদ/], ['pink',/\bpink\b|গোলাপি/],
+ ['purple',/\bpurple\b|বেগুনি/], ['beige',/\bbeige\b|বেইজ/], ['orange',/\borange\b|কমলা/]
+];
+const groupNames=q=>groups.filter(([,re])=>re.test(q)).map(([name])=>name);
+const sizeOf=q=>q.match(/(?:^|[\s(:=\/-])(xxxl|xxl|xl|xs|s|m|l|[2-5]xl|[2-5]\d)(?=$|[\s).,!?।:;/-]|সাইজ)/i)?.[1]?.toUpperCase();
+const colorOf=q=>colours.find(([,re])=>re.test(q))?.[0];
+const normSize=v=>numeric(v).toUpperCase().replace('XXXL','3XL').replace('2XL','XXL');
+const normColor=v=>clean(v).toLowerCase().replace(/^grey$/,'gray');
+const constraints=q=>({size:sizeOf(q),color:colorOf(q)});
+const isSpecific=f=>!!(f.size||f.color);
+export function amountIn(text){
+ const q=numeric(text).toLowerCase();
+ const a=q.match(/(?:৳|tk|bdt|budget|under|below|বাজেট|দাম|total|subtotal|মোট)\s*(?:is|of|হলো|:)?\s*৳?\s*([1-9]\d{2,5})(?!\d)/)?.[1]||
+ q.match(/(?:^|[^\d])([1-9]\d{2,5})\s*(?:tk|taka|bdt|টাক|৳|এর মধ্যে|এর নিচে|er moddhe)/)?.[1];
+ return Number(a||0);
+}
+
+// Keep each size and colour tied to its garment. A generic introduction
+// ("shirt and pants ...") may precede the specific requests.
+function filtersFor(q,need){
+ const filters=new Map(need.map(g=>[g,{}]));
+ const parts=q.replace(/(shirts?|pants?|tees?|শার্ট|প্যান্ট)\s+(?=(?:[2-5]\d|xxl|xl|xs|s|m|l)\s+(?:size|সাইজ|blue|black|white|red|নীল|কালো|সাদা|লাল))/g,'$1,').split(/\s+(?:and|with|আর|ও|এবং|সাথে|ar|ebong)\s+|[,।;!?+&\n]|[.](?=\s|$)/);
+ let active,leading={};
+ for(const part of parts){
+  const targets=groupNames(part).filter(g=>filters.has(g));
+  const f=constraints(part);
+  if(targets.length>1){active=null;continue}
+  if(targets.length===1){
+   active=targets[0];
+   Object.assign(filters.get(active),leading);leading={};
+  }
+  const target=active|| (need.length===1?need[0]:null);
+  const dest=target?filters.get(target):leading;
+  if(f.size)dest.size=f.size;
+  if(f.color)dest.color=f.color;
+ }
+ if(isSpecific(leading)){
+  const g=need.includes('top')&&(!leading.size||isNaN(leading.size))?'top':need.includes('bottom')?'bottom':need[0];
+  if(g)Object.assign(filters.get(g),leading);
+ }
+ return filters;
+}
+
 export function match(text,products){
- const q=numeric(text).toLowerCase(),wanted=groups.filter(([,r])=>r.test(q)).map(([g])=>g);
- const outfit=wanted.length>1||(/সেট|\bset\b/.test(q)&&/টাক|taka|bdt|৳|budget|বাজেট/.test(q))||/outfit|পোশাকের সেট|আউটফিট|মিলিয়ে|মিলিয়ে|কম্বো|full set|miliye|milaye|পুরো সেট|complete look/.test(q);
- const shopping=outfit||wanted.length||/shop|budget|product|stock|delivery|return policy|ডেলিভারি|বাজেট|পণ্য|সাইজ|শপিং/.test(q);
- const amount=q.match(/(?:৳|tk|bdt|budget|under|below|বাজেট|দাম)\s*(?:is|of|হলো)?\s*([1-9]\d{2,5})(?!\d)/)?.[1]||q.match(/(?:^|[^\d])([1-9]\d{2,5})\s*(?:tk|taka|bdt|টাক|৳|এর মধ্যে|এর নিচে|er moddhe)/)?.[1];
- const budget=shopping?Number(amount||0):0;
- const size=q.match(/(?:^|\s)(xxl|xl|xs|s|m|l|3xl|[34]\d)(?=\s|$)/i)?.[1].toUpperCase();
- const color=colors.find(([,r])=>r.test(q))?.[0];
- const matches=p=>p.options.some(v=>(!size||clean(v.size).toUpperCase()===size)&&(!color||clean(v.color).toLowerCase()===color));
- const relevant=products.filter(p=>!budget||p.price<=budget);
- const list=relevant.filter(p=>(!wanted.length||wanted.includes(p.group))&&matches(p)).sort((a,b)=>a.price-b.price);
+ const q=numeric(text).toLowerCase().replace(/\boutfit reload\b/g,'').replace(/(\d{2})\s*ইঞ্চি/g,'$1 ');
+ const exact=products.filter(p=>p.name.length>=5&&q.includes(clean(p.name).toLowerCase()));
+ const wanted=unique([...groupNames(q),...exact.map(p=>p.group)]),budget=amountIn(q);
+ const outfit=wanted.length>1||(/সেট|\bset\b/.test(q)&&!!budget)||/outfit|পোশাকের সেট|আউটফিট|মিলিয়ে|মিলিয়ে|কম্বো|full set|miliye|milaye|পুরো সেট|complete look/.test(q);
+ const need=outfit&&wanted.length<2?unique(['top','bottom',...wanted]):wanted;
+ const filters=filtersFor(q,need);
+ const list=[];
+ for(const p of products){
+  if((budget&&p.price>budget)||(need.length&&!filters.has(p.group)))continue;
+  if(exact.some(x=>x.group===p.group)&&!exact.includes(p))continue;
+  const f=filters.get(p.group)||{};
+  const options=p.options.filter(v=>(!f.size||normSize(v.size)===normSize(f.size))&&(!f.color||normColor(v.color)===f.color));
+  if(!options.length)continue;
+  list.push({...p,options,sizes:unique(options.map(v=>v.size)),colors:unique(options.map(v=>v.color))});
+ }
+ list.sort((a,b)=>a.price-b.price);
+ // Only complete sets of in-stock variants qualify. For a fixed budget,
+ // preserve the original closest-total ranking without dropping dearer items.
  let picks=[];
  if(outfit){
-  const need=wanted.length>1?wanted:['top','bottom'];
-  const pool=need.map(g=>relevant.filter(p=>p.group===g&&(!size||g==='shoe'||g==='accessory'||p.sizes.includes(size))).sort((a,b)=>Number(matches(b))-Number(matches(a))||a.price-b.price).slice(0,12));
+  const pools=need.map(g=>list.filter(p=>p.group===g));
   let best=-1;
-  function fit(i,set,sum,score){
-   if(budget&&sum>budget)return;
-   if(i===pool.length){if(score>best){picks=set;best=score}return}
-   for(const p of pool[i])fit(i+1,[...set,p],sum+p.price,score+(matches(p)?100:0)+(budget?p.price/budget:-p.price/100000));
+  function fit(i,set,sum){
+   if(i===pools.length){
+    if(sum>best){best=sum;picks=set}
+    return;
+   }
+   for(const p of pools[i]){
+    if(budget&&sum+p.price>budget)break;
+    fit(i+1,[...set,p],sum+p.price);
+    if(best===budget||(!budget&&best>=0))return;
+   }
   }
-  fit(0,[],0,0);
+  if(pools.every(pool=>pool.length))fit(0,[],0);
  }
- return {outfit,budget,wanted,list,picks};
+ return {outfit,budget,wanted,list,picks,specific:[...filters.values()].some(isSpecific),named:!!exact.length};
 }
 export function reference(store,selection){
  const {products,fees,threshold}=store;
@@ -78,12 +143,12 @@ export function reference(store,selection){
  if(current)text+=' Product being viewed #'+current.n+'.';
  if(selection.picks.length)text+=' Budget picks '+selection.picks.map(p=>p.n).join(',')+' total BDT '+selection.picks.reduce((s,p)=>s+p.price,0)+' before delivery.';
  if(selection.outfit&&!selection.picks.length)text+=' No full set matched local filters, ask to adjust.';
- text+='\nPublic catalog: number|title|category|BDT|size:colors in stock|material|size chart. Do not infer exact fit if missing.\n';
+ text+='\nPrivate formatting for public items. Never repeat catalog rows or internal numbers. Use natural language. Never infer missing sizes or stock.\n';
  const pool=selection.picks.length&&selection.budget?selection.picks:products;
  if(pool!==products)text+='Only this set is selected. Use these exact names, prices and total. End with [[items:'+pool.map(p=>p.n).join(',')+']].\n';
  for(const p of pool){
   const combos=p.sizes.map(s=>s+':'+p.options.filter(v=>v.size===s).map(v=>v.color).join(',')).join(';');
-  const line=[p.n,p.name,p.category,p.price,combos,p.material,p.guide].join('|')+'\n';
+  const line=['#'+p.n,p.name,p.category,'BDT '+p.price,combos,p.material,p.guide].filter(Boolean).join(' — ')+'\n';
   if(text.length+line.length>4800)break;
   text+=line;
  }
