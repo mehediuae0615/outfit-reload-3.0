@@ -41,7 +41,7 @@
 <link rel="stylesheet" href="login-options.css?v=final1">
 <style>
   html[data-or-brand-pending] :is(#adminLogin .brand-mark,#adminLogin .eyebrow,.admin-brand){visibility:hidden}
-  </style><script src="storefront-load.js?v=final1"></script></head>
+  </style><script src="storefront-load.js?v=final1"></script><link rel="stylesheet" href="assistant.css?v=4"></head>
 <body class="admin-body">
 <div class="or-session-wait" id="sessionWait" role="status" aria-label="Loading account"></div>
 <script>setTimeout(()=>{const box=document.getElementById('sessionWait');if(box&&!box.hidden){box.textContent='Connection is slow. ';const retry=document.createElement('a');retry.href=location.pathname;retry.textContent='Retry';box.append(retry)}},12000)</script>
@@ -364,9 +364,46 @@
 <div class="form-row"><label>Default variant stock<input id="pVariantStock" type="number" min="0" value="10" required></label><button class="btn btn-light" id="generateVariants" type="button">GENERATE SIZE / COLOR STOCK</button></div>
 <div id="variantRows" class="variant-list"></div>
 <div class="check-grid"><label><input id="pNewArrival" type="checkbox"> New Arrival</label><label><input id="pBestSeller" type="checkbox"> Best Seller</label><label><input id="pFeatured" type="checkbox"> Featured</label><label><input id="pTrending" type="checkbox"> Trending</label><label><input id="pActive" type="checkbox" checked> Visible on website</label></div>
-<label>Product photos (multiple)<input id="pImages" type="file" accept="image/*" multiple></label><p id="existingImages" class="helper"></p><button class="btn btn-dark" id="saveProductBtn" type="submit">SAVE PRODUCT ONLINE</button></form><p class="helper">Products are saved to your Supabase store.</p></div></div>
-<div id="adminAiWidget" class="or-ai-widget" hidden><button id="adminAiLauncher" class="or-ai-launcher" type="button" aria-label="Open Outfit Reload AI">✦ AI</button><section id="adminAiPanel" class="or-ai-panel" hidden aria-label="Outfit Reload AI Controller"><header class="or-ai-head"><div><strong data-or-brand-copy>OUTFIT RELOAD AI</strong><small>Admin Controller · Bengali supported</small></div><button id="adminAiClose" type="button" aria-label="Close AI">×</button></header><div id="adminAiMessages" class="or-ai-messages" aria-live="polite"><div class="or-ai-bubble or-ai-bot">হ্যালো! Admin Panel-এর কাজ বাংলায় বলো। যেমন: আজকের অর্ডারগুলো দেখাও, অথবা কোনো পণ্যের স্টক পরিবর্তন করো।</div></div><div class="or-ai-prompts"><button type="button" data-ai-prompt="আজকের স্টোরের সারাংশ দেখাও।">আজকের সারাংশ</button><button type="button" data-ai-prompt="Pending অর্ডারগুলো দেখাও।">Pending orders</button><button type="button" data-ai-prompt="কম স্টকের পণ্যগুলো দেখাও।">Low stock</button></div><form id="adminAiForm" class="or-ai-form"><textarea id="adminAiInput" rows="2" maxlength="3000" placeholder="বাংলায় নির্দেশ দাও…" required></textarea><button id="adminAiSend" type="submit">Send</button></form><p class="or-ai-note">পরিবর্তন করার আগে AI তোমার অনুমতি চাইবে।</p></section></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js?v=final1"></script><script src="rail-data.js?v=3"></script><script src="rail-editor.js?v=3"></script><script src="admin-navigation.js?v=20261225-1"></script><script src="admin-premium.js?v=20261226-1"></script><script src="or-image-optimize.js?v=20261226-lite1"></script><script src="or-ads.js?v=20261226-1"></script><script src="or-ads-admin.js?v=20261226-1"></script><script src="phone-media-admin.js?v=20261227-2"></script><script src="admin.js?v=final1"></script>
+<label>Product photos (multiple)<input id="pImages" type="file" accept="image/*" multiple></label><p id="existingImages" class="helper"></p><div id="productRail" hidden style="grid-column:1/-1;min-width:0"></div><button class="btn btn-dark" id="saveProductBtn" type="submit">SAVE PRODUCT ONLINE</button></form><p class="helper">Products are saved to your Supabase store.</p></div></div>
+<div id="adminAiWidget" class="or-ai-widget" hidden lang="bn">
+ <svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
+  <symbol id="aiStar" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M13 2Q14 15 26 16Q14 17 13 30Q12 17 0 16Q12 15 13 2M25 0Q25 6 31 7Q25 8 25 14Q24 8 19 7Q24 6 25 0"/></symbol>
+ </defs></svg>
+ <button id="adminAiLauncher" class="or-ai-launcher" type="button" aria-label="অ্যাডমিন AI খুলুন" aria-controls="adminAiPanel" aria-expanded="false"><svg><use href="#aiStar"/></svg>OR AI</button>
+ <section id="adminAiPanel" class="or-ai-panel" role="dialog" hidden aria-label="OR AI · অ্যাডমিন সহকারী">
+  <header class="or-ai-head">
+   <span class="badge"><svg><use href="#aiStar"/></svg></span><div><strong>OR AI</strong><small>অ্যাডমিন সহকারী</small></div>
+   <button id="aiReset" type="button" aria-label="নতুন চ্যাট" title="নতুন চ্যাট"><svg viewBox="0 0 24 24"><path d="M20 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5M17 3l4 4-10 10-5 1 1-5Z"/></svg></button>
+   <button id="adminAiClose" type="button" aria-label="বন্ধ করুন"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+  </header>
+  <div id="adminAiMessages" class="or-ai-messages" role="log" aria-live="polite" aria-relevant="additions text">
+   <div id="aiStart">
+    <div class="ai-lead"><small>OUTFIT RELOAD &nbsp; / &nbsp; ADMIN</small><h2>আজ কী করতে চাও?</h2><p>একটা কাজ বেছে নাও বা নিচে বাংলায় লিখে দাও।</p></div>
+    <div class="ai-grid">
+     <button type="button" data-ai-prompt="আজকের অর্ডার সংখ্যা, বিক্রির সারাংশ আর জরুরি কাজগুলো সংক্ষেপে দেখাও।" data-grant="view_store_overview"><svg viewBox="0 0 24 24"><path d="M4 20V10m6 10V4m6 16v-7m5 7H2"/></svg>আজকের হিসাব<small>বিক্রি ও অর্ডার</small></button>
+     <button type="button" data-ai-prompt="অপেক্ষমাণ অর্ডারগুলো নম্বর ও মোট দামসহ দেখাও। ব্যক্তিগত তথ্য দেখিও না।" data-grant="view_orders"><svg viewBox="0 0 24 24"><path d="M3 8h18l-1 13H4ZM8 9V6a4 4 0 0 1 8 0v3M9 14h6"/></svg>অপেক্ষমাণ অর্ডার<small>যাচাইয়ের তালিকা</small></button>
+     <button type="button" data-ai-prompt="কম স্টক ও স্টক শেষ হওয়া পণ্যগুলো আলাদা করে দেখাও।" data-grant="view_products"><svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7Zm0 20V12M3 7l9 5 9-5M7.5 4.5l9 5"/></svg>স্টক দেখো<small>কম বা শেষ হয়েছে</small></button>
+     <button type="button" data-ai-prompt="র‍্যাক পরীক্ষা করো" data-owner data-grant="view_products"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 1 3 3v2L2 18v1h20v-1l-10-7"/></svg>র‍্যাক পরীক্ষা<small>কোন শার্ট বাদ আছে</small></button>
+    </div>
+    <button type="button" id="aiAddShirt" data-owner data-grant="add_products"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>ছবিসহ নতুন শার্ট যোগ করো<span>↗</span></button>
+   </div>
+  </div>
+  <div class="or-ai-prompts">
+   <button type="button" data-ai-prompt="আজকের স্টোরের সারাংশ দেখাও।" data-grant="view_store_overview">সারাংশ</button>
+   <button type="button" data-ai-prompt="অপেক্ষমাণ অর্ডারগুলো দেখাও।" data-grant="view_orders">অর্ডার</button>
+   <button type="button" data-ai-prompt="কম স্টকের পণ্যগুলো দেখাও।" data-grant="view_products">কম স্টক</button>
+   <button type="button" data-ai-prompt="র‍্যাক পরীক্ষা করো" data-owner data-grant="view_products">র‍্যাক</button>
+   <button type="button" data-ai-prompt="নতুন পণ্য যোগ করতে চাই।" data-grant="add_products">নতুন পণ্য</button>
+   <button type="button" id="aiPermissionsGo" data-owner>অনুমতি ↗</button>
+  </div>
+  <form id="adminAiForm" class="or-ai-form">
+   <textarea aria-label="AI-কে লিখুন" id="adminAiInput" rows="1" maxlength="3000" placeholder="বাংলায় বা ইংরেজিতে লিখো…" required></textarea>
+   <button id="adminAiSend" aria-label="পাঠান" type="submit"><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+  </form>
+  <p class="or-ai-note">পরিবর্তনের আগে তথ্য মিলিয়ে অনুমোদন দাও।</p>
+ </section>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js?v=final1"></script><script src="rail-data.js?v=3"></script><script src="rail-studio.js?v=4"></script><script src="rail-editor.js?v=4"></script><script src="rail-product.js?v=4"></script><script src="admin-navigation.js?v=20261225-1"></script><script src="admin-premium.js?v=20261226-1"></script><script src="or-image-optimize.js?v=20261226-lite1"></script><script src="or-ads.js?v=20261226-1"></script><script src="or-ads-admin.js?v=20261226-1"></script><script src="phone-media-admin.js?v=20261227-2"></script><script src="admin.js?v=rail4"></script><script src="admin-assistant.js?v=4"></script>
 <script src="site-branding.js?v=final1" defer></script>
 <dialog id="orFinder" aria-label="Find a section">
  <div><input type="search" placeholder="Find a section…" aria-label="Search sections" autofocus><button type="button" aria-label="Close search">×</button></div>

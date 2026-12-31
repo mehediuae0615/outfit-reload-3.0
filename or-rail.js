@@ -26,7 +26,7 @@ const arrow=icon('M4 12h16m-7-7 7 7-7 7');
 const hanger=icon('M9.5 6a2.5 2.5 0 1 1 3 2.4L12 11 2 17v2h20v-2l-10-6');
 const media=matchMedia('(min-width: 800px)'), reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let looks=[],at=0,detail=false,size='',pending=false,ready=false,revision=0,drag=null,swiped=-500;
-root.innerHTML=`<link href="or-rail.css?v=3" rel="stylesheet">
+root.innerHTML=`<link href="or-rail.css?v=4" rel="stylesheet">
 <section part="showroom">
  <header><div class="label">${hanger}<span></span></div><button class="mode"></button><div class="counter"><b></b><i></i><span></span></div></header>
  <div class="stage"><div class="bar"></div><div class="line"></div><div class="floor"></div></div>
@@ -65,8 +65,10 @@ function buildLook(entry,p,variants){
   cut.style.clipPath='polygon('+points.split(' ').map(pt=>{const [x,y]=pt.split(',');return x/3+'% '+(y-top)/h*100+'%'}).join(',')+')';
   img.style.top=-top/h*100+'%';img.src=srcFor(g,photo);
  }else{cut.classList.add('auto',type);img.src=preview||front}
+ if(entry.hanger&&D.custom(front))cut.classList.add('studio');
  if(item.back){
   const other=document.createElement('span');other.className='cut auto back '+type;
+  if(entry.backHanger&&D.custom(item.back))other.classList.add('studio');
   const backImg=new Image();backImg.alt='';backImg.draggable=false;
   backImg.onerror=()=>{item.back='';other.remove();if(looks[at]===item){rear=false;el.classList.remove('rear');draw()}};
   other.append(backImg);cut.after(other);backImg.src=item.back;

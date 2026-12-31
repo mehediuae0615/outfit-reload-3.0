@@ -1,0 +1,219 @@
+(()=>{
+'use strict';
+const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const context=c=>c.getContext('2d',{willReadFrequently:true});
+let worker,serial=0,idle;
+const tasks=new Map();
+function stop(){
+ worker?.terminate();worker=null;
+ for(const task of tasks.values())task(null);
+ tasks.clear();
+}
+function infer(source){
+ const thumb=canvas(320,320),g=context(thumb);
+ g.drawImage(source,0,0,320,320);
+ const pixels=g.getImageData(0,0,320,320).data;
+ return new Promise(resolve=>{
+  clearTimeout(idle);
+  try{
+   if(!worker){
+    worker=new Worker('rail-mask-worker.js?v=4');
+    worker.onerror=stop;
+    worker.onmessage=({data})=>{
+     if(data.error){stop();return}
+     tasks.get(data.id)?.(data.alpha);
+     if(!tasks.size)idle=setTimeout(stop,60000);
+    };
+   }
+   const id=++serial,timer=setTimeout(stop,24000);
+   tasks.set(id,alpha=>{clearTimeout(timer);tasks.delete(id);resolve(alpha)});
+   worker.postMessage({id,pixels},[pixels.buffer]);
+  }catch{stop();resolve(null)}
+ });
+}
+// A connected border mask preserves interior white logos, buttons and seams.
+function border(data,w,h,tolerance){
+ const n=w*h,queue=new Int32Array(n),seen=new Uint8Array(n),mask=new Uint8ClampedArray(n).fill(255);
+ const step=Math.max(1,Math.floor(Math.min(w,h)/28)),edge=[];
+ for(let i=0;i<w;i+=step)edge.push(i,n-1-i);
+ for(let i=0;i<h;i+=step)edge.push(i*w,i*w+w-1);
+ const transparent=edge.filter(i=>data[i*4+3]<24).length>edge.length*.15;
+ if(transparent)return {mask,transparent};
+ const median=k=>edge.map(i=>data[i*4+k]).sort((a,b)=>a-b)[edge.length>>1];
+ const r=median(0),g=median(1),b=median(2);
+ let head=0,tail=0;
+ function visit(i){
+  if(seen[i])return;
+  seen[i]=1;
+  const j=4*i,d=Math.max(Math.abs(data[j]-r),Math.abs(data[j+1]-g),Math.abs(data[j+2]-b));
+  if(d>tolerance+8&&data[j+3]>24)return;
+  mask[i]=Math.max(0,d-tolerance)*31;
+  if(d<=tolerance||data[j+3]<24)queue[tail++]=i;
+ }
+ for(let x=0;x<w;x++){visit(x);visit(n-x-1)}
+ for(let y=0;y<h;y++){visit(y*w);visit(y*w+w-1)}
+ while(head<tail){
+  const i=queue[head++];
+  if(i%w)visit(i-1);if(i%w<w-1)visit(i+1);
+  if(i>=w)visit(i-w);if(i<n-w)visit(i+w);
+ }
+ return {mask,plain:edge.filter(i=>mask[i]<20).length>edge.length*.95&&tail>n*.13&&tail<n*.91};
+}
+function bounds(data,w,h,mask,trim=0){
+ const rows=new Uint32Array(h),cols=new Uint32Array(w);
+ let area=0;
+ for(let i=trim*w;i<w*h;i++)if(mask[i]*data[4*i+3]>128*255){
+  rows[Math.floor(i/w)]++;cols[i%w]++;area++;
+ }
+ if(area<w*h*.024||area>w*h*.965)return null;
+ const left=cols.findIndex(v=>v>h*.009),top=rows.findIndex(v=>v>w*.012);
+ if(left<0||top<0)return null;
+ let right=w-1,bottom=h-1;
+ while(right>left&&cols[right]<=h*.009)right--;
+ while(bottom>top&&rows[bottom]<=w*.012)bottom--;
+ const width=right-left+1,height=bottom-top+1;
+ // Estimate the collar centre from the upper silhouette and shoulder breadth below it.
+ let centres=[],shoulder=0;
+ for(let y=top;y<top+height*.28;y++){
+  let l=right,r=left;
+  for(let x=left;x<=right;x++){
+   const i=y*w+x;
+   if(mask[i]*data[4*i+3]>128*255){l=Math.min(l,x);r=Math.max(r,x)}
+  }
+  if(r<=l)continue;
+  if(y<top+height*.1)centres.push((l+r)/2);
+  else shoulder=Math.max(shoulder,r-l);
+ }
+ const mid=left+width/2,anchor=centres.sort((a,b)=>a-b)[centres.length>>1]??mid;
+ return {left,top,width,height,shoulder,neck:Math.max(mid-width*.09,Math.min(mid+width*.09,anchor))};
+}
+function upscale(alpha,w,h){
+ const src=canvas(320,320),g=context(src),img=g.createImageData(320,320);
+ for(let i=0;i<alpha.length;i++)img.data[i*4+3]=alpha[i];
+ g.putImageData(img,0,0);
+ const dst=context(canvas(w,h));dst.drawImage(src,0,0,w,h);
+ const pixels=dst.getImageData(0,0,w,h).data,mask=new Uint8ClampedArray(w*h);
+ for(let i=0;i<w*h;i++)mask[i]=pixels[4*i+3];
+ return mask;
+}
+async function extract(source,mode='auto',strength=28){
+ if(typeof source!=='string'&&(!source?.type?.startsWith('image/')||source.type==='image/svg+xml'||source.size>25000000))throw Error('২৫ এমবির মধ্যে JPG, PNG বা WebP ছবি দাও।');
+ const img=new Image(),isUrl=typeof source==='string';
+ if(isUrl)img.crossOrigin='anonymous';
+ const url=isUrl?source:URL.createObjectURL(source);
+ try{
+  img.src=url;await img.decode();
+  const ratio=Math.min(1,1100/Math.max(img.naturalWidth,img.naturalHeight));
+  const w=Math.max(1,Math.round(img.naturalWidth*ratio)),h=Math.max(1,Math.round(img.naturalHeight*ratio));
+  const src=canvas(w,h),g=context(src);g.drawImage(img,0,0,w,h);
+  const image=g.getImageData(0,0,w,h),d=image.data;
+  const edge=border(d,w,h,strength);
+  let mask=edge.mask,method=edge.transparent?'স্বচ্ছ ছবি':'ব্যাকগ্রাউন্ড সরানো হয়েছে';
+  if(!edge.transparent&&mode!=='border'){
+   const alpha=await infer(src);
+   const smart=alpha&&upscale(alpha,w,h);
+   if(smart&&bounds(d,w,h,smart)){
+    mask=smart;method='AI দিয়ে ব্যাকগ্রাউন্ড সরানো হয়েছে';
+   }else if(!edge.plain)throw Error('ছবিটি পরিষ্কারভাবে আলাদা করা যায়নি। সাদামাটা পটভূমি বা স্বচ্ছ PNG দিয়ে চেষ্টা করো।');
+   else method='সাধারণ পটভূমি সরানো হয়েছে';
+  }
+  const box=bounds(d,w,h,mask);
+  if(!box||(!edge.transparent&&mask===edge.mask&&!edge.plain&&mode==='auto'))throw Error('পোশাকের চারপাশে একটু ফাঁকা জায়গা রেখে আরেকটি ছবি দাও।');
+  for(let i=0;i<w*h;i++)d[4*i+3]=Math.round(d[4*i+3]*mask[i]/255);
+  g.putImageData(image,0,0);
+  return {src,box,method,source};
+ }finally{if(!isUrl)URL.revokeObjectURL(url)}
+}
+function compose(photo,prefs){
+ const {src,box}=photo,{left,top,width,height,neck,shoulder}=box;
+ const result=canvas(810,915),g=context(result);
+ const crop=height*prefs.trim/100;
+ const scale=Math.min(776/(2*Math.max(neck-left,left+width-neck)),829/(height-crop))*prefs.zoom/100;
+ const arm=Math.min(315,Math.max(115,(shoulder||width)*scale*.4));
+ const wood=prefs.finish==='wood',paint=g.createLinearGradient(0,0,0,150);
+ const tones=wood?['#77452a','#e6b57b','#a26339','#683518']:['#101115','#545761','#25262a','#08090b'];
+ tones.forEach((v,i)=>paint.addColorStop(i/3,v));
+ g.save();g.translate(405,0);g.lineJoin=g.lineCap='round';
+ g.fillStyle=paint;g.strokeStyle=tones[3];g.lineWidth=3;
+ g.beginPath();g.moveTo(-20,4);g.quadraticCurveTo(0,-2,20,4);
+ g.bezierCurveTo(42,43,arm*.85,70,arm,130);
+ g.quadraticCurveTo(arm+13,158,arm-18,154);
+ g.quadraticCurveTo(0,-18,18-arm,154);
+ g.quadraticCurveTo(-arm-13,158,-arm,130);
+ g.bezierCurveTo(-arm*.85,70,-42,43,-20,4);g.closePath();g.fill();g.stroke();
+ g.strokeStyle=wood?'#f8d7a591':'#ffffff32';g.lineWidth=3;
+ for(const side of [-1,1]){
+  g.beginPath();g.moveTo(side*20,17);g.quadraticCurveTo(side*45,44,side*(arm-20),117);g.stroke();
+ }
+ g.restore();
+ const x=405+(left-neck)*scale+prefs.x*8.1,y=49+prefs.y*9.15;
+ g.shadowColor='#20170e26';g.shadowBlur=8;g.shadowOffsetY=5;
+ g.drawImage(src,left,top+crop,width,height-crop,x,y,width*scale,(height-crop)*scale);
+ return result;
+}
+const defaults=()=>({finish:'wood',x:0,y:0,zoom:100,trim:0});
+async function exportPhoto(photo,prefs=defaults()){
+ const blob=await new Promise(r=>compose(photo,prefs).toBlob(r,'image/webp',.91));
+ if(!blob||!['image/webp','image/png'].includes(blob.type))throw Error('র‍্যাকের ছবি তৈরি হয়নি।');
+ return {blob,source:photo.source,studio:true,finish:prefs.finish};
+}
+function stage(mount,onchange){
+ const root=mount.attachShadow({mode:'open'}),q=s=>root.querySelector(s);
+ root.innerHTML=`<link rel="stylesheet" href="rail-studio.css?v=4">
+  <section class="box">
+   <header><b>হ্যাঙ্গার প্রিভিউ</b><button type="button" class="reset">রিসেট</button></header>
+   <div class="stage"><div class="bar"></div><div class="swing"><svg viewBox="0 0 50 66" aria-hidden="true"><path d="M10 19C10 -2 40 -3 40 17C40 31 25 28 25 43V65" fill="none" stroke="#5b5143" stroke-width="3"/></svg><canvas width="810" height="915"></canvas></div><div class="empty">ছবি বেছে নাও</div></div>
+   <div class="message" role="status" aria-live="polite"></div>
+   <div class="row"><button type="button" class="finish" data-tone="wood" aria-pressed="true"><i></i>কাঠের</button>
+   <button type="button" class="finish" data-tone="black" aria-pressed="false"><i></i>কালো</button></div>
+   <details><summary>অবস্থান ও কাটিং ঠিক করো</summary>
+   ${[['zoom','আকার',65,120],['x','ডানে বা বামে',-20,20],['y','উপরে বা নিচে',-8,20],['trim','ওপর থেকে কাটো',0,35]].map(([k,v,a,b])=>`<label>${v}<output></output><input aria-label="${v}" type="range" data-key="${k}" min="${a}" max="${b}"></label>`).join('')}
+   <label>পটভূমি সরানোর পদ্ধতি<select><option value="auto">স্বয়ংক্রিয় · AI</option><option value="border">এক রঙের পটভূমি</option></select></label>
+   <label class="strength" hidden>রঙের সংবেদনশীলতা<input type="range" min="5" max="75" value="28"></label>
+   <button class="retry" type="button">আবার সাজাও</button></details>
+  </section>`;
+ let prefs=defaults(),photo,source,sequence=0,job,frame,problem='';
+ const canvasEl=q('canvas'),ctx=context(canvasEl);
+ function paint(){
+  ctx.clearRect(0,0,810,915);q('.swing').hidden=!photo;q('.empty').hidden=!!photo;
+  if(photo)ctx.drawImage(compose(photo,prefs),0,0);
+  root.querySelectorAll('[data-tone]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tone===prefs.finish)));
+  root.querySelectorAll('[data-key]').forEach(i=>{i.value=prefs[i.dataset.key];i.previousElementSibling.textContent=i.value+'%'});
+  onchange?.();
+ }
+ function redraw(){
+  cancelAnimationFrame(frame);frame=requestAnimationFrame(paint);
+ }
+ async function set(file,keep=false){
+  const ticket=++sequence;
+  if(!keep){prefs=defaults();q('select').value='auto';q('.strength').hidden=true}
+  source=file;photo=null;problem='';job=null;
+  const note=q('.message');
+  note.textContent=file?'ছবিটি এই ডিভাইসে প্রস্তুত হচ্ছে…':'';note.classList.remove('bad');
+  q('.empty').textContent=file?'পটভূমি সরাচ্ছি…':'ছবি বেছে নাও';paint();
+  if(!file)return;
+  job=extract(file,q('select').value,Number(q('.strength input').value)).then(value=>{
+   if(ticket!==sequence)return;
+   photo=value;note.textContent=photo.method+'। কলার ও হাতা মিলিয়ে নাও।';paint();
+  }).catch(err=>{
+   if(ticket!==sequence)return;
+   problem=err.message||'প্রিভিউ তৈরি হয়নি।';
+   note.classList.add('bad');note.textContent=problem;
+   q('.empty').textContent='অন্য ছবি বেছে নাও';paint();
+  });
+  await job;
+ }
+ q('.reset').onclick=()=>{prefs=defaults();paint()};
+ root.querySelectorAll('[data-tone]').forEach(b=>b.onclick=()=>{prefs.finish=b.dataset.tone;paint()});
+ root.querySelectorAll('[data-key]').forEach(i=>i.oninput=()=>{prefs[i.dataset.key]=Number(i.value);redraw()});
+ q('select').onchange=()=>q('.strength').hidden=q('select').value!=='border';
+ q('.retry').onclick=()=>{if(source)set(source,true)};
+ paint();
+ return {set,get source(){return source},get ready(){return !!photo},async snapshot(){
+  const ticket=sequence;await job;
+  if(!photo||ticket!==sequence)throw Error(problem||'প্রিভিউ প্রস্তুত হলে আবার সেভ করো।');
+  return exportPhoto(photo,{...prefs});
+ }};
+}
+window.RailStudio={stage,extract,compose,exportPhoto,defaults};
+})();

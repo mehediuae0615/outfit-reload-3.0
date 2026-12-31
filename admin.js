@@ -62,7 +62,7 @@ async function resolveAdminSession(){
  if(currentAdminRole==='owner'){
   window.ORAdsAdmin?.load(sb);
   window.ORPhoneMediaAdmin?.load(sb);
-  window.RailEditor?.connect(sb);
+  window.RailEditor?.connect(sb);window.ProductRail?.connect(sb);
   await loadProducts();await loadInventory();await loadAnalyticsInventory();await loadVisitorStats();await loadAnnouncement();await loadMaintenanceSettings();await loadPurchaseNotificationSettings();await loadHomepageSlides();await loadHomepageDisplaySettings();await loadPromoPopup();await loadBulkSaleStatus();await loadOrders();await loadWebsiteContent();await loadBkashSettings();await loadCheckoutPaymentOptions();await loadFreeDeliverySettings();await loadCoupons();await loadReviews();await loadCustomers();await loadLoyaltyOverview();await loadPushSettings();await loadPushStatus();await loadEmailMarketingSettings();await loadStaffAccounts();await loadAiPermissions();
  }else{
   if(adminCan('view_orders'))await loadOrders();
@@ -105,17 +105,18 @@ async function openEdit(id){
  const {data:cat}=await sb.from('categories').select('name').eq('id',p.category_id).single();
  const {data:variants, error:ve}=await sb.from('product_variants').select('size,color,stock').eq('product_id',id);
  if(ve){alert('Could not load variants: '+ve.message);return}
- editingId=id;existingImages=p.image_urls||[];
+ $('pImages').value='';editingId=id;existingImages=p.image_urls||[];
  $('modalTitle').textContent='Edit product';$('saveProductBtn').textContent='UPDATE PRODUCT';
  $('pName').value=p.name||'';$('pCategory').value=cat?.name||'Shirts';renderCategoryFields($('pCategory').value,p.attributes||{});$('pPrice').value=p.price||'';$('pSalePrice').value=p.sale_price||'';$('pSaleStarts').value=toLocalDateTime(p.sale_starts_at);$('pSaleEnds').value=toLocalDateTime(p.sale_ends_at);$('pSalePrice').disabled=currentBulkPercent>0;$('pSaleStarts').disabled=currentBulkPercent>0;$('pSaleEnds').disabled=currentBulkPercent>0;$('pStock').value=p.stock||0;$('pDescription').value=p.description||'';$('pMaterial').value=p.material||'';$('pSizeGuide').value=p.size_guide||'';
  $('pSizes').value=(p.sizes||[]).join(', ');$('pColors').value=(p.colors||[]).join(', ');
  $('pNewArrival').checked=!!p.new_arrival;$('pBestSeller').checked=!!p.best_seller;$('pFeatured').checked=!!p.featured;$('pTrending').checked=!!p.trending;$('pActive').checked=!!p.is_active;
  $('existingImages').textContent=existingImages.length?`Current images: ${existingImages.length}. New uploads will be added.`:'No current images.';
- renderVariantRows(variants||[]);modal.classList.add('open');
+ renderVariantRows(variants||[]);if(currentAdminRole==='owner')window.ProductRail?.edit(existingImages);modal.classList.add('open');
 }
 renderCategoryFields($('pCategory').value);
 $('productForm').addEventListener('submit',async e=>{
- e.preventDefault();const btn=$('saveProductBtn');const wasEditing=!!editingId;btn.disabled=true;btn.textContent='SAVING…';
+ e.preventDefault();const btn=$('saveProductBtn');if(btn.disabled)return;
+ const wasEditing=!!editingId;btn.disabled=true;modal.inert=true;btn.textContent='SAVING…';
  try{
   const name=$('pName').value.trim(),category=$('pCategory').value,price=Number($('pPrice').value),saleRaw=$('pSalePrice').value.trim(),sale_price=saleRaw===''?null:Number(saleRaw),stock=Number($('pStock').value),startsRaw=$('pSaleStarts').value,endsRaw=$('pSaleEnds').value;
    if(sale_price!==null&&(sale_price<=0||sale_price>=price))throw new Error('Sale Price must be greater than 0 and lower than Regular Price.');
@@ -125,6 +126,11 @@ $('productForm').addEventListener('submit',async e=>{
    if(sale_starts_at&&new Date(sale_ends_at)<=new Date(sale_starts_at))throw new Error('Flash Sale end time must be after its start time.');
   const {data:cat,error:ce}=await sb.from('categories').select('id').eq('name',category).single();if(ce)throw ce;
   const files=[...$('pImages').files], urls=[...existingImages];
+  const rackDraft=currentAdminRole==='owner'?await window.ProductRail?.prepare():null;
+  if(rackDraft){
+   const colors=[...document.querySelectorAll('[data-vcolor]')].map(i=>i.value);
+   if(colors.length&&!colors.some(v=>RailData.eq(v,rackDraft.color)))throw Error('নির্বাচিত রংটি ভ্যারিয়েন্টে নেই। রং মিলিয়ে নাও অথবা র‍্যাকের অপশন বন্ধ করো।');
+  }
   for(const file of files){const photo=await ORImageOptimize.optimize(file,{maxDimension:1440,targetBytes:250000}),filePath=`${crypto.randomUUID()}.${photo.ext}`;const {error:ue}=await sb.storage.from('product-images').upload(filePath,photo.blob,{upsert:false,contentType:photo.mime,cacheControl:'31536000'});if(ue)throw ue;const {data}=sb.storage.from('product-images').getPublicUrl(filePath);urls.push(data.publicUrl)}
   const payload={name,slug:name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+Date.now().toString().slice(-5),category_id:cat.id,price,sale_price,sale_starts_at,sale_ends_at,stock,description:$('pDescription').value.trim(),material:$('pMaterial').value.trim(),size_guide:$('pSizeGuide').value.trim(),attributes:collectCategoryAttributes(),image_urls:urls,sizes:splitList($('pSizes').value),colors:splitList($('pColors').value),new_arrival:$('pNewArrival').checked,best_seller:$('pBestSeller').checked,featured:$('pFeatured').checked,trending:$('pTrending').checked,is_active:$('pActive').checked,updated_at:new Date().toISOString()};
   if(editingId&&currentBulkPercent>0){payload.sale_price=Math.round(price*(1-currentBulkPercent/100)*100)/100;payload.sale_starts_at=null;payload.sale_ends_at=null;}
@@ -135,8 +141,14 @@ $('productForm').addEventListener('submit',async e=>{
   const variantRows=[...document.querySelectorAll('[data-vstock]')].map((el,i)=>({product_id:productId,size:document.querySelector(`[data-vsize="${i}"]`).value,color:document.querySelector(`[data-vcolor="${i}"]`).value,stock:Number(el.value)}));
   if(variantRows.length){const {error}=await sb.from('product_variants').insert(variantRows);if(error)throw error;}
   if(!wasEditing&&payload.is_active){try{const {data:mk}=await sb.from('store_settings').select('value').in('key',['email_marketing_enabled','email_new_product_enabled']);const mks=Object.fromEntries((mk||[]).map(x=>[x.key,x.value]));if(mks.email_marketing_enabled==='true'&&mks.email_new_product_enabled==='true'){const {data:{session}}=await sb.auth.getSession();const r=await fetch(`${window.SUPABASE_URL}/functions/v1/send-marketing-email`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`,'apikey':window.SUPABASE_ANON_KEY},body:JSON.stringify({type:'new_product',product_id:productId})});if(!r.ok)console.warn('New product email campaign was not sent:',await r.text())}}catch(marketingError){console.warn('New product email campaign error:',marketingError)}}
-  e.target.reset();modal.classList.remove('open');await loadProducts();alert(wasEditing?'Product updated successfully.':'Product saved to the live store.');resetForm();
- }catch(err){alert('Could not save product: '+(err.message||err))}finally{btn.disabled=false;btn.textContent=wasEditing?'UPDATE PRODUCT':'SAVE PRODUCT ONLINE'}
+  let rackMessage='';
+  if(rackDraft){
+   try{rackMessage=await window.ProductRail.publish(rackDraft,productId,urls,variantRows)}
+   catch(err){rackMessage='পণ্য সেভ হয়েছে। র‍্যাকের ছবি সেভ হয়নি। '+err.message+' আবার পণ্য যোগ না করে র‍্যাক থেকে ছবিটি দাও।'}
+  }
+  e.target.reset();modal.classList.remove('open');await loadProducts();
+  alert((wasEditing?'Product updated successfully.':'Product saved to the live store.')+(rackMessage?'\n'+rackMessage:''));resetForm();
+ }catch(err){alert('Could not save product: '+(err.message||err))}finally{modal.inert=false;btn.disabled=false;btn.textContent=wasEditing?'UPDATE PRODUCT':'SAVE PRODUCT ONLINE'}
 });
 async function loadAnnouncement(){
  const {data,error}=await sb.from('store_settings').select('key,value').in('key',['announcement','announcement_enabled']);
@@ -977,106 +989,12 @@ async function loadAiPermissions(){
  const host=$('aiPermissionGroups'),message=$('aiPermissionsMessage');if(!host||currentAdminRole!=='owner')return;
  host.innerHTML='<p class="helper">Loading AI permissions…</p>';message.textContent='';
  try{const raw=await readStoreSetting('ai_permissions');let saved={};if(raw){try{saved=typeof raw==='string'?JSON.parse(raw):raw}catch{saved={}}}currentAiPermissions=saved&&typeof saved==='object'&&!Array.isArray(saved)?{...saved}:{};Object.keys(AI_PERMISSION_LABELS).forEach(key=>currentAiPermissions[key]=typeof currentAiPermissions[key]==='boolean'?currentAiPermissions[key]:true);
- host.innerHTML=AI_PERMISSION_GROUPS.map(([heading,...keys])=>`<div class="ai-permission-group"><h3>${heading}</h3>${keys.map(key=>`<label class="ai-permission-item"><span><strong>${AI_PERMISSION_LABELS[key]}</strong><small>${key}</small></span><input type="checkbox" data-ai-permission="${key}" ${currentAiPermissions[key]?'checked':''}></label>`).join('')}</div>`).join('');message.textContent='Current AI access loaded.';
+ host.innerHTML=AI_PERMISSION_GROUPS.map(([heading,...keys])=>`<div class="ai-permission-group"><h3>${heading}</h3>${keys.map(key=>`<label class="ai-permission-item"><span><strong>${AI_PERMISSION_LABELS[key]}</strong><small>${key}</small></span><input type="checkbox" data-ai-permission="${key}" ${currentAiPermissions[key]?'checked':''}></label>`).join('')}</div>`).join('');window.dispatchEvent(new Event('or:aiPermissions'));message.textContent='Current AI access loaded.';
  }catch(e){host.innerHTML='<p class="helper">Could not load AI permissions.</p>';message.textContent='Load failed: '+(e.message||e)}
 }
 $('refreshAiPermissions')?.addEventListener('click',loadAiPermissions);
-$('saveAiPermissions')?.addEventListener('click',async()=>{const button=$('saveAiPermissions'),message=$('aiPermissionsMessage');if(currentAdminRole!=='owner'){message.textContent='Only the owner can change AI permissions.';return}const next={...currentAiPermissions};document.querySelectorAll('[data-ai-permission]').forEach(input=>next[input.dataset.aiPermission]=input.checked);button.disabled=true;button.textContent='SAVING…';message.textContent='Saving permissions…';try{await writeStoreSetting('ai_permissions',next);currentAiPermissions=next;message.textContent='AI permissions saved. Disabled actions are blocked by the controller.'}catch(e){message.textContent='Save failed: '+(e.message||e)}finally{button.disabled=false;button.textContent='SAVE AI PERMISSIONS'}});
+$('saveAiPermissions')?.addEventListener('click',async()=>{const button=$('saveAiPermissions'),message=$('aiPermissionsMessage');if(currentAdminRole!=='owner'){message.textContent='Only the owner can change AI permissions.';return}const next={...currentAiPermissions};document.querySelectorAll('[data-ai-permission]').forEach(input=>next[input.dataset.aiPermission]=input.checked);button.disabled=true;button.textContent='SAVING…';message.textContent='Saving permissions…';try{await writeStoreSetting('ai_permissions',next);currentAiPermissions=next;window.dispatchEvent(new Event("or:aiPermissions"));message.textContent='AI permissions saved. Disabled actions are blocked by the controller.'}catch(e){message.textContent='Save failed: '+(e.message||e)}finally{button.disabled=false;button.textContent='SAVE AI PERMISSIONS'}});
 $('refreshStaff')?.addEventListener('click',loadStaffAccounts);
 $('addStaff')?.addEventListener('click',async()=>{const button=$('addStaff'),message=$('staffMessage'),email=$('staffEmail').value.trim().toLowerCase();if(!email||!/^\S+@\S+\.\S+$/.test(email)){message.textContent='Enter a valid email address.';return}if(currentAdminRole!=='owner'){message.textContent='Only the owner can add staff.';return}button.disabled=true;button.textContent='ADDING…';message.textContent='Checking verified account and adding staff…';try{const {data,error}=await sb.rpc('admin_staff_add',{p_email:email,p_permissions:{}});if(error)throw error;message.textContent='Staff account added. Now choose permissions below.';$('staffEmail').value='';await loadStaffAccounts()}catch(e){message.textContent='Could not add staff: '+(e.message||e)}finally{button.disabled=false;button.textContent='ADD STAFF ACCOUNT'}});
 
-
-// OUTFIT RELOAD AI ADMIN CONTROLLER
-(()=>{
- const widget=$('adminAiWidget'),launcher=$('adminAiLauncher'),panel=$('adminAiPanel'),close=$('adminAiClose'),form=$('adminAiForm'),input=$('adminAiInput'),send=$('adminAiSend'),messages=$('adminAiMessages');
- if(!widget||!form)return;
- function addBubble(text,kind='bot'){const el=document.createElement('div');el.className='or-ai-bubble '+(kind==='user'?'or-ai-user':'or-ai-bot');el.textContent=String(text||'');messages.appendChild(el);messages.scrollTop=messages.scrollHeight;return el;}
- function addPending(action){const box=document.createElement('div');box.className='or-ai-confirm';const detail=document.createElement('div');detail.textContent='AI এই পরিবর্তনটি করতে চায়:\n'+(action.summary||action.name);box.appendChild(detail);const yes=document.createElement('button');yes.type='button';yes.className='yes';yes.textContent='হ্যাঁ, কাজটি করো';const no=document.createElement('button');no.type='button';no.className='no';no.textContent='না, বাতিল';box.append(yes,no);messages.appendChild(box);messages.scrollTop=messages.scrollHeight;yes.onclick=async()=>{yes.disabled=true;no.disabled=true;detail.textContent='কাজ চলছে…';try{const {data,error}=await sb.functions.invoke('admin-ai-controller',{body:{approved_action:{approval_token:action.approval_token}}});if(error)throw error;if(data?.error)throw new Error(data.error);detail.textContent='সম্পন্ন: '+JSON.stringify(data?.result||{});addBubble('কাজটি সম্পন্ন হয়েছে।');}catch(e){detail.textContent='কাজটি করা যায়নি: '+(e.message||e);} };no.onclick=()=>{box.remove();addBubble('ঠিক আছে, কাজটি বাতিল করা হয়েছে।');};}
- function addProductForm(formData){
-  const categories=Array.isArray(formData.categories)?formData.categories:[];
-  if(!categories.length){addBubble('পণ্যের Category পাওয়া যায়নি। আগে Product Editor-এ Category যোগ করো।');return}
-  const box=document.createElement('form');box.className='or-ai-product-form';
-  const sizes=['XS','S','M','L','XL','XXL','3XL','40','41','42','43','44','45','One Size'];
-  const colors=['Black','White','Navy','Blue','Grey','Beige','Brown','Green','Red','Maroon','Olive','Cream'];
-  const priceOptions=[500,800,1000,1200,1500,1800,2000,2500,3000,3500,4000,5000];
-  const stockOptions=[0,1,5,10,20,30,50,100];
-  const nameChoices={Shirts:['Oxford Shirt','Casual Shirt','Formal Shirt','Linen Shirt','Denim Shirt'],Pants:['Chino Pants','Cargo Pants','Formal Trousers','Joggers','Jeans'],Shoes:['Sneakers','Running Shoes','Loafers','Formal Shoes','Sandals'],Watches:['Analog Watch','Digital Watch','Chronograph Watch','Smart Watch'], 'T-Shirts':['Basic T-Shirt','Oversized T-Shirt','Polo T-Shirt','Graphic T-Shirt','Plain T-Shirt'],Jeans:['Slim Fit Jeans','Straight Fit Jeans','Relaxed Fit Jeans','Skinny Jeans'],Sunglasses:['Aviator Sunglasses','Square Sunglasses','Round Sunglasses'],Perfumes:['Eau de Parfum','Eau de Toilette','Fresh Perfume','Woody Perfume'],Sweatshirt:['Basic Sweatshirt','Oversized Sweatshirt','Hoodie','Zip-up Hoodie']};
-  const nameSelectOptions=(category,preferred='')=>{const list=nameChoices[category]||[`New ${category} Product`];if(preferred&&!list.includes(preferred))list.unshift(preferred);return list.map(v=>`<option value="${safe(v)}" ${v===preferred?'selected':''}>${safe(v)}</option>`).join('')+'<option value="__custom__">নিজের নাম লিখব</option>'};
-  box.innerHTML=`<div class="or-ai-form-title">নতুন পণ্য যোগ করো</div>
-   <label>পণ্যের নাম<select name="name" required><option value="">আগে Category নির্বাচন করো</option></select></label><label class="or-ai-custom-value" hidden>নিজের পণ্যের নাম<input name="custom_name" maxlength="160" placeholder="পণ্যের নাম"></label>
-   <label>Category<select name="category" required><option value="">Category নির্বাচন করো</option>${categories.map(c=>`<option value="${safe(c)}">${safe(c)}</option>`).join('')}</select></label>
-   <div class="or-ai-form-grid"><label>Regular Price<select name="price" required><option value="">দাম নির্বাচন</option>${priceOptions.map(v=>`<option value="${v}">৳ ${v.toLocaleString('en-BD')}</option>`).join('')}<option value="custom">নিজে নির্ধারণ</option></select></label><label class="or-ai-custom-value" hidden>Custom price<input name="custom_price" type="number" min="1" step="1" inputmode="numeric" placeholder="৳"></label></div>
-   <div class="or-ai-form-grid"><label>Stock<select name="stock" required>${stockOptions.map(v=>`<option value="${v}" ${v===10?'selected':''}>${v}</option>`).join('')}<option value="custom">নিজে নির্ধারণ</option></select></label><label class="or-ai-custom-value" hidden>Custom stock<input name="custom_stock" type="number" min="0" step="1" inputmode="numeric" placeholder="Quantity"></label></div>
-   <label>Sale Price (ঐচ্ছিক)<select name="sale_price"><option value="">No Sale Price</option>${[300,400,500,600,700,800,900,1000,1200,1500,1800,2000,2500,3000,3500,4000].map(v=>`<option value="${v}">৳ ${v.toLocaleString('en-BD')}</option>`).join('')}<option value="custom">নিজে নির্ধারণ</option></select></label>
-   <fieldset><legend>Sizes (একাধিক নির্বাচন করা যাবে)</legend><div class="or-ai-choice-grid">${sizes.map(v=>`<label><input type="checkbox" name="sizes" value="${v}"><span>${v}</span></label>`).join('')}</div></fieldset>
-   <fieldset><legend>Colors (একাধিক নির্বাচন করা যাবে)</legend><div class="or-ai-choice-grid">${colors.map(v=>`<label><input type="checkbox" name="colors" value="${v}"><span>${v}</span></label>`).join('')}</div></fieldset>
-   <label class="or-ai-custom-value" hidden>Custom sale price<input name="custom_sale_price" type="number" min="1" step="1" inputmode="numeric" placeholder="৳"></label>
-   <button class="or-ai-product-submit" type="submit">নির্বাচন সম্পন্ন — Submit</button><p class="or-ai-form-hint">পণ্যের ছবি পরে Product Editor থেকে যোগ করতে পারবে।</p>`;
-  messages.appendChild(box);messages.scrollTop=messages.scrollHeight;
-  const nameSelect=box.querySelector('[name="name"]'),categorySelect=box.querySelector('[name="category"]');
-  const updateNames=()=>{nameSelect.innerHTML=nameSelectOptions(categorySelect.value,formData.name||'');const custom=box.querySelector('[name="custom_name"]')?.closest('label');if(custom)custom.hidden=true};
-  categorySelect.addEventListener('change',updateNames);if(categorySelect.value)updateNames();
-  nameSelect.addEventListener('change',()=>{const custom=box.querySelector('[name="custom_name"]')?.closest('label');if(custom)custom.hidden=nameSelect.value!=='__custom__'});
-  const price=box.querySelector('[name="price"]'),stock=box.querySelector('[name="stock"]'),sale=box.querySelector('[name="sale_price"]');
-  const reveal=(select,name)=>{const field=box.querySelector(`[name="${name}"]`)?.closest('label');if(field)field.hidden=select.value!=='custom'};
-  price.addEventListener('change',()=>reveal(price,'custom_price'));stock.addEventListener('change',()=>reveal(stock,'custom_stock'));sale.addEventListener('change',()=>reveal(sale,'custom_sale_price'));
-  box.addEventListener('submit',async e=>{e.preventDefault();const btn=box.querySelector('button[type="submit"]');const fd=new FormData(box);const chosenPrice=fd.get('price')==='custom'?fd.get('custom_price'):fd.get('price');const chosenStock=fd.get('stock')==='custom'?fd.get('custom_stock'):fd.get('stock');const chosenSale=fd.get('sale_price')==='custom'?fd.get('custom_sale_price'):fd.get('sale_price');const selectedName=String(fd.get('name')||'');const values={name:(selectedName==='__custom__'?String(fd.get('custom_name')||''):selectedName).trim(),category:String(fd.get('category')||''),price:Number(chosenPrice),stock:Number(chosenStock),sale_price:chosenSale===''||chosenSale===null?null:Number(chosenSale),sizes:fd.getAll('sizes'),colors:fd.getAll('colors')};
-   if(!values.name||!values.category||!Number.isFinite(values.price)||!Number.isInteger(values.stock)){addBubble('নাম, Category, সঠিক দাম ও Stock নির্বাচন করো।');return}if(values.sale_price!==null&&(!Number.isFinite(values.sale_price)||values.sale_price<=0||values.sale_price>=values.price)){addBubble('Sale Price অবশ্যই Regular Price-এর চেয়ে কম হতে হবে।');return}
-   btn.disabled=true;btn.textContent='পণ্য যোগ হচ্ছে…';try{const {data,error}=await sb.functions.invoke('admin-ai-controller',{body:{product_form:values}});if(error)throw error;if(data?.error)throw new Error(data.error);if(!data?.pending_action?.approval_token)throw new Error('পণ্যের অনুমোদন তৈরি হয়নি। আবার চেষ্টা করো।');const {data:done,error:approveError}=await sb.functions.invoke('admin-ai-controller',{body:{approved_action:{approval_token:data.pending_action.approval_token}}});if(approveError)throw approveError;if(done?.error)throw new Error(done.error);if(!done?.success)throw new Error('পণ্য তৈরি সম্পন্ন হয়েছে কি না নিশ্চিত করা যায়নি।');box.remove();const product=done.result?.product||{};addBubble(`পণ্য তৈরি হয়েছে: ${product.name||values.name} · SKU: ${product.sku||'—'} · ছবি পরে Product Editor থেকে যোগ করতে পারবে।`);}catch(err){addBubble('পণ্য যোগ করা যায়নি: '+(err.message||err));btn.disabled=false;btn.textContent='আবার Submit করো'}
-  });
- }
- function addSmartForm(formData,originalRequest){
-  const fields=Array.isArray(formData.fields)?formData.fields:[];
-  if(!fields.length||fields.length>12){addBubble('AI ফর্মটি সঠিকভাবে তৈরি করতে পারেনি। আবার নির্দেশ দাও।');return}
-  const box=document.createElement('form');box.className='or-ai-product-form or-ai-smart-form';
-  const esc=safe;
-  const fieldMarkup=fields.map(f=>{
-   const key=String(f.key||'');const label=esc(f.label||key);const type=String(f.type||'text');const required=f.required?'required':'';const options=Array.isArray(f.options)?f.options:[];
-   if(type==='select')return `<label>${label}<select name="${esc(key)}" ${required}><option value="">${esc(f.placeholder||'একটি নির্বাচন করো')}</option>${options.map(o=>`<option value="${esc(o.value)}" ${String(f.default_value)===String(o.value)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`;
-   if(type==='multiselect')return `<fieldset data-multi="${esc(key)}"><legend>${label}${f.required?' *':''}</legend><div class="or-ai-choice-grid">${options.map(o=>`<label><input type="checkbox" name="${esc(key)}" value="${esc(o.value)}" ${String(f.default_value).split(',').includes(String(o.value))?'checked':''}><span>${esc(o.label)}</span></label>`).join('')}</div></fieldset>`;
-   if(type==='checkbox')return `<label class="or-ai-smart-check"><input type="checkbox" name="${esc(key)}" value="true" ${String(f.default_value)==='true'?'checked':''}><span>${label}</span></label>`;
-   if(type==='textarea')return `<label>${label}<textarea name="${esc(key)}" rows="3" ${required} placeholder="${esc(f.placeholder||'')}">${esc(f.default_value||'')}</textarea></label>`;
-   if(type==='number')return `<label>${label}<input name="${esc(key)}" type="number" ${required} ${f.min!==undefined?`min="${Number(f.min)}"`:''} ${f.max!==undefined?`max="${Number(f.max)}"`:''} ${f.step!==undefined?`step="${Number(f.step)}"`:'step="1"'} inputmode="decimal" value="${esc(f.default_value||'')}" placeholder="${esc(f.placeholder||'')}"></label>`;
-   return `<label>${label}<input name="${esc(key)}" type="text" ${required} maxlength="500" value="${esc(f.default_value||'')}" placeholder="${esc(f.placeholder||'')}"></label>`;
-  }).join('');
-  box.innerHTML=`<div class="or-ai-form-title">${esc(formData.title||'তথ্য নির্বাচন করো')}</div>${formData.description?`<p class="or-ai-form-hint">${esc(formData.description)}</p>`:''}${fieldMarkup}<button class="or-ai-product-submit" type="submit">${esc(formData.submit_label||'Submit')}</button>`;
-  messages.appendChild(box);messages.scrollTop=messages.scrollHeight;
-  box.addEventListener('submit',async e=>{
-   e.preventDefault();const values={};const fd=new FormData(box);let invalid='';
-   for(const field of fields){const key=String(field.key||'');if(field.type==='multiselect'){const picked=fd.getAll(key).map(String);if(field.required&&!picked.length)invalid=field.label||key;values[key]=picked;}else if(field.type==='checkbox'){values[key]=fd.get(key)==='true';}else{const raw=fd.get(key);if(field.required&&(raw===null||String(raw).trim()===''))invalid=field.label||key;values[key]=field.type==='number'&&raw!==null&&String(raw)!==''?Number(raw):(raw===null?'':String(raw));}}
-   if(invalid){addBubble(`${invalid} নির্বাচন/পূরণ করো।`);return;}
-   const btn=box.querySelector('button[type="submit"]');btn.disabled=true;btn.textContent='জমা হচ্ছে…';addBubble('নির্বাচন জমা দেওয়া হয়েছে।','user');
-   const waiting=addBubble('নির্বাচিত তথ্য অনুযায়ী কাজ প্রস্তুত করছি…');
-   try{const {data,error}=await sb.functions.invoke('admin-ai-controller',{body:{form_submission:{original_request:originalRequest,values}}});if(error)throw error;if(data?.error)throw new Error(data.error);waiting.remove();if(data?.pending_form){addBubble('আরও কিছু নির্বাচন প্রয়োজন:');addSmartForm(data.pending_form,data.original_request||originalRequest);}else if(data?.product_form){addBubble('পণ্যের তথ্য নির্বাচন করো:');addProductForm(data.product_form);}else if(data?.pending_action)addPending(data.pending_action);else if(data?.reply)addBubble(data.reply);else addBubble('AI থেকে কোনো কাজের ফল পাওয়া যায়নি।');box.remove();}
-   catch(err){waiting.textContent='কাজটি প্রস্তুত করা যায়নি: '+(err.message||err);btn.disabled=false;btn.textContent=formData.submit_label||'আবার Submit করো';}
-  });
- }
- async function ask(text){
-  const prompt=String(text||'').trim();if(!prompt||send.disabled)return;
-  addBubble(prompt,'user');input.value='';send.disabled=true;send.textContent='…';
-  const waiting=addBubble('ভাবছি…');
-  let finished=false;
-  const timeout=new Promise((_,reject)=>setTimeout(()=>reject(new Error('AI উত্তর দিতে ৩৫ সেকেন্ডের বেশি সময় নিয়েছে। Edge Function/Gemini response পরীক্ষা করতে হবে।')),35000));
-  try{
-   const request=sb.functions.invoke('admin-ai-controller',{body:{message:prompt}});
-   const {data,error}=await Promise.race([request,timeout]);
-   if(error)throw error;
-   if(data?.error)throw new Error(data.error);
-   if(data?.product_form){waiting.remove();addBubble('নিচের অপশনগুলো শুধু সিলেক্ট করে Submit করো।');addProductForm(data.product_form);finished=true;}
-   if(data?.pending_form){waiting.remove();addSmartForm(data.pending_form,data.original_request||prompt);finished=true;}
-   if(data?.reply){waiting.textContent=String(data.reply);finished=true;}
-   if(data?.pending_action){waiting.remove();addPending(data.pending_action);finished=true;}
-   if(!finished){waiting.textContent='AI থেকে খালি উত্তর এসেছে। আবার চেষ্টা করো; সমস্যা থাকলে Supabase Edge Function Logs পরীক্ষা করতে হবে.';}
-  }catch(e){
-   waiting.textContent='দুঃখিত, AI কাজ করতে পারেনি: '+(e?.message||String(e));
-  }finally{
-   send.disabled=false;send.textContent='Send';
-  }
- }
- launcher.addEventListener('click',()=>{panel.hidden=!panel.hidden;if(!panel.hidden)input.focus()});close.addEventListener('click',()=>panel.hidden=true);
- form.addEventListener('submit',e=>{e.preventDefault();ask(input.value)});
- widget.querySelectorAll('[data-ai-prompt]').forEach(b=>b.addEventListener('click',()=>ask(b.dataset.aiPrompt)));
- const reveal=()=>{if(!app.hidden&&currentAdminRole)widget.hidden=false;else widget.hidden=true;};
- const observer=new MutationObserver(reveal);observer.observe(app,{attributes:true,attributeFilter:['hidden']});reveal();
-})();
 

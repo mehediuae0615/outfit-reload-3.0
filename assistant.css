@@ -1,0 +1,72 @@
+#adminAiWidget{font-family:"DM Sans",system-ui,sans-serif;--midnight:#151f3f;--iris:#4059db;--line:#e0e6f2;--muted:#596785;bottom:calc(20px + env(safe-area-inset-bottom,0px));right:18px;z-index:1850;color:var(--midnight);line-height:1.5}
+#adminAiWidget[hidden],#adminAiWidget [hidden],body:has(#productModal.open) #adminAiWidget{display:none!important}
+#adminAiWidget *{box-sizing:border-box}
+#adminAiWidget button{cursor:pointer;touch-action:manipulation;transition:background .18s,transform .18s}
+#adminAiWidget button:active{transform:scale(.97)}
+#adminAiWidget button:disabled{cursor:default;opacity:.55}
+#adminAiWidget :focus-visible{outline:3px solid #8799ff;outline-offset:2px}
+#adminAiWidget button svg,#adminAiWidget .badge svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#adminAiLauncher{display:flex;align-items:center;gap:8px;background:linear-gradient(124deg,#516af6,#3044b8);box-shadow:0 6px 20px #293da33d,inset 0 1px #ffffff47;color:#fff;padding:0 18px 0 14px;border:none;border-radius:24px;height:48px;font:700 14px system-ui}
+#adminAiLauncher[aria-expanded=true]{display:none}
+#adminAiPanel{isolation:isolate;position:absolute;right:0;bottom:0;background:#fff;box-shadow:0 22px 85px #12204136,0 3px 14px #17244a0f;border:1px solid #d8e0ef;width:min(430px,calc(100vw - 32px));height:min(720px,calc(100dvh - 52px));max-height:none;border-radius:24px;display:flex;flex-direction:column;animation:aiOpen .24s ease-out}
+#adminAiPanel .or-ai-head{flex:none;display:flex;align-items:center;gap:11px;background:radial-gradient(ellipse at 94% 130%,#495dcf 0%,transparent 62%),linear-gradient(110deg,#121937,#242f66);padding:16px;color:white}
+#adminAiPanel .or-ai-head>div{flex:1}
+#adminAiPanel .or-ai-head strong{font:700 17px/1.2 "DM Sans",sans-serif;letter-spacing:.03em}
+#adminAiPanel .or-ai-head small{color:#d9e1ff;font:13px/1.4 system-ui;margin:3px 0 0}
+#adminAiPanel .badge,#adminAiPanel .or-ai-head button{display:grid;place-items:center;width:40px;height:40px;border-radius:13px;color:white;margin:0;padding:0;border:1px solid #ffffff30;background:#ffffff12}
+#adminAiPanel .badge{background:linear-gradient(140deg,#889aff,#4760e2);box-shadow:0 3px 15px #07126c33}
+#adminAiPanel .or-ai-head button:hover{background:#ffffff28}
+#adminAiMessages{flex:1;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;background:linear-gradient(#f0f4ff,#f7f9fd 42%);padding:16px;gap:13px}
+#adminAiMessages>*{flex-shrink:0;min-width:0;max-width:100%}
+#aiStart{margin:auto 0}
+#aiStart .ai-lead{padding:8px 2px 18px}
+#aiStart .ai-lead small{color:#465dcb;font:700 10px/1.3 system-ui;letter-spacing:1.6px}
+#aiStart h2{font:700 24px/1.4 system-ui;color:var(--midnight);margin:7px 0 4px;letter-spacing:0}
+#aiStart p{font:14px/1.55 system-ui;color:var(--muted);margin:0}
+#aiStart .ai-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#aiStart button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:white;padding:14px;min-width:0;border:1px solid var(--line);border-radius:17px;color:var(--midnight);font:650 15px/1.4 system-ui;box-shadow:0 2px 3px #162e5604}
+#aiStart button:hover{border-color:#a8b6f9;background:#fafbff}
+#aiStart button small{font:12px/1.45 system-ui;color:var(--muted)}
+#aiStart .ai-grid svg{padding:7px;width:36px;height:36px;border-radius:11px;background:#e9eeff;color:#445de2;margin-bottom:9px}
+#aiStart .ai-grid button:nth-child(2) svg{background:#fff1dd;color:#aa5e05}
+#aiStart .ai-grid button:nth-child(3) svg{background:#dff6f0;color:#08745d}
+#aiStart .ai-grid button:nth-child(4) svg{background:#f3eaff;color:#8544ca}
+#aiStart #aiAddShirt{width:100%;align-items:center;flex-direction:row;gap:9px;margin-top:11px;color:#3c52c2;padding:14px 12px}
+#aiAddShirt span{margin-left:auto}
+#adminAiPanel .or-ai-bubble{font:14px/1.72 system-ui;max-width:94%;padding:12px 14px;letter-spacing:0;animation:aiOpen .2s ease-out;overflow-wrap:anywhere}
+#adminAiPanel .or-ai-bot{color:#202d47;border:1px solid var(--line);border-radius:4px 17px 17px}
+#adminAiPanel .or-ai-user{background:#3b53d5;color:#fff;border-radius:17px 4px 17px 17px}
+#adminAiPanel .thinking{color:#425ac7;animation:aiBreathe 1.3s ease-in-out infinite}
+#adminAiPanel .or-ai-prompts{flex:none;border:0;gap:7px;padding:10px 14px 4px;scrollbar-width:none}
+#adminAiPanel:has(#aiStart:not([hidden])) .or-ai-prompts{display:none}
+#adminAiPanel .or-ai-prompts button,#adminAiMessages .action{font:600 13px/1.4 system-ui;padding:8px 13px;border-radius:20px;color:#334aa8;border:1px solid #d9e0fb;background:#f5f7ff;min-height:38px}
+#adminAiForm{flex:none;margin:10px 14px 6px;padding:6px 6px 6px 12px;display:flex;align-items:flex-end;border:1px solid #d4dbef;border-radius:20px;background:#f7f8fd}
+#adminAiForm:focus-within{border-color:#697ff1;box-shadow:0 0 0 3px #687eff18}
+#adminAiInput{border:none;font:16px/1.5 system-ui;background:transparent;color:#17213c;box-shadow:none;min-height:44px;max-height:112px;min-width:0;margin:0;padding:10px 3px;outline:none}
+#adminAiSend{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:15px;padding:0;background:var(--iris);color:white}
+#adminAiPanel .or-ai-note{font:12px/1.4 system-ui;color:var(--muted);text-align:center;padding:3px 8px 12px}
+#adminAiPanel .or-ai-confirm,#adminAiPanel .or-ai-product-form,#adminAiPanel .audit{border:1px solid var(--line);border-radius:17px;padding:15px;font:14px/1.55 system-ui;color:var(--midnight);white-space:pre-line;overflow-wrap:anywhere;background:white}
+#adminAiPanel .or-ai-confirm{background:#fffaf0;border-color:#f3d696}
+#adminAiPanel .or-ai-confirm button{min-height:42px}
+#adminAiPanel .or-ai-confirm .yes,#adminAiPanel .or-ai-product-submit{background:var(--iris);color:#fff}
+#adminAiPanel .or-ai-product-form :is(input,select,textarea):not([type=checkbox]){font-size:16px;white-space:normal;min-height:44px}
+#adminAiPanel .or-ai-product-form .or-ai-choice-grid input:checked+span{background:#394fc5;border-color:#394fc5}
+#adminAiPanel .audit>div{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);margin-top:9px;padding-top:10px}
+#adminAiPanel .audit button{flex:none}
+#adminAiMessages .action{align-self:flex-start}
+#adminAiPanel .audit small{display:block;color:var(--muted);margin:4px 0}
+@keyframes aiOpen{from{opacity:0;transform:translateY(9px)}}
+@keyframes aiBreathe{50%{opacity:.6}}
+@media(max-width:620px){
+ #adminAiWidget{right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+ #adminAiPanel{position:fixed;inset:var(--top,0px) 0 auto;width:100vw;height:var(--height,100dvh);border:none;border-radius:0}
+ #adminAiPanel .or-ai-head{padding-top:max(10px,env(safe-area-inset-top));padding-bottom:11px}
+ #adminAiPanel .or-ai-note{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+ #adminAiMessages{padding:14px}
+ body:has(#adminAiPanel:not([hidden])){overflow:hidden}
+}
+@media(max-height:490px){#adminAiPanel .or-ai-note,#adminAiPanel .or-ai-prompts{display:none}#adminAiPanel .or-ai-head{padding:5px 12px}#adminAiForm{margin:5px 10px}}
+@media(prefers-reduced-motion:reduce){#adminAiWidget *{animation:none!important;transition:none!important}}
+
+#adminAiWidget .or-ai-panel button{font-family:system-ui,sans-serif;letter-spacing:normal;text-transform:none}
+#adminAiWidget .or-ai-product-form input:focus-visible+span{outline:2px solid #4e68e9}

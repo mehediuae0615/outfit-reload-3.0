@@ -8,10 +8,18 @@
  const product=id=>products.find(p=>p.id===id);
  const byColor=(p,c)=>variants.filter(v=>v.product_id===p?.id&&D.eq(c,v.color));
  const urls=new Set();
+ let stages={};
+ function resetStages(){
+  for(const side of ['front','back']){
+   stages[side]?.set(null);
+   const host=q('#studio-'+side);
+   if(host)host.hidden=true;
+  }
+ }
  const msg=(s,bad=false)=>{q('#message').textContent=s;q('#message').classList.toggle('error',bad)};
  function lock(on){busy=on;q('fieldset').disabled=on}
  function reset(){
-  epoch++;for(const u of urls)URL.revokeObjectURL(u);urls.clear();
+  epoch++;resetStages();stages={};for(const u of urls)URL.revokeObjectURL(u);urls.clear();
   form=null;idx=-1;photos={};q('#editor').replaceChildren();q('#editor').hidden=true;
   q('#list').hidden=false;q('#actions').hidden=false;
  }
@@ -140,6 +148,23 @@
   const ticket=epoch;
   lock(true);msg('ছবিটি সাজানো হচ্ছে…');q('#notice').textContent='';
   try{
+   const host=q('#studio-'+side);
+   if(q('#auto').checked&&q('#type').value!=='pants'&&window.RailStudio){
+    host.hidden=false;
+    const stage=stages[side]??=RailStudio.stage(host);
+    delete photos[side];
+    form[side]='';refreshPhoto(side);
+    await stage.set(source);
+    if(epoch!==ticket)return;
+    if(!stage.ready)throw Error('হ্যাঙ্গারের প্রিভিউ দেখে আবার চেষ্টা করো।');
+    const src=typeof source==='string'?source:URL.createObjectURL(source);
+    if(typeof source!=='string')urls.add(src);
+    q('#'+side+'View').replaceChildren(Object.assign(new Image(),{src,alt:'আসল ছবি'}));
+    if(side==='back'){q('#clear').hidden=false;q('#clear').textContent='পেছনের ছবি সরান'}
+    msg('হ্যাঙ্গারের প্রিভিউ দেখে সেভ করো।');return;
+   }
+   if(stages[side])stages[side].set(null);
+   host.hidden=true;
    const r=await prepare(source,q('#auto').checked);
    if(epoch!==ticket)return;
    photos[side]=r;form[side]=r.preview;refreshPhoto(side);msg('ছবি দেখে সেভ করুন।');
@@ -172,11 +197,12 @@
  function changeProduct(){
   const p=product(q('#product').value);
   if(!p)return;
-  form.id=p.id;
+  resetStages();form.id=p.id;
   const options=[...new Set(variants.filter(v=>v.product_id===p.id).map(v=>v.color))];
   if(!options.length)options.push(...(p.colors||[]));
   if(!options.length)options.push('Default');
   if(idx===-1){form.type=typeOf(p);form.color=options.find(c=>!cfg.items.some(x=>x.id===p.id&&D.eq(x.color,c)))||options[0];form.front=D.photos(p)[0]||'';form.back='';photos={}}
+  if(idx===-1&&options.length>1)form.front='';
   if(!options.includes(form.color))options.unshift(form.color);
   q('#color').replaceChildren(...options.map(c=>new Option(c,c)));q('#color').value=form.color;
   q('#type').value=form.type;
@@ -184,6 +210,7 @@
    q('#'+side+'Select').replaceChildren(new Option('ক্যাটালগ থেকে…',''),...D.photos(p).map((src,i)=>new Option('ছবি '+(i+1),src)));
    refreshPhoto(side);
   }
+  if(idx<0&&options.length===1&&form.front&&D.art(p,form.color,form.front)<0&&q('#auto').checked&&q('#type').value!=='pants'&&window.RailStudio)setPhoto('front',form.front);
   labelPicks();q('#stock').textContent=p.is_active?'স্টক ও সাইজ ক্যাটালগ থেকে আসবে।':'এই পণ্যটি এখন নিষ্ক্রিয়।';
  }
  function open(i){
@@ -194,9 +221,10 @@
    <label>ধরন<select id="type"><option value="shirt">শার্ট</option><option value="tee">টি-শার্ট</option><option value="pants">প্যান্ট / জিন্স</option></select></label>
    <label>রঙ<select id="color" ${i>=0?'disabled':''}></select></label></div>
    <p id="stock"></p>
-   <label class="check"><input type="checkbox" id="auto" checked> নতুন ছবি অটো ফিট করুন</label>
+   <label class="check"><input type="checkbox" id="auto" checked> শার্ট ও টি-শার্ট হ্যাঙ্গারে সাজাও · প্যান্ট অটো ফিট</label>
    <p>এক রঙের ব্যাকগ্রাউন্ড বা স্বচ্ছ PNG ভালো কাজ করে। পোশাক কেটে গেলে অটো ফিট বন্ধ করে ছবিটি আবার দিন।</p>
    <div class="images">${controls('front','সামনের ছবি')}${controls('back','পেছনের ছবি (ঐচ্ছিক)')}</div>
+   <div id="studio-front" hidden></div><div id="studio-back" hidden></div>
    <button id="clear" class="danger">পেছনের ছবি সরান</button>
    <label class="check"><input type="checkbox" id="first" ${form.first?'checked':''}> খোলার সময় এই পোশাক সামনে রাখুন</label>
    <div id="notice" role="alert"></div>
@@ -206,14 +234,20 @@
   select.replaceChildren(...choices.map(p=>new Option(p.name+' · '+(p.sku||p.id.slice(0,6)),p.id)));
   if(i>=0)select.value=form.id;
   select.onchange=changeProduct;
-  q('#color').onchange=()=>{form.color=q('#color').value;photos={};form.front='';form.back='';refreshPhoto('front');refreshPhoto('back');msg('রঙ বদলেছে। মিলিয়ে ছবিগুলো আবার বেছে নিন।')};
-  q('#clear').onclick=()=>{form.back='';delete photos.back;refreshPhoto('back')};
+  q('#color').onchange=()=>{resetStages();form.color=q('#color').value;photos={};form.front='';form.back='';refreshPhoto('front');refreshPhoto('back');msg('রঙ বদলেছে। মিলিয়ে ছবিগুলো আবার বেছে নিন।')};
+  q('#clear').onclick=()=>{stages.back?.set(null);q('#studio-back').hidden=true;form.back='';form.backHanger='';delete photos.back;refreshPhoto('back')};
   for(const side of ['front','back']){
    q('#'+side+'File').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)setPhoto(side,f)};
    q('#'+side+'Select').onchange=e=>{const u=e.target.value;e.target.value='';if(u)setPhoto(side,u)};
   }
   q('#cancel').onclick=()=>{reset();render();msg('কোনো পরিবর্তন করা হয়নি।')};
   q('#save').onclick=publish;changeProduct();
+  q('#auto').onchange=q('#type').onchange=async()=>{
+   for(const side of ['front','back']){
+    const src=stages[side]?.source||photos[side]?.source;
+    if(src)await setPhoto(side,src);
+   }
+  };
   mount.scrollIntoView({block:'start'});
  }
  async function upload(photo){
@@ -228,6 +262,14 @@
   const p=product(form.id);
   if(!p)throw Error('আগে Products থেকে পণ্য যোগ করুন।');
   if(cfg.items.some((x,i)=>i!==idx&&x.id===form.id&&D.eq(x.color,form.color)))throw Error('এই রঙ আগেই আছে। সম্পাদনা থেকে পরিবর্তন করুন।');
+  if(idx<0&&!stages.front?.source&&!photos.front&&D.valid(p,form.front)&&D.art(p,form.color,form.front)<0&&q('#auto').checked&&q('#type').value!=='pants'&&window.RailStudio){
+   await setPhoto('front',form.front);
+   if(stages.front?.ready)msg('প্রিভিউ তৈরি হয়েছে। দেখে সেভ করো।');
+   return;
+  }
+  for(const side of ['front','back'])if(stages[side]?.source){
+   photos[side]=await stages[side].snapshot();
+  }
   if(!photos.front&&!D.valid(p,form.front))throw Error('সামনের ছবিটি দিন।');
   if(idx<0&&!photos.front&&D.art(p,form.color,form.front)<0&&q('#auto').checked){
    const r=await prepare(form.front,true);
@@ -236,13 +278,14 @@
   const x={...form,type:q('#type').value,first:q('#first').checked};
   for(const side of ['front','back'])if(photos[side]){
    x[side]=await upload(photos[side]);
+   x[side==='front'?'hanger':'backHanger']=photos[side].finish||'';
    if(side==='front')x.original=typeof photos.front.source==='string'?photos.front.source:'';
   }
   const items=cfg.items.map(old=>x.first?{...old,first:false}:old);
   if(idx<0)items.push(x);else items[idx]=x;
   await save({...cfg,items});
  })}
- window.RailEditor={connect(client){
+ window.RailEditor={upload,disconnect(){db=null;reset()},connect(client){
   db=client;
   const shell=document.getElementById('adminApp');
   const show=()=>{if(!shell.hidden&&shell.dataset.adminView==='wardrobe')load()};

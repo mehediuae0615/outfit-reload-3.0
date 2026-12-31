@@ -102,3 +102,9 @@ s{font-size:.73em;color:#766c60;font-weight:400}
 .sizes button{min-width:40px;padding-inline:10px}
 .tools button:disabled{opacity:.35}
 @media(max-width:430px){.choices{flex-wrap:wrap}.sizes{max-width:100%}.tools{gap:10px}}
+
+.cut.auto.studio:before{display:none}
+.cut.auto.studio{width:100%}
+.look.on .swing:not(.ghost):has(.studio){animation:railSoftSway 5.4s ease-in-out infinite}
+@keyframes railSoftSway{0%,100%{rotate:-1deg}50%{rotate:1deg}}
+@media(prefers-reduced-motion:reduce){.look.on .swing:not(.ghost):has(.studio){animation:none}}
