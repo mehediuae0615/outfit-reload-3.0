@@ -62,10 +62,13 @@
   }
   // Meta enforces app roles. This flag controls storefront visibility only.
   const fbKey='facebook_login_published';
-  async function facebookVisible(client){
+  async function facebookMode(client){
     try{
       const {data,error}=await client.from('store_settings').select('value').eq('key',fbKey).maybeSingle();
-      if(!error) return data?.value==='true';
+      if(!error){
+        if(data?.value==='netlify-test' && location.hostname==='outfit-reload-3-0.netlify.app') return 'test';
+        return data?.value==='true';
+      }
     }catch{}
     return null;
   }
@@ -82,13 +85,17 @@
     settings().then(async external=>{
       for(const [provider,label] of Object.entries(providers)){
         if(external?.[provider]!==true) continue;
-        if(provider==='facebook' && new URLSearchParams(location.search).get('facebook')!=='test'
-            && !await facebookVisible(client)) continue;
+        const mode=provider==='facebook' ? await facebookMode(client) : true;
+        const preview=new URLSearchParams(location.search).get('facebook')==='test';
+        if(!mode && !preview) continue;
         const b=document.createElement('button');
         b.type='button';
         b.innerHTML=icons[provider];
-        b.append(label);
+        b.append(mode===true ? label : (bn()?'Facebook (টেস্ট)':'Facebook (Test)'));
         b.onclick=async()=>{
+          if(mode!==true && !preview && !confirm(bn()
+            ? 'এখন শুধু Outfit Reload-এর অনুমোদিত টেস্টাররা Facebook দিয়ে ঢুকতে পারবেন। অন্যরা Cancel চেপে Google বা ইমেইল ব্যবহার করুন। টেস্ট চালিয়ে যাবেন?'
+            : 'Facebook sign-in is currently limited to Outfit Reload app testers. Other customers can cancel and use Google or email. Continue testing?')) return;
           row.querySelectorAll('button').forEach(btn=>btn.disabled=true);
           notice.textContent=bn()?label+' খুলছে…':'Opening '+label+'…';
           try{
@@ -170,18 +177,21 @@
       refresh.disabled=true;
       status.textContent='Checking…';
       const config=await settings();
-      shown=config?.facebook===true?await facebookVisible(client):null;
+      shown=config?.facebook===true?await facebookMode(client):null;
       previewLink.hidden=config?.facebook!==true;
       publish.disabled=publish.hidden=shown===null;
-      publish.textContent=shown?'Hide Facebook':'Show Facebook';
+      publish.textContent=shown==='test'?'Hide Facebook test':shown?'Hide Facebook':'Show Facebook';
+      if(help)help.textContent=shown==='test'
+        ? 'Netlify shows Facebook (Test) for app testers. Hide the test before switching to public sign-in after Meta approval.'
+        : 'Only show public Facebook sign-in after Meta approval.';
       status.replaceChildren();
       for(const [id,name] of Object.entries({...providers,apple:'Apple'})){
         const badge=document.createElement('span');
         const enabled=id!=='apple' && config?.[id]===true;
         badge.dataset.ready=String(enabled);
         badge.textContent=name+' · '+(id==='apple'?'Off':!config?'Unknown':enabled?'Enabled':'Setup needed');
-        if(id==='facebook'&&enabled&&!shown){
-          badge.textContent='Facebook · '+(shown===null?'Visibility unknown':'Test only');
+        if(id==='facebook'&&enabled&&shown!==true){
+          badge.textContent='Facebook · '+(shown==='test'?'Netlify test':shown===null?'Visibility unknown':'Test only');
           badge.dataset.ready='false';
         }
         status.append(badge);
