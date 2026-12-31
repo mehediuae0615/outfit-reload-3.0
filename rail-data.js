@@ -33,5 +33,14 @@
 }));
  const isPreviewBack=(p,url)=>!!url&&rearArt.get(p?.id)===url;
  const valid=(p,url)=>custom(url)||photos(p).includes(url)||isPreviewBack(p,url);
- window.RailData={key,read,types,eq,photos,art,custom,valid,isPreviewBack};
+// Only use a rack preview for its matching catalog photo. A new upload supersedes it.
+const rackPreviews=new Map(Object.entries({
+ "or-lite-b7c9ddea-55c9-4cb3-ab0f-a187b417ec56.webp": "or-cut-0.webp",
+ "c4b05273-3599-4089-ab1b-ed01c52feb83.webp": "or-cut-1.webp",
+ "bab894ad-07b4-4418-97fb-bd8e44bdb375.webp": "or-cut-2.webp",
+ "0bc9080e-3dfe-4123-a801-5aada3be99aa.webp": "or-cut-3.webp"
+}));
+ const frontArt=url=>rackPreviews.get(url?.split('/').pop());
+ const isArtwork=url=>[...rearArt.values()].includes(url);
+ window.RailData={frontArt,isArtwork,key,read,types,eq,photos,art,custom,valid,isPreviewBack};
 })();

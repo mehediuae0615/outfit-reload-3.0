@@ -5,7 +5,7 @@
  const mount=$('productRail');
  if(!mount||!D||!window.RailStudio)return;
  const root=mount.attachShadow({mode:'open'}),q=s=>root.querySelector(s);
- root.innerHTML=`<link rel="stylesheet" href="rail-studio.css?v=5">
+ root.innerHTML=`<link rel="stylesheet" href="rail-studio.css?v=6">
  <style>.box{background:#f6f8ff;margin:10px 0}small{display:block;color:#5c6681;font-size:13px;margin:6px 0 11px}
  .toggle{justify-content:flex-start;font-weight:650;font-size:16px}.toggle input{width:20px;margin-right:3px}
  .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}.duo>div,.duo label{min-width:0}.duo{grid-template-columns:repeat(2,minmax(0,1fr))}.duo label{display:grid;grid-template-columns:minmax(0,1fr)}.duo span{min-height:24px}
@@ -25,7 +25,7 @@
  }).join('')}</div>
  <label id="chooseRear">＋ পেছনের ছবি আলাদা করে নাও (ঐচ্ছিক)<input type="file" accept="image/*" id="rearFile"></label>
  <small id="warning" role="alert"></small>
- <div class="views"><b id="frontTitle" hidden>সামনের ছবি</b><div id="frontView"></div><b id="backTitle" hidden>পেছনের ছবি</b><div id="backView" hidden></div></div>
+ <div class="views"><div id="frontView"></div><div id="backView" hidden></div></div>
  <small>প্রথমবার AI মডেল ডাউনলোড হতে সময় লাগতে পারে। একা পোশাকের ছবি সবচেয়ে ভালো কাজ করে।</small></div></section>`;
  const front=RailStudio.stage(q('#frontView')),back=RailStudio.stage(q('#backView'),null,'back');
  let files=[],db=null,existing=[],generation=0,rearFile=null;
@@ -62,8 +62,7 @@
   if(back.source!==z)back.set(z);
   q('#backView').hidden=!z;
   q('#controls').hidden=!enabled();
-  q('#backTitle').hidden=!z;
-  q('#frontTitle').hidden=!z;
+
  }
  function sync(){
   mount.hidden=!db||!files.length||!['Shirts','T-Shirts'].includes($('pCategory').value);
@@ -112,6 +111,7 @@
   const frontUrl=await RailEditor.upload(draft.front);
   const backUrl=draft.back?await RailEditor.upload(draft.back):prev.back||'';
   const entry={...prev,id,type,color,front:frontUrl,original:urls[draft.index]||'',back:backUrl,
+   frontIllustration:!!draft.front.preview,backIllustration:draft.back?!!draft.back.preview:!!prev.backIllustration,
    hanger:draft.front.finish,backHanger:draft.back?.finish||prev.backHanger||'',first:prev.first??!cfg.items.length};
   if(index<0)cfg.items.push(entry);else cfg.items[index]=entry;
   const patch={value:JSON.stringify(cfg),updated_at:new Date().toISOString()};

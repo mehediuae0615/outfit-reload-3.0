@@ -23,7 +23,7 @@
   form=null;idx=-1;photos={};q('#editor').replaceChildren();q('#editor').hidden=true;
   q('#list').hidden=false;q('#actions').hidden=false;
  }
- ui.innerHTML=`<link rel="stylesheet" href="rail-editor.css?v=5">
+ ui.innerHTML=`<link rel="stylesheet" href="rail-editor.css?v=6">
  <div class="top"><div><small>STOREFRONT &nbsp; / &nbsp; THE RAIL</small><h2>পোশাকের র‍্যাক</h2></div><a href="index.html?v=rail3" target="_blank" rel="noopener">সাইট দেখুন ↗</a></div>
  <div id="message" role="status" aria-live="polite">র‍্যাক খুললে এখানে পণ্যের তালিকা দেখাবে।</div>
  <fieldset><div id="actions" hidden><button id="new" class="primary">＋ পোশাক যোগ করুন</button><button id="power"></button><button id="refresh">রিফ্রেশ</button></div>
@@ -42,7 +42,7 @@
    return `<article><div class="thumb">${valid?'<img loading="lazy" src="'+esc(x.front)+'" alt="">':'—'}</div>
     <div class="description"><strong>${esc(p?.name||'ক্যাটালগে নেই')}</strong>
     <div>${D.types[x.type][1]} · ${esc(x.color)}</div>
-    <div class="badges">${x.first?'<em>প্রথমে</em>':''}<em>${D.isPreviewBack?.(p,x.back)?'দুই পাশ · পেছনে এআই প্রিভিউ':x.back&&D.valid(p,x.back)?'দুই পাশ':'শুধু সামনে'}</em>${!stock||!valid?'<em class="error">লুকানো</em>':''}</div></div>
+    <div class="badges">${x.first?'<em>প্রথমে</em>':''}<em>${(x.backIllustration||D.isPreviewBack?.(p,x.back))?'দুই পাশ · পেছনে এআই প্রিভিউ':x.back&&D.valid(p,x.back)?'দুই পাশ':'শুধু সামনে'}</em>${!stock||!valid?'<em class="error">লুকানো</em>':''}</div></div>
     <div class="buttons" data-i="${i}"><button data-key="up" aria-label="আগে আনুন" ${!i?'disabled':''}>↑</button><button data-key="down" aria-label="পরে নিন" ${i===cfg.items.length-1?'disabled':''}>↓</button><button data-key="edit" ${p?'':'disabled'}>সম্পাদনা</button><button data-key="remove" class="danger">সরান</button></div></article>`;
   }).join('')||'<p>র‍্যাক খালি। উপরে পোশাক যোগ করুন চাপুন।</p>';
  }
@@ -148,7 +148,7 @@
   if(stages[side]?.source)return stages[side].source;
   if(photos[side]?.source)return photos[side].source;
   if(side==='front'&&D.photos(p).includes(form.original))return form.original;
-  if(D.valid(p,form[side])&&!D.isPreviewBack(p,form[side]))return form[side];
+  if(D.valid(p,form[side]))return form[side];
  }
  function syncFit(side){
   const button=q('#'+side+'Fit');
@@ -197,7 +197,7 @@
     await stage.set(source,false,baked);
     if(epoch!==ticket)return;
     if(!stage.ready)throw Error('হ্যাঙ্গারের প্রিভিউ দেখে আবার চেষ্টা করো।');
-    if(side==='back'){q('#clear').hidden=false;q('#clear').textContent='পেছনের ছবি সরান'}
+    if(side==='back'){q('#clear').hidden=false;q('#clear').textContent=D.isPreviewBack(product(form.id),source)?'পেছনের এআই প্রিভিউ সরান':'পেছনের ছবি সরান'}
     msg('হ্যাঙ্গারের প্রিভিউ দেখে সেভ করো।');return;
    }
    const r=await prepare(source,q('#auto').checked);
@@ -217,7 +217,7 @@
   }else el.textContent='＋';
   if(side==='back'){
    q('#clear').hidden=!form.back;
-   q('#clear').textContent=D.isPreviewBack?.(p,url)?'পেছনের এআই প্রিভিউ সরান':'পেছনের ছবি সরান';
+   q('#clear').textContent=(form.backIllustration||D.isPreviewBack?.(p,url))?'পেছনের এআই প্রিভিউ সরান':'পেছনের ছবি সরান';
   }
  }
  const controls=(id,label)=>`<div class="photo"><strong>${label}</strong><div class="preview" id="${id}View"></div><label class="upload">ছবি আপলোড<input type="file" id="${id}File" accept="image/*" aria-label="${label}"></label><select id="${id}Select" aria-label="${label} ক্যাটালগ"></select><button type="button" id="${id}Fit" class="fit" aria-label="${label} AI দিয়ে হ্যাঙ্গারে বসাও">✦ AI দিয়ে হ্যাঙ্গারে বসাও</button></div>`;
@@ -273,7 +273,7 @@
   if(i>=0)select.value=form.id;
   select.onchange=changeProduct;
   q('#color').onchange=()=>{resetStages();form.color=q('#color').value;photos={};form.front='';form.back='';refreshPhoto('front');refreshPhoto('back');msg('রঙ বদলেছে। মিলিয়ে ছবিগুলো আবার বেছে নিন।')};
-  q('#clear').onclick=()=>{stages.back?.set(null);q('#studio-back').hidden=true;form.back='';form.backHanger='';delete photos.back;refreshPhoto('back')};
+  q('#clear').onclick=()=>{stages.back?.set(null);q('#studio-back').hidden=true;form.back='';form.backHanger='';form.backIllustration=false;delete photos.back;refreshPhoto('back')};
   for(const side of ['front','back']){
    q('#'+side+'Fit').onclick=()=>fitSide(side);
    q('#'+side+'File').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)setPhoto(side,f)};
@@ -318,6 +318,8 @@
   }
   const x={...form,type:q('#type').value,first:q('#first').checked};
   for(const side of ['front','back'])if(photos[side]){
+   const source=photos[side].source;
+   x[side+'Illustration']=!!(photos[side].preview||D.isPreviewBack(p,source)||(form[side+'Illustration']&&D.custom(source)));
    x[side]=await upload(photos[side]);
    x[side==='front'?'hanger':'backHanger']=photos[side].finish||'';
    if(side==='front')x.original=D.photos(p).includes(photos.front.source)?photos.front.source:'';

@@ -97,6 +97,14 @@ function upscale(alpha,w,h){
  return mask;
 }
 async function extract(source,mode='auto',strength=28){
+ // Use the same reviewed cutouts as the storefront for matching catalogue images.
+ const cut=mode==='auto'&&typeof source==='string'&&window.RailData?.frontArt?.(source);
+ if(cut){
+  try{
+   const photo=await extract(cut,'border',strength);
+   return {...photo,source,preview:true,method:'ক্যাটালগের AI প্রিভিউ ব্যবহার করা হয়েছে'};
+  }catch{/* The original is still available when the local cutout is missing. */}
+ }
  if(typeof source!=='string'&&(!source?.type?.startsWith('image/')||source.type==='image/svg+xml'||source.size>25000000))throw Error('২৫ এমবির মধ্যে JPG, PNG বা WebP ছবি দাও।');
  const img=new Image(),isUrl=typeof source==='string';
  if(isUrl)img.crossOrigin='anonymous';
@@ -152,17 +160,24 @@ function shoulderFit(data,w,box){
  const stem=crown.slice(0,Math.max(start,0)).filter(row=>row.n>0&&row.span<width*.16&&Math.abs(row.center-neck)<width*.12);
  const hasHook=start>height*.032&&start<height*.24&&stem.length>height*.018;
  const apex=hasHook?Math.max(0,start-Math.round(width*.02)):0;
- const hookX=hasHook?median(crown.slice(start,start+4).map(row=>row.center).filter(Number.isFinite)):neck;
+ const hookX=hasHook?median(stem.slice(-Math.ceil(height*.028)).map(row=>row.center)):neck;
  const near=[];
  for(let x=left;x<left+width;x++)if(profile[x]<height*.065)near.push(x);
- const anchor=near.length>width*.06?clamp((near[0]+near.at(-1))/2,neck-width*.055,neck+width*.055):neck;
- const slopes=[],levels=[];
+ // Width centre stabilises the collar estimate when one shoulder is higher.
+ const mid=left+(width-1)/2;
+ const anchor=hasHook?hookX:clamp(near.length>width*.06?(near[0]+near.at(-1))/2:neck,mid-width*.02,mid+width*.02);
+ const slopes=[],levels=[],gradients=[];
  for(let d=Math.ceil(.17*width);d<width*.34;d++){
   const l=profile[Math.round(anchor-d)],r=profile[Math.round(anchor+d)];
   if(l==null||r==null)continue;
+  const step=Math.max(2,Math.round(width*.065));
+  const a=profile[Math.round(anchor-d-step)],b=profile[Math.round(anchor+d+step)];
+  if(a!=null&&b!=null)gradients.push(((b-r)+(l-a))/(2*step));
   slopes.push((r-l)/(2*d));levels.push((l+r)/2);
  }
- const tilt=slopes.length>width*.065?clamp(-Math.atan(median(slopes)),-.16,.16):0;
+ const gradient=gradients.length>width*.055?median(gradients):0;
+ const slope=slopes.length>width*.065?median(slopes):0;
+ const tilt=clamp(-Math.atan(Math.abs(slope-gradient)<.14?(slope+gradient)/2:slope),-.16,.16);
  const shoulderY=levels.length?median(levels):height*.1;
  return {anchor,tilt,shoulderY,hasHook,apex,hookX};
 }
@@ -213,12 +228,12 @@ const defaults=()=>({finish:'wood',x:0,y:0,zoom:100,trim:0,angle:0,original:fals
 async function exportPhoto(photo,prefs=defaults()){
  const blob=await new Promise(r=>compose(photo,prefs).toBlob(r,'image/webp',.91));
  if(!blob||!['image/webp','image/png'].includes(blob.type))throw Error('র‍্যাকের ছবি তৈরি হয়নি।');
- return {blob,source:photo.source,studio:true,finish:prefs.finish};
+ return {blob,source:photo.source,studio:true,preview:!!photo.preview,finish:prefs.finish};
 }
 function stage(mount,onchange,side='front'){
  const label=side==='back'?'পেছনের ছবি':'সামনের ছবি';
  const root=mount.attachShadow({mode:'open'}),q=s=>root.querySelector(s);
- root.innerHTML=`<link rel="stylesheet" href="rail-studio.css?v=5">
+ root.innerHTML=`<link rel="stylesheet" href="rail-studio.css?v=6">
   <section class="box">
    <header><b>${label} · হ্যাঙ্গার</b><button type="button" class="reset">রিসেট</button></header>
    <div class="stage"><div class="bar"></div><div class="swing"><svg viewBox="0 0 50 66" aria-hidden="true"><path d="M10 19C10 -2 40 -3 40 17C40 31 25 28 25 43V65" fill="none" stroke="#5b5143" stroke-width="3"/></svg><canvas width="810" height="915"></canvas></div><div class="empty">ছবি বেছে নাও</div></div>
@@ -274,6 +289,7 @@ function stage(mount,onchange,side='front'){
   job=extract(file,q('select').value,Number(q('.strength input').value)).then(value=>{
    if(ticket!==sequence)return;
    photo=value;
+   if(window.RailData?.isArtwork?.(source)){photo.preview=true;photo.method='পেছনের AI প্রিভিউ ব্যবহার করা হয়েছে'}
    if(baked)Object.assign(photo.box.fit,{hasHook:true,apex:0,hookX:photo.box.neck});
    fit();
   }).catch(err=>{
