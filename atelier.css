@@ -12,7 +12,7 @@
 .ca-shell #authPanel .or-portrait::before{
  content:"";position:absolute;inset:0 0 0 -12%;z-index:-1;
  background:linear-gradient(0deg,#421708 0%,#6f2a10a8 34%,transparent 69%),
- linear-gradient(126deg,#ec7129 6%,#ef702a73 39%,#d3550012 67%),#c85520 url('account-look.webp') 82% 20%/cover no-repeat;
+ linear-gradient(126deg,#ec7129 6%,#ef702a73 39%,#d3550012 67%),#c85520 var(--portrait-image,none) 82% 20%/cover no-repeat;
  clip-path:polygon(0 0,100% 0,100% 100%,23% 100%);
 }
 .ca-shell #authPanel .or-portrait p{color:#ffe0c2}
@@ -54,7 +54,7 @@
  }
  .ca-shell #authPanel:has(#signupForm:not([hidden])) .or-portrait{align-items:flex-end;text-align:right}
  .ca-shell #authPanel:has(.or-access) .or-portrait:before{
-  inset:0;background-image:linear-gradient(105deg,#662207eb 4%,#cb5119b0 42%,#ff7e290c 75%),url('account-look.webp');
+  inset:0;background-image:linear-gradient(105deg,#662207eb 4%,#cb5119b0 42%,#ff7e290c 75%),var(--portrait-image,none);
   background-size:cover;background-position:50% 18%;clip-path:polygon(0 0,100% 0,100% 82%,0 100%)
  }
  .ca-shell #authPanel:has(.or-access) .or-portrait h1{max-width:58%;font-size:clamp(26px,8.4vw,39px);line-height:1.08}

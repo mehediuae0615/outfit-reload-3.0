@@ -519,6 +519,9 @@
   const ATTRS=['placeholder','title','aria-label','alt'];
   Object.assign(BN,{
     'No approved reviews yet. Be the first verified buyer to review this product.':'এখনো অনুমোদিত রিভিউ নেই। প্রথম যাচাইকৃত ক্রেতা হিসেবে রিভিউ দিন।',
+    'Your bag changed. Apply your coupon again.':'ব্যাগে পরিবর্তন হয়েছে। কুপনটি আবার প্রয়োগ করুন।',
+    'Unable to load this section. Please refresh.':'এই অংশটি লোড হয়নি। পেজটি রিফ্রেশ করুন।',
+    'Could not load products.':'পণ্যগুলো লোড হয়নি।','Try again':'আবার চেষ্টা করুন',
     'ORDER UPDATES':'অর্ডারের আপডেট',
     'Be the first to share your experience with Outfit Reload.':'Outfit Reload-এর সঙ্গে আপনার অভিজ্ঞতা সবার আগে জানান।',
     'Usual size':'সাধারণ সাইজ',
@@ -567,7 +570,7 @@
     if((m=t.match(/^Go to slide (\d+)$/i)))return 'স্লাইড '+bnDigits(m[1])+' দেখুন';
     if((m=t.match(/^Photo (\d+) of (\d+)$/i)))return bnDigits(m[2])+'টির মধ্যে ছবি '+bnDigits(m[1]);
     if((m=t.match(/^Product image (\d+)$/i)))return 'পণ্যের ছবি '+bnDigits(m[1]);
-    if((m=t.match(/^(Order|Expires|Welcome back,) (.+)$/i)))return (m[1].toLowerCase()==='order'?'অর্ডার':m[1].toLowerCase()==='expires'?'মেয়াদ শেষ':'স্বাগতম,')+' '+m[2];
+    if(!t.includes(' · ')&&(m=t.match(/^(Order|Expires|Welcome back,) (.+)$/i)))return (m[1].toLowerCase()==='order'?'অর্ডার':m[1].toLowerCase()==='expires'?'মেয়াদ শেষ':'স্বাগতম,')+' '+m[2];
     if((m=t.match(/^Paid by (bKash|Nagad):\s*(.+)$/i)))return (m[1].toLowerCase()==='bkash'?'বিকাশে':'নগদে')+' পরিশোধ: '+m[2];
     if((m=t.match(/^Total payable on delivery:\s*(.+)$/i)))return 'ডেলিভারির সময় পরিশোধযোগ্য: '+m[1];
     if((m=t.match(/^Delivery charge paid by bKash:\s*(.+?)\s*·\s*Remaining COD:\s*(.+)$/i)))return 'বিকাশে ডেলিভারি চার্জ: '+m[1]+' · বাকি ক্যাশ অন ডেলিভারি: '+m[2];
@@ -584,7 +587,9 @@
     return t;
   }
   function textFor(raw,lang=language){
-    const source=englishSource(String(raw??'').trim());return lang==='bn'?translated(source):source;
+    const source=englishSource(String(raw??'').trim()),result=lang==='bn'?translated(source):source;
+    const name=document.documentElement.dataset.storeBrand;
+    return name?result.replace(/Outfit\s+Reload(?:\s+3\.0)?/gi,()=>name):result;
   }
   function translateText(node){
     const parent=node.parentElement;if(!parent||parent.closest(skip))return;

@@ -51,14 +51,14 @@
   }
   async function customerPhoto(client){
     const node=byId('authPanel');
-    const timer=setTimeout(()=>paint(node,'account-look.webp',18),1800);
+    // Keep the gradient until the configured image has actually loaded.
     try{
       const {photo}=await read(client);
       const src=url(client,photo.path);
       if(photo.path) await load(src);
       paint(node,src,photo.y);
     }catch{paint(node,'account-look.webp',18)}
-    finally{clearTimeout(timer)}
+
   }
   // Meta enforces app roles. This flag controls storefront visibility only.
   const fbKey='facebook_login_published';

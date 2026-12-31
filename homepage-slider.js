@@ -18,9 +18,13 @@
   }
   function show(n){
     if(!slides.length)return;
-    const next=(n+slides.length)%slides.length;
-    const image=track.querySelectorAll('.or-hero-slide img')[next];
-    if(!image||!image.complete||!image.naturalWidth)return;
+    const images=track.querySelectorAll('.or-hero-slide img'),step=n<index?-1:1;
+    let next=(n+slides.length)%slides.length;
+    for(let i=0;i<slides.length;i++){
+      if(images[next]?.complete&&images[next].naturalWidth)break;
+      next=(next+step+slides.length)%slides.length;
+    }
+    if(!images[next]?.naturalWidth)return;
     const old=index;if(next===old)return;index=next;
     track.querySelectorAll('.or-hero-slide').forEach((el,k)=>{el.classList.toggle('is-active',k===index);el.classList.toggle('was-active',k===old&&old!==index);el.tabIndex=k===index?0:-1;el.setAttribute('aria-hidden',String(k!==index))});
     dots.querySelectorAll('.or-hero-dot').forEach((el,k)=>el.classList.toggle('is-active',k===index));
@@ -112,9 +116,21 @@
       duration=Math.max(200,Math.min(1500,Number(opts.duration)||850));
       if(!slides.length){heroState('fallback');return}
       render();
-      if(await imageReady(track.querySelector('.is-active img'))){
-        if(root.dataset.orHeroState==='loading')heroState('ready');
-      }else{track.replaceChildren();slides=[];heroState('fallback')}
+      const images=[...track.querySelectorAll('img')];
+      const ready=images.map((img,i)=>imageReady(img).then(ok=>{
+        if(!ok)dots.children[i]?.setAttribute('hidden','');
+        return ok;
+      }));
+      // Prefer the configured first slide. Skip broken assets without losing the whole banner.
+      if(!await ready[0]){
+        const first=await Promise.any(ready.map(async(result,i)=>{
+          if(await result)return i;
+          throw new Error('Slide unavailable');
+        })).catch(()=>-1);
+        if(first<0){track.replaceChildren();slides=[];heroState('fallback');return}
+        show(first);
+      }
+      if(root.dataset.orHeroState==='loading')heroState('ready');
     }catch(e){
       console.warn('Homepage display settings could not be loaded:',e?.message||e);
       if(categories?.dataset.orCategoriesState==='loading')categoryState('fallback');

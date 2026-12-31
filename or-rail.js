@@ -38,7 +38,7 @@ root.innerHTML=`<link href="or-rail.css?v=3" rel="stylesheet">
  </div>
 </section>`;
 const scene=by('section'),stage=by('.stage');
-const css=by('link');css.onload=()=>{ready=true;if(looks.length){host.hidden=false;done()}};
+const css=by('link');css.onerror=done;css.onload=()=>{ready=true;if(looks.length){host.hidden=false;done()}};
 if(css.sheet)ready=true;
 const srcFor=(group,photo)=>'or-p'+group+'-'+photo+'.webp';
 // Only use a rack preview for its matching catalog photo. A new upload supersedes it.
@@ -224,16 +224,17 @@ by('.buy').onclick=async()=>{
   const v=data.find(x=>x.size===chosen&&x.color===l.color);
   if(!v||stockFor(v)<=0){l.variants=data;size='';draw();by('.status').textContent=t('Size unavailable','এই সাইজটি এখন নেই');return}
   const key=[p.id,chosen,l.color].join('|'),found=cart.find(x=>x.key===key);
-  const item={key,id:p.id,name:p.name,size:chosen,color:l.color,selected:true,price:effectivePrice(p),regularPrice:Number(p.price),salePrice:flashState(p).active?Number(p.sale_price):null,qty:Number(found?.qty||0)+1,railImage:l.url};
+  const item={key,maxQty:Number(v.stock),id:p.id,name:p.name,size:chosen,color:l.color,selected:true,price:effectivePrice(p),regularPrice:Number(p.price),salePrice:flashState(p).active?Number(p.sale_price):null,qty:Number(found?.qty||0)+1,railImage:l.url};
   if(found)Object.assign(found,item);else cart.push(item);
   saveBag();openBag();size='';draw();
  }catch{if(r===revision)by('.status').textContent=t('Please try again','আবার চেষ্টা করুন')}
  finally{if(r===revision){const msg=by('.status').textContent;pending=false;updateBuy();if(msg)by('.status').textContent=msg}}
 };
 let starting=false;
-const setting=supabaseClient.from('store_settings').select('value').eq('key',D.key).maybeSingle().then(r=>r,()=>({error:true}));
+const setting=window.ORStoreDisplay ? window.ORStoreDisplay.get().then(s=>({data:{value:s[D.key]}}),()=>({error:true})) : supabaseClient.from('store_settings').select('value').eq('key',D.key).maybeSingle().then(r=>r,()=>({error:true}));
 async function boot(){
- if(starting||looks.length||!window.productsCache?.length)return;
+ if(starting||looks.length)return;
+ if(!window.productsCache?.length){if(window.ORCatalogLoaded)done();return}
  starting=true;
  try{
   const prods=window.productsCache.filter(p=>p.is_active!==false&&Number(p.stock)>0);

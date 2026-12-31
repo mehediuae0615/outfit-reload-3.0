@@ -1,7 +1,7 @@
 // Add this file after app.js on the storefront.
 (() => {
   if (!window.supabase || !window.SUPABASE_URL || !window.SUPABASE_ANON_KEY) return;
-  const sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+  const sb = typeof supabaseClient!=="undefined"?supabaseClient:window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
   const accountLink = document.querySelector('.header-user');
   async function syncCustomerSession() {
     const { data } = await sb.auth.getSession();
@@ -20,6 +20,7 @@
     if (user.email && !checkout.elements.customer_email.value) checkout.elements.customer_email.value = user.email;
     if (profile.address && !checkout.elements.delivery_address.value) checkout.elements.delivery_address.value = profile.address;
   }
+  document.addEventListener('or:checkout-reset',syncCustomerSession);
   syncCustomerSession();
   sb.auth.onAuthStateChange(() => setTimeout(syncCustomerSession, 0));
 

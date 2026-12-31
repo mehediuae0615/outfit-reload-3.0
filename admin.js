@@ -42,15 +42,23 @@ function applyStaffNavigation(){
  ['visitorDashboard','bulkSale','maintenance','pushNotifications','purchaseNotifications','siteBranding','settings','advertisingPanel','phoneMediaPanel','wardrobe'].forEach(id=>{const el=$(id);if(el)el.hidden=true});
 }
 async function checkSession(){
+ try{await resolveAdminSession()}
+ catch(err){
+  if(app.hidden){login.hidden=false;msg.textContent='Cannot check your session. Please retry.'}
+  else console.warn('Admin data unavailable',err.message);
+ }finally{$('sessionWait').hidden=true}
+}
+async function resolveAdminSession(){
  const {data:{session}}=await sb.auth.getSession();
  if(!session){login.hidden=false;app.hidden=true;return}
  const {data:admin,error}=await sb.from('admin_users').select('role,email,is_active,permissions').eq('user_id',session.user.id).maybeSingle();
- if(error||!admin||admin.is_active===false){await sb.auth.signOut();login.hidden=false;app.hidden=true;msg.textContent='This account is not authorized as an active admin.';return}
+ if(error){login.hidden=false;app.hidden=true;msg.textContent='Could not check admin access. Please refresh and try again.';return}
+ if(!admin||admin.is_active===false){login.hidden=false;app.hidden=true;msg.textContent='This account is not authorized as an active admin.';return}
  currentAdminRole=admin.role||'staff';currentAdminPermissions=admin.permissions&&typeof admin.permissions==='object'?admin.permissions:{};
  $('staffNavLink').hidden=currentAdminRole!=='owner';$('staffManagement').hidden=currentAdminRole!=='owner';$('aiPermissionsNavLink').hidden=currentAdminRole!=='owner';$('aiPermissions').hidden=currentAdminRole!=='owner';
  applyStaffNavigation();
  if(adminCan("manage_homepage"))loadSignatureSwitch();
- login.hidden=true;app.hidden=false;$('adminEmail').textContent=admin.email||session.user.email;window.AdminWorkspace?.refresh(currentAdminRole,currentAdminPermissions);
+ login.hidden=true;$('sessionWait').hidden=true;app.hidden=false;$('adminEmail').textContent=admin.email||session.user.email;window.AdminWorkspace?.refresh(currentAdminRole,currentAdminPermissions);
  if(currentAdminRole==='owner'){
   window.ORAdsAdmin?.load(sb);
   window.ORPhoneMediaAdmin?.load(sb);
@@ -68,7 +76,11 @@ async function checkSession(){
  }
 }
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();msg.textContent='Signing in…';const {error}=await sb.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('loginPassword').value});if(error){msg.textContent=error.message;return}msg.textContent='';await checkSession()});
-$('logoutBtn').addEventListener('click',async()=>{await sb.auth.signOut();await checkSession()});
+$('logoutBtn').addEventListener('click',async()=>{
+ const {error}=await sb.auth.signOut();
+ if(error){alert('Could not sign out. Please try again.');return}
+ location.replace(location.pathname);
+});
 async function loadProducts(){
  const {data,error}=await sb.from('products').select('id,name,sku,price,sale_price,stock,is_active,new_arrival,best_seller,featured,trending,categories(name)').order('created_at',{ascending:false});
  if(error){$('adminProductRows').innerHTML=`<tr><td colspan="7">Could not load products: ${safe(error.message)}</td></tr>`;return}
@@ -742,7 +754,7 @@ async function loadLoyaltyOverview(){
  $('loyaltyAdminMessage').textContent='Loading loyalty data…';
  const {data,error}=await sb.rpc('admin_get_loyalty_overview');
  if(error){host.innerHTML=`<tr><td colspan="4">${safe(error.message)} — run LOYALTY-REVIEWS-UPGRADE.sql.</td></tr>`;$('loyaltyAdminMessage').textContent='Loyalty data is not available yet.';return;}
- const d=Array.isArray(data)?data[0]:data||{};
+ const d=(Array.isArray(data)?data[0]:data)||{};
  $('loyaltyAdminMembers').textContent=String(d.members||0);$('loyaltyAdminPoints').textContent=Number(d.points_outstanding||0).toLocaleString('en-BD');
  const rows=Array.isArray(d.recent)?d.recent:[];
  host.innerHTML=rows.map(x=>`<tr><td>${safe(x.customer_name||'Customer')}</td><td>${safe(x.description||x.transaction_type)}</td><td><b class="${Number(x.points_change)<0?'loyalty-negative':'loyalty-positive'}">${Number(x.points_change)>0?'+':''}${Number(x.points_change)}</b></td><td>${dateLabel(x.created_at)}</td></tr>`).join('')||'<tr><td colspan="4">No loyalty activity yet. Points are added after delivery.</td></tr>';

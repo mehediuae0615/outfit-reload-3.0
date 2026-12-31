@@ -75,6 +75,8 @@ body:not(.admin-body) .announcement[data-or-announcement-pending]{background:#ee
 .or-hero-loading,.or-hero-fallback{position:absolute;inset:0;align-items:center;justify-content:center;flex-direction:column;gap:12px;text-align:center;padding:18px}
 .or-hero-loading,.or-hero-fallback,.or-categories-fallback{display:none}
 #homeHero[data-or-hero-state="loading"]{background:#e8e3dd}
+#homeHero:not([data-or-hero-state="ready"]) .or-hero-slide{visibility:hidden!important;opacity:0!important;pointer-events:none!important;transition:none!important}
+#homeHero .or-hero-dot[hidden]{display:none!important}
 #homeHero[data-or-hero-state="loading"] .or-hero-loading{display:flex;color:#6a625a;font-size:12px;letter-spacing:.15px}
 #homeHero[data-or-hero-state="loading"] :is(.or-hero-track,.or-hero-arrow,.or-hero-dots){visibility:hidden!important;pointer-events:none}
 #homeHero[data-or-hero-state="fallback"]{background:#eeeae4}

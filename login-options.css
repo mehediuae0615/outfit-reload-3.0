@@ -25,7 +25,7 @@
 #portraitEditor a{font-size:13px;font-weight:600;color:#274ec9}
 .or-editor-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:start;gap:20px}
 .or-login-preview{isolation:isolate;position:relative;display:flex;align-items:center;background:#1c1b20;aspect-ratio:2.39;border-radius:15px;overflow:hidden;padding:6%;container-type:inline-size}
-.or-login-preview:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(105deg,#662207eb 4%,#cb5119b0 42%,#ff7e290c 75%),#c85520 var(--portrait-image,url("account-look.webp")) 50% var(--portrait-y,18%)/cover no-repeat;clip-path:polygon(0 0,100% 0,100% 82%,0 100%)}
+.or-login-preview:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(105deg,#662207eb 4%,#cb5119b0 42%,#ff7e290c 75%),#c85520 var(--portrait-image,none) 50% var(--portrait-y,18%)/cover no-repeat;clip-path:polygon(0 0,100% 0,100% 82%,0 100%)}
 .or-login-preview b{color:white;font:bold 26px/1 Georgia,serif;font-size:10cqw;letter-spacing:-.045em;margin-bottom:5%}
 #portraitFile{display:block;width:100%;margin:6px auto;padding:8px;font-size:13px}
 #portraitEditor .or-crop{display:grid;grid-template-columns:auto minmax(60px,1fr);align-items:center;gap:12px;font-size:13px;font-weight:600;margin:8px 0}

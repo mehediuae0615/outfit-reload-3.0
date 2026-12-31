@@ -6,15 +6,17 @@
   <title>My Account | Outfit Reload 3.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="customer-account.css?v=20261213-live-timeline">
-<script src="promotion-popup.js?v=20261226-quiet" defer></script><link rel="stylesheet" href="storefront-theme.css?v=20261229-glass"><script src="storefront-load.js?v=20261225-firstpaint"></script><link rel="manifest" href="manifest.webmanifest?v=20261226-1"><link rel="apple-touch-icon" href="app-icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="stylesheet" href="premium-experience.css?v=20261226-premium2"><link rel="stylesheet" href="editorial-motion.css?v=20261226-motion2">
-<link rel="stylesheet" href="atelier.css?v=1">
-<link rel="stylesheet" href="login-options.css?v=1">
+  <link rel="stylesheet" href="customer-account.css?v=final1">
+<script src="promotion-popup.js?v=20261226-quiet" defer></script><link rel="stylesheet" href="storefront-theme.css?v=final1"><script defer src="language.js?v=final1"></script><script src="storefront-load.js?v=final1"></script><link rel="manifest" href="manifest.webmanifest?v=20261226-1"><link rel="apple-touch-icon" href="app-icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="stylesheet" href="premium-experience.css?v=20261226-premium2"><link rel="stylesheet" href="editorial-motion.css?v=20261226-motion2">
+<link rel="stylesheet" href="atelier.css?v=final1">
+<link rel="stylesheet" href="login-options.css?v=final1">
 </head>
 <body>
-<header class="ca-header"><a class="ca-brand" href="index.html"><span class="ca-mark">OR</span><span>OUTFIT RELOAD <small>3.0 · MEN'S COLLECTION</small></span></a><a class="ca-back" href="index.html">← Back to store</a></header>
+<header class="ca-header"><a class="ca-brand" href="index.html"><span class="ca-mark">OR</span><span data-or-brand-copy>OUTFIT RELOAD <small>MEN'S COLLECTION</small></span></a><a class="ca-back" href="index.html">← Back to store</a></header>
 <main class="ca-shell">
-<section class="ca-card ca-auth-card" id="authPanel">
+<div class="or-session-wait" id="sessionWait" role="status" aria-label="Loading account"></div>
+<script>setTimeout(()=>{const box=document.getElementById('sessionWait');if(box&&!box.hidden){box.textContent='Connection is slow. ';const retry=document.createElement('a');retry.href=location.pathname;retry.textContent='Retry';box.append(retry)}},12000)</script>
+<section class="ca-card ca-auth-card" id="authPanel" hidden>
   <div class="or-portrait">
     <p data-or-no-translate><span data-or-content-lang="en">MY ACCOUNT</span><span data-or-content-lang="bn">আমার অ্যাকাউন্ট</span></p>
     <h1 id="authTitle">Welcome back.</h1>
@@ -35,12 +37,12 @@
 </section>
 <section class="ca-card ca-dashboard" id="dashboardPanel" hidden>
   <div class="ca-dashboard-head"><div class="ca-avatar-wrap"><button type="button" class="ca-avatar" id="customerAvatarButton" aria-label="Change profile photo"><span id="customerAvatarInitials">OR</span><img id="customerAvatarImage" alt="Profile photo" hidden><span class="ca-avatar-edit">＋</span></button><input type="file" id="avatarFileInput" accept="image/jpeg,image/png,image/webp" hidden><small class="ca-avatar-hint">Change photo</small></div>
-    <div class="ca-welcome-copy"><p class="ca-eyebrow">YOUR OUTFIT RELOAD ACCOUNT</p><h1 id="welcomeName">Welcome.</h1><p class="ca-intro" id="accountEmail"></p></div><button class="ca-logout" type="button" id="signOutButton"><span aria-hidden="true">↪</span> Logout</button>
+    <div class="ca-welcome-copy"><p class="ca-eyebrow" data-or-brand-copy>YOUR OUTFIT RELOAD ACCOUNT</p><h1 id="welcomeName">Welcome.</h1><p class="ca-intro" id="accountEmail"></p></div><button class="ca-logout" type="button" id="signOutButton"><span aria-hidden="true">↪</span> Logout</button>
   </div>
   <nav class="ca-shortcuts" aria-label="Account shortcuts"><a class="ca-shortcut" href="#ordersSection"><span class="ca-shortcut-icon">▢</span><span>My Orders</span></a><a class="ca-shortcut" href="#wishlistSection"><span class="ca-shortcut-icon">♡</span><span>Wishlist</span></a><a class="ca-shortcut" href="index.html#coupons"><span class="ca-shortcut-icon">％</span><span>Coupons</span></a><a class="ca-shortcut" href="index.html#track-order"><span class="ca-shortcut-icon">◎</span><span>Track Order</span></a></nav>
 
   <section class="ca-section ca-loyalty-section" id="loyaltySection">
-    <div class="ca-section-head"><div><p class="ca-eyebrow">REWARDS · OUTFIT RELOAD</p><h2>My Loyalty Points</h2></div><button class="ca-outline" type="button" id="refreshLoyaltyButton">REFRESH ↻</button></div>
+    <div class="ca-section-head"><div><p class="ca-eyebrow" data-or-brand-copy>REWARDS · OUTFIT RELOAD</p><h2>My Loyalty Points</h2></div><button class="ca-outline" type="button" id="refreshLoyaltyButton">REFRESH ↻</button></div>
     <div class="ca-loyalty-card"><div><small>AVAILABLE POINTS</small><strong id="loyaltyBalance">—</strong><span>100 points = ৳10 voucher</span></div><div class="ca-loyalty-stats"><span>Lifetime earned <b id="loyaltyEarned">0</b></span><span>Redeemed <b id="loyaltyRedeemed">0</b></span></div></div>
     <p class="ca-muted ca-small">Earn 1 point for every ৳100 of product subtotal after discounts. Points are added after your order is marked Delivered.</p>
     <form id="loyaltyRedeemForm" class="ca-loyalty-redeem"><label>Points to redeem<input id="loyaltyRedeemPoints" name="points" type="number" min="100" step="100" value="100" required></label><button class="ca-primary" type="submit" id="redeemLoyaltyButton">CREATE DISCOUNT VOUCHER</button><p id="loyaltyRedeemMessage" class="ca-message" role="status"></p></form>
@@ -55,19 +57,19 @@
     <div class="ca-profile-panel" id="personalDetailsPanel" hidden><button type="button" class="ca-accordion-trigger" id="personalDetailsToggle" aria-expanded="false" aria-controls="personalDetailsContent"><span><span class="ca-eyebrow">PERSONAL DETAILS</span><strong>Edit your profile</strong></span><span class="ca-accordion-arrow">⌄</span></button><div id="personalDetailsContent" hidden><form id="profileForm" class="ca-form ca-profile-form"><label>Full name<input name="full_name" required minlength="2" maxlength="100" autocomplete="name"></label><label>Phone number<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX"></label><label class="ca-wide">Delivery address<textarea name="address" rows="3" autocomplete="street-address" placeholder="Your preferred delivery address"></textarea></label><button class="ca-primary ca-wide" type="submit" id="saveProfileButton">SAVE DETAILS</button></form><p class="ca-message" id="profileMessage" role="status"></p></div></div>
   </section>
   <section class="ca-section" id="wishlistSection"><div class="ca-section-head"><div><p class="ca-eyebrow">SAVED FOR LATER</p><h2>My Wishlist</h2></div><button class="ca-outline" id="refreshWishlistButton" type="button">REFRESH ↻</button></div><div id="accountWishlist" class="ca-wishlist"><p class="ca-muted">Loading your wishlist…</p></div></section>
-  <section class="ca-promo"><div><p class="ca-eyebrow">THE OUTFIT RELOAD EDIT</p><h2>Everyday essentials,<br>elevated.</h2><p>Good style. Better choices. Explore carefully selected essentials for your everyday look.</p><a href="index.html">SHOP THE COLLECTION <span></span></a></div><div class="ca-promo-art" aria-hidden="true"><b>OR</b><small>QUALITY<br>OVER<br>QUANTITY</small></div></section>
+  <section class="ca-promo"><div><p class="ca-eyebrow" data-or-brand-copy>THE OUTFIT RELOAD EDIT</p><h2>Everyday essentials,<br>elevated.</h2><p>Good style. Better choices. Explore carefully selected essentials for your everyday look.</p><a href="index.html">SHOP THE COLLECTION <span></span></a></div><div class="ca-promo-art" aria-hidden="true"><b>OR</b><small>QUALITY<br>OVER<br>QUANTITY</small></div></section>
   <section class="ca-section ca-activity"><div class="ca-section-heading"><h2>My Activity</h2><span></span></div><div class="ca-settings-row"><span class="ca-row-icon">☆</span><a href="index.html#reviews">Reviews</a><a class="ca-chevron" href="index.html#reviews" aria-label="Reviews">›</a></div><div class="ca-settings-row"><span class="ca-row-icon">▢</span><a href="index.html#contact">Questions &amp; Answers</a><a class="ca-chevron" href="index.html#contact" aria-label="Questions and answers">›</a></div></section>
   <section class="ca-section ca-orders-section" id="ordersSection"><div class="ca-section-head"><div><p class="ca-eyebrow">ORDER HISTORY</p><h2>My latest orders</h2></div><button class="ca-outline" type="button" id="refreshOrdersButton">VIEW / REFRESH ↻</button></div><div id="accountOrders" class="ca-orders"><p class="ca-muted">Loading your orders…</p></div><p class="ca-muted ca-small">Orders placed while signed in appear here. Older guest orders can still be tracked using the order number and checkout phone number.</p></section>
 </section>
 </main>
 <nav class="ca-mobile-nav" aria-label="Main navigation"><a href="index.html"><span>⌂</span>Home</a><a href="wishlist.html"><span>♡</span>Wishlist</a><a href="index.html?openBag=1"><span>🛒</span>Cart</a><a href="#ordersSection"><span>▤</span>Orders</a><a class="active" href="#profileSection"><span>♙</span>Profile</a></nav>
-<div class="ca-modal-backdrop" id="orderDetailModal" hidden><section class="ca-order-modal" role="dialog" aria-modal="true" aria-labelledby="orderDetailTitle"><button type="button" class="ca-modal-close" id="closeOrderDetail" aria-label="Close">×</button><p class="ca-eyebrow">OUTFIT RELOAD 3.0 · ORDER DETAILS</p><h2 id="orderDetailTitle">Order details</h2><div id="orderDetailContent"></div></section></div>
+<div class="ca-modal-backdrop" id="orderDetailModal" hidden><section class="ca-order-modal" role="dialog" aria-modal="true" aria-labelledby="orderDetailTitle"><button type="button" class="ca-modal-close" id="closeOrderDetail" aria-label="Close">×</button><p class="ca-eyebrow" data-or-brand-copy>OUTFIT RELOAD 3.0 · ORDER DETAILS</p><h2 id="orderDetailTitle">Order details</h2><div id="orderDetailContent"></div></section></div>
 <footer class="ca-footer">© 2026 OUTFIT RELOAD 3.0 · BANGLADESH</footer>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="premium-experience.js?v=20261226-premium2"></script><script src="login-options.js?v=1"></script><script src="customer-account.js?v=20261229-login1"></script>
-<script src="visitor-tracker.js?v=20261226-bilingual&or-site=github"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="premium-experience.js?v=20261226-premium2"></script><script src="login-options.js?v=final1"></script><script src="customer-account.js?v=final1"></script>
+<script src="visitor-tracker.js?v=final1&or-site=github"></script>
 
-<script src="site-branding.js?v=20261225-firstpaint" defer></script>
-<script src="language.js?v=20261226-premium2"></script>
+<script src="site-branding.js?v=final1" defer></script>
+
 <script src="homepage-motion.js?v=20261229-glass" defer></script>
-<script defer src="atelier.js?v=1"></script>
+<script defer src="atelier.js?v=final1"></script>
 </body></html>

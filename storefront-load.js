@@ -8,6 +8,28 @@
   root.setAttribute('data-or-brand-pending', '');
   if (needsCMS) root.setAttribute('data-or-cms-pending', '');
 
+  const languageScript=document.querySelector('script[src^="language.js"]');
+  const startStyle=document.createElement('style');
+  startStyle.textContent=`
+    html[lang=en] [data-or-content-lang=bn],html[lang=bn] [data-or-content-lang=en],
+    #authPanel[hidden],#dashboardPanel[hidden],#adminLogin[hidden],#adminApp[hidden],.announcement[hidden]{display:none!important}
+    html[data-or-lang-pending] body,html[data-or-brand-pending] :is([data-or-brand-copy],header:not(.topbar) .brand,header .ca-brand,body>.top>span:first-child,.intro .eyebrow,footer,.footer){visibility:hidden!important}
+    html[data-or-lang-pending]::before,.or-session-wait::before{content:"";display:block;width:28px;height:28px;border:3px solid #eadfd6;border-top-color:#c76124;border-radius:50%;animation:or-startup .85s linear infinite}
+    html[data-or-lang-pending]::before{position:fixed;top:32vh;left:calc(50% - 14px)}
+    .or-session-wait:not([hidden]){display:grid;place-items:center;min-height:38vh}
+    @keyframes or-startup{to{transform:rotate(360deg)}}
+    @media(prefers-reduced-motion:reduce){html[data-or-lang-pending]::before,.or-session-wait::before{animation:none}}
+  `;
+  document.head.appendChild(startStyle);
+  if(languageScript){
+    try{if(localStorage.getItem('or_language')==='bn'){
+      root.lang='bn';root.setAttribute('data-or-lang-pending','');
+      const finish=()=>{if(!window.ORLanguage)root.lang='en';root.removeAttribute('data-or-lang-pending')};
+      languageScript.addEventListener('load',finish,{once:true});
+      languageScript.addEventListener('error',finish,{once:true});
+      setTimeout(finish,5000);
+    }}catch{}
+  }
   let expired = false, settingsPromise;
   const pendingScripts = new Map();
   const release = name => root.removeAttribute('data-or-' + name + '-pending');
@@ -25,25 +47,22 @@
 
   async function fetchSettings() {
     if (expired) throw new Error('Display settings timed out');
-    if (!window.supabase || !window.SUPABASE_URL || !window.SUPABASE_ANON_KEY) {
-      await Promise.all([
-        window.supabase ? Promise.resolve() : loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'),
-        window.SUPABASE_URL && window.SUPABASE_ANON_KEY ? Promise.resolve() : loadScript('config.js?v=20261225-display')
-      ]);
-    }
-    if (expired) throw new Error('Display settings timed out');
-    const client = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+    if(!window.SUPABASE_URL||!window.SUPABASE_ANON_KEY)await loadScript('config.js');
+    if(expired)throw new Error('Display settings timed out');
     const keys = ['site_branding', 'announcement', 'announcement_enabled', 'phone_media_routing_v1'];
-    if (page === 'index') keys.push('homepage_slides', 'homepage_slider_options', 'homepage_categories');
+    if (page === 'index') keys.push('outfit_rail_v2','homepage_slides', 'homepage_slider_options', 'homepage_categories');
     if (needsCMS) keys.push('cms_global', 'cms_page_' + page);
     if (script?.hasAttribute('data-ads')) keys.push('advertising_v1');
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    let query = client.from('store_settings').select('key,value').in('key', keys);
-    if (controller && typeof query.abortSignal === 'function') query = query.abortSignal(controller.signal);
+    // Public display data must not start a second auth client or consume an OAuth redirect.
+    const params=new URLSearchParams({select:'key,value',key:'in.('+keys.join(',')+')'});
     const abortTimer = setTimeout(() => controller?.abort(), 7500);
     try {
-      const {data, error} = await query;
-      if (error) throw error;
+      const response=await fetch(window.SUPABASE_URL+'/rest/v1/store_settings?'+params,{
+        headers:{apikey:window.SUPABASE_ANON_KEY},cache:'no-store',signal:controller?.signal
+      });
+      if(!response.ok)throw new Error('Display settings unavailable');
+      const data=await response.json();
       if (expired) throw new Error('Display settings timed out');
       return Object.fromEntries((data || []).map(row => [row.key, row.value]));
     } finally { clearTimeout(abortTimer); }
@@ -61,7 +80,13 @@
     }
     return settingsPromise;
   };
-  window.ORStoreDisplay = {get, release};
+  function price(product,now=Date.now()){
+    const regular=Number(product.price||0),sale=Number(product.sale_price);
+    const start=Date.parse(product.sale_starts_at),end=Date.parse(product.sale_ends_at);
+    const active=(!start||now>=start)&&(!end||now<end);
+    return active&&sale>0&&sale<regular?sale:regular;
+  }
+  window.ORStoreDisplay = {get, release, price};
 
   // Verified public catalog images only; originals remain the default and the fallback.
   (() => {
@@ -134,7 +159,8 @@
         scan(document.documentElement);
       }catch{/* Cloud-only remains the default. */}
     }
-    init();
+    if(['index','collections','product'].includes(page))init();
+    else get();
   })();
 
 

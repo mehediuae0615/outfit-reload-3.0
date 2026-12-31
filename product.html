@@ -85,10 +85,10 @@
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-<script src="promotion-popup.js?v=20261226-quiet" defer></script><link rel="stylesheet" href="storefront-theme.css?v=20261226-shop"><script src="storefront-load.js?v=20261226-ads1" data-ads></script><link rel="manifest" href="manifest.webmanifest?v=20261226-1"><link rel="apple-touch-icon" href="app-icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="stylesheet" href="premium-experience.css?v=20261226-premium2"><link rel="stylesheet" href="editorial-motion.css?v=20261226-motion2"><link rel="stylesheet" href="or-ads.css?v=20261226-1"></head>
+<script src="promotion-popup.js?v=20261226-quiet" defer></script><link rel="stylesheet" href="storefront-theme.css?v=final1"><script defer src="language.js?v=final1"></script><script src="storefront-load.js?v=final1" data-ads></script><link rel="manifest" href="manifest.webmanifest?v=20261226-1"><link rel="apple-touch-icon" href="app-icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="stylesheet" href="premium-experience.css?v=20261226-premium2"><link rel="stylesheet" href="editorial-motion.css?v=20261226-motion2"><link rel="stylesheet" href="or-ads.css?v=20261226-1"></head>
 <body data-or-shop-nav>
   <header class="top">
-    <a class="brand" href="./">OUTFIT RELOAD 3.0</a>
+    <a class="brand" href="./" data-or-brand-copy>OUTFIT RELOAD 3.0</a>
     <div class="or-product-header-actions"><a class="or-product-search" href="collections.htm" data-or-search aria-label="Search products"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></a><a class="back" href="./">Back to store</a></div>
   </header>
   <main>
@@ -216,7 +216,7 @@
     const sale=Number(p.sale_price),regular=Number(p.price);
     const start=p.sale_starts_at?new Date(p.sale_starts_at).getTime():null;
     const end=p.sale_ends_at?new Date(p.sale_ends_at).getTime():null;
-    const active=sale>0&&sale<regular&&(!start||Date.now()>=start)&&(!end||Date.now()<=end);
+    const active=sale>0&&sale<regular&&(!start||Date.now()>=start)&&(!end||Date.now()<end);
     return active?sale:regular;
   }
   function setMeta(selector,value){const el=document.querySelector(selector);if(el&&value)el.setAttribute('content',value);}
@@ -353,15 +353,16 @@
     const qty=Math.max(1,Math.floor(Number($('buyQty').value)||1));
     if(!chosenSize||!chosenColor){$('buyMessage').textContent='Please choose size and colour.';return;}
     if(stock<=0||qty>stock){$('buyMessage').textContent='Only '+Math.max(0,stock)+' item(s) available.';return;}
-    let cart=[];try{cart=JSON.parse(sessionStorage.getItem('or_cart')||'[]');if(!Array.isArray(cart))cart=[];}catch(_){cart=[];}
+    let cart=[];try{cart=JSON.parse(sessionStorage.getItem('or_cart')||'[]');cart=Array.isArray(cart)?cart.filter(x=>x?.key&&x.id&&Number(x.qty)>0):[];}catch(_){cart=[];}
     const price=currentPrice(productData);
     const key=[productData.id,chosenSize==='One Size'?'':chosenSize,chosenColor==='Default'?'':chosenColor].join('|');
     const found=cart.find(x=>x.key===key);
     if(found){if(Number(found.qty)+qty>stock){$('buyMessage').textContent='The bag would exceed available stock.';return;}found.qty=Number(found.qty)+qty;}
     else cart.push({key,id:productData.id,name:productData.name,image:imageFor(productData),price,regularPrice:Number(productData.price),salePrice:price<Number(productData.price)?price:null,size:chosenSize==='One Size'?'':chosenSize,color:chosenColor==='Default'?'':chosenColor,qty});
+    cart.find(x=>x.key===key).maxQty=stock;
     try{
-      if(mode==='buy'){cart.forEach(item=>item.selected=item.key===key);sessionStorage.setItem('or_cart',JSON.stringify(cart));window.location.href=BASE_URL+'?openCheckout=1';}
-      else{const item=cart.find(x=>x.key===key);if(item)item.selected=true;sessionStorage.setItem('or_cart',JSON.stringify(cart));try{sessionStorage.setItem('or_added_to_bag','1')}catch{}window.location.href=BASE_URL+'?openBag=1';}
+      if(mode==='buy'){cart.forEach(item=>item.selected=item.key===key);sessionStorage.setItem('or_cart',JSON.stringify(cart));window.location.href='index.html?openCheckout=1';}
+      else{const item=cart.find(x=>x.key===key);if(item)item.selected=true;sessionStorage.setItem('or_cart',JSON.stringify(cart));try{sessionStorage.setItem('or_added_to_bag','1')}catch{}window.location.href='index.html?openBag=1';}
     }
     catch(err){$('buyMessage').textContent='Could not save your bag. Please enable site storage and try again.';}
   }
@@ -411,7 +412,8 @@
         if(!cat.error&&cat.data)p={...p,category:{name:cat.data.name}};
       }
       const variantResult=await client.from('product_variants').select('size,color,stock').eq('product_id',p.id);
-      variants=variantResult.error?[]:(variantResult.data||[]);
+      if(variantResult.error)throw variantResult.error;
+      variants=variantResult.data||[];
       showProduct(p);renderChoices();window.ORPremium?.fitGuide($('orProductSizeGuide'),p,variants,$('buySizes'));$('productExtras').hidden=false;window.ORPremium?.loadLook($('orCompleteLook'),p,client);window.ORPremium?.loadDeliveryInfo(document.querySelector('.buy-panel'),client);await Promise.all([loadStandaloneReviews(client,p.id),loadStandaloneRecommendations(client,p)]);bindStandaloneReviewForm(client,p.id);
     }catch(err){
       console.error('Product page error:',err);
@@ -423,11 +425,11 @@
   init();
 </script>
 
-<script src="visitor-tracker.js?v=20261226-bilingual&or-site=github"></script>
+<script src="visitor-tracker.js?v=final1&or-site=github"></script>
 
 <script src="homepage-motion.js?v=20261226-motion2" defer></script>
-<script src="site-branding.js?v=20261225-firstpaint" defer></script>
-<script src="language.js?v=20261226-premium2"></script>
+<script src="site-branding.js?v=final1" defer></script>
+
   <nav class="mobile-bottom-nav" aria-label="Quick navigation">
     <a class="mobile-nav-item" href="index.html" aria-label="Home"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/></svg></span><span>HOME</span></a>
     <a class="mobile-nav-item" href="index.html?openBag=1" id="mobileCartButton" aria-label="Open cart"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M3.8 4.5h2.1l1.8 10.2a2 2 0 0 0 2 1.7h7.5a2 2 0 0 0 1.9-1.5l1.5-6.8H7"/><circle cx="10" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/></svg></span><span>CART</span></a>
