@@ -437,5 +437,9 @@
     <a class="mobile-nav-item" href="account.html" aria-label="Customer account"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c.7-3.5 3.2-5.4 7.2-5.4s6.5 1.9 7.2 5.4"/></svg></span><span>PROFILE</span></a>
   </nav>
 <script src="or-ads.js?v=20261226-1" defer></script>
-</body>
+<style>
+body:has(#or-conversation) #or-conversation{--extra:0px}
+body.or-has-sticky-buy:has(#or-conversation) #or-conversation{--extra:72px}
+body.no-scroll #or-conversation,body:has(.bag-drawer.open,#checkoutModal.open,#productDetail.open,#or-maintenance-overlay,dialog[open],.menu-drawer.open) #or-conversation{display:none!important}
+</style><script type="module" src="or-chat.js"></script></body>
 </html>
