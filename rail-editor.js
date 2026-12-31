@@ -23,7 +23,7 @@
   form=null;idx=-1;photos={};q('#editor').replaceChildren();q('#editor').hidden=true;
   q('#list').hidden=false;q('#actions').hidden=false;
  }
- ui.innerHTML=`<link rel="stylesheet" href="rail-editor.css?v=3">
+ ui.innerHTML=`<link rel="stylesheet" href="rail-editor.css?v=5">
  <div class="top"><div><small>STOREFRONT &nbsp; / &nbsp; THE RAIL</small><h2>পোশাকের র‍্যাক</h2></div><a href="index.html?v=rail3" target="_blank" rel="noopener">সাইট দেখুন ↗</a></div>
  <div id="message" role="status" aria-live="polite">র‍্যাক খুললে এখানে পণ্যের তালিকা দেখাবে।</div>
  <fieldset><div id="actions" hidden><button id="new" class="primary">＋ পোশাক যোগ করুন</button><button id="power"></button><button id="refresh">রিফ্রেশ</button></div>
@@ -143,35 +143,73 @@
   if(!blob||!['image/webp','image/png'].includes(blob.type))throw Error('ছবি প্রস্তুত করা যায়নি।');
   const preview=URL.createObjectURL(blob);urls.add(preview);return {blob,preview,source};
  }
- async function setPhoto(side,source){
+ function currentSource(side){
+  const p=product(form.id);
+  if(stages[side]?.source)return stages[side].source;
+  if(photos[side]?.source)return photos[side].source;
+  if(side==='front'&&D.photos(p).includes(form.original))return form.original;
+  if(D.valid(p,form[side])&&!D.isPreviewBack(p,form[side]))return form[side];
+ }
+ function syncFit(side){
+  const button=q('#'+side+'Fit');
+  button.hidden=q('#type').value==='pants';
+  button.disabled=!currentSource(side);
+ }
+ function thumb(side,canvas,active,failed){
+  if(!active||!form)return;
+  const target=q('#'+side+'View');
+  const button=q('#'+side+'Fit');
+  button.disabled=!canvas&&!failed;
+  if(side==='back')q('#clear').hidden=false;
+  if(!canvas){target.textContent=failed?'আবার চেষ্টা করো':'সাজাচ্ছি…';return}
+  let mini=target.querySelector('canvas');
+  if(!mini){
+   mini=document.createElement('canvas');mini.width=324;mini.height=400;
+   mini.setAttribute('aria-label',side==='front'?'সামনের হ্যাঙ্গার প্রিভিউ':'পেছনের হ্যাঙ্গার প্রিভিউ');
+   target.replaceChildren(mini);
+  }
+  const g=mini.getContext('2d');
+  g.clearRect(0,0,324,400);g.drawImage(canvas,0,34,324,366);
+  g.strokeStyle='#594c3d';g.lineWidth=3;g.beginPath();g.moveTo(152,13);
+  g.bezierCurveTo(152,-1,172,-1,172,12);g.bezierCurveTo(172,21,162,19,162,27);
+  g.lineTo(162,37);g.stroke();
+ }
+ async function fitSide(side){
+  const source=currentSource(side);
+  if(!source||busy)return;
+  const ticket=epoch;
+  if(stages[side]?.source)await stages[side].autoFit();
+  else await setPhoto(side,source,true);
+  if(ticket===epoch)q('#studio-'+side).scrollIntoView({block:'center'});
+ }
+ async function setPhoto(side,source,forceFit=false){
   if(!source)return;
   const ticket=epoch;
   lock(true);msg('ছবিটি সাজানো হচ্ছে…');q('#notice').textContent='';
   try{
    const host=q('#studio-'+side);
-   if(q('#auto').checked&&q('#type').value!=='pants'&&window.RailStudio){
+   if((forceFit||q('#auto').checked)&&q('#type').value!=='pants'&&window.RailStudio){
     host.hidden=false;
-    const stage=stages[side]??=RailStudio.stage(host);
+    const stage=stages[side]??=RailStudio.stage(host,(...args)=>thumb(side,...args),side);
     delete photos[side];
     form[side]='';refreshPhoto(side);
-    await stage.set(source);
+    const baked=D.custom(source)&&!!form[side==='front'?'hanger':'backHanger'];
+    await stage.set(source,false,baked);
     if(epoch!==ticket)return;
     if(!stage.ready)throw Error('হ্যাঙ্গারের প্রিভিউ দেখে আবার চেষ্টা করো।');
-    const src=typeof source==='string'?source:URL.createObjectURL(source);
-    if(typeof source!=='string')urls.add(src);
-    q('#'+side+'View').replaceChildren(Object.assign(new Image(),{src,alt:'আসল ছবি'}));
     if(side==='back'){q('#clear').hidden=false;q('#clear').textContent='পেছনের ছবি সরান'}
     msg('হ্যাঙ্গারের প্রিভিউ দেখে সেভ করো।');return;
    }
-   if(stages[side])stages[side].set(null);
-   host.hidden=true;
    const r=await prepare(source,q('#auto').checked);
    if(epoch!==ticket)return;
+   if(stages[side])stages[side].set(null);
+   host.hidden=true;
    photos[side]=r;form[side]=r.preview;refreshPhoto(side);msg('ছবি দেখে সেভ করুন।');
   }catch(e){msg(e.message,true);q('#notice').textContent=e.message}
   finally{lock(false)}
  }
  function refreshPhoto(side){
+  syncFit(side);
   const el=q('#'+side+'View');el.replaceChildren();
   const p=product(form.id),url=form[side];
   if(url&&(photos[side]?.preview===url||D.valid(p,url))){
@@ -182,7 +220,7 @@
    q('#clear').textContent=D.isPreviewBack?.(p,url)?'পেছনের এআই প্রিভিউ সরান':'পেছনের ছবি সরান';
   }
  }
- const controls=(id,label)=>`<div class="photo"><strong>${label}</strong><div class="preview" id="${id}View"></div><label class="upload">ছবি আপলোড<input type="file" id="${id}File" accept="image/*" aria-label="${label}"></label><select id="${id}Select" aria-label="${label} ক্যাটালগ"></select></div>`;
+ const controls=(id,label)=>`<div class="photo"><strong>${label}</strong><div class="preview" id="${id}View"></div><label class="upload">ছবি আপলোড<input type="file" id="${id}File" accept="image/*" aria-label="${label}"></label><select id="${id}Select" aria-label="${label} ক্যাটালগ"></select><button type="button" id="${id}Fit" class="fit" aria-label="${label} AI দিয়ে হ্যাঙ্গারে বসাও">✦ AI দিয়ে হ্যাঙ্গারে বসাও</button></div>`;
  function labelPicks(){
   for(const select of ui.querySelectorAll('select')){
    if(!select.parentNode.classList.contains('picker')){
@@ -221,8 +259,8 @@
    <label>ধরন<select id="type"><option value="shirt">শার্ট</option><option value="tee">টি-শার্ট</option><option value="pants">প্যান্ট / জিন্স</option></select></label>
    <label>রঙ<select id="color" ${i>=0?'disabled':''}></select></label></div>
    <p id="stock"></p>
-   <label class="check"><input type="checkbox" id="auto" checked> শার্ট ও টি-শার্ট হ্যাঙ্গারে সাজাও · প্যান্ট অটো ফিট</label>
-   <p>এক রঙের ব্যাকগ্রাউন্ড বা স্বচ্ছ PNG ভালো কাজ করে। পোশাক কেটে গেলে অটো ফিট বন্ধ করে ছবিটি আবার দিন।</p>
+   <label class="check"><input type="checkbox" id="auto" checked> ছবি বাছলেই হ্যাঙ্গারে অটো ফিট · প্যান্টের জন্য অটো কাটিং</label>
+   <p>দুই পাশের জন্য একই রঙের আলাদা ছবি দিন। ছবিতে হ্যাঙ্গার থাকলে প্রিভিউতে “ছবির নিজের হ্যাঙ্গার রাখো” বেছে নিতে পারবেন।</p>
    <div class="images">${controls('front','সামনের ছবি')}${controls('back','পেছনের ছবি (ঐচ্ছিক)')}</div>
    <div id="studio-front" hidden></div><div id="studio-back" hidden></div>
    <button id="clear" class="danger">পেছনের ছবি সরান</button>
@@ -237,6 +275,7 @@
   q('#color').onchange=()=>{resetStages();form.color=q('#color').value;photos={};form.front='';form.back='';refreshPhoto('front');refreshPhoto('back');msg('রঙ বদলেছে। মিলিয়ে ছবিগুলো আবার বেছে নিন।')};
   q('#clear').onclick=()=>{stages.back?.set(null);q('#studio-back').hidden=true;form.back='';form.backHanger='';delete photos.back;refreshPhoto('back')};
   for(const side of ['front','back']){
+   q('#'+side+'Fit').onclick=()=>fitSide(side);
    q('#'+side+'File').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)setPhoto(side,f)};
    q('#'+side+'Select').onchange=e=>{const u=e.target.value;e.target.value='';if(u)setPhoto(side,u)};
   }
@@ -244,6 +283,7 @@
   q('#save').onclick=publish;changeProduct();
   q('#auto').onchange=q('#type').onchange=async()=>{
    for(const side of ['front','back']){
+    syncFit(side);
     const src=stages[side]?.source||photos[side]?.source;
     if(src)await setPhoto(side,src);
    }
@@ -267,6 +307,7 @@
    if(stages.front?.ready)msg('প্রিভিউ তৈরি হয়েছে। দেখে সেভ করো।');
    return;
   }
+  if(currentSource('front')&&currentSource('front')===currentSource('back'))throw Error('দুই পাশের জন্য আলাদা ছবি দিন।');
   for(const side of ['front','back'])if(stages[side]?.source){
    photos[side]=await stages[side].snapshot();
   }
@@ -279,7 +320,7 @@
   for(const side of ['front','back'])if(photos[side]){
    x[side]=await upload(photos[side]);
    x[side==='front'?'hanger':'backHanger']=photos[side].finish||'';
-   if(side==='front')x.original=typeof photos.front.source==='string'?photos.front.source:'';
+   if(side==='front')x.original=D.photos(p).includes(photos.front.source)?photos.front.source:'';
   }
   const items=cfg.items.map(old=>x.first?{...old,first:false}:old);
   if(idx<0)items.push(x);else items[idx]=x;

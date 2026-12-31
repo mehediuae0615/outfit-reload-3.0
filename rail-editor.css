@@ -31,7 +31,7 @@ em{color:#446145;background:#ebf2e9;border-radius:7px;padding:3px 8px;font:500 1
 select{width:100%;display:block;font-size:16px;text-overflow:ellipsis;margin-top:5px;font-weight:400}
 .check{margin:16px 0}
 input[type=checkbox]{accent-color:#86502b;width:18px;height:18px}
-.photo{display:grid;grid-template-rows:auto 1fr auto auto;gap:7px;min-width:0}
+.photo{display:grid;grid-template-rows:auto 1fr auto auto auto;gap:7px;min-width:0}
 .preview{height:clamp(145px,24vw,290px);color:#8b775f;font-size:24px;padding:10px}
 .upload{position:relative;overflow:hidden;border-style:dashed;background:#fcfaf6}
 .upload input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
@@ -56,3 +56,10 @@ select,.photo select{height:48px;padding:0 10px;line-height:normal;display:block
 .picker select{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;font-size:16px}
 .picker:focus-within>span{outline:2px solid #965421}
 .picker:has(select:disabled)>span{background:#f4f2ef}
+
+.preview canvas{height:100%;width:100%;object-fit:contain;min-width:0;min-height:0}
+.preview{font-size:14px;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+.fit{width:100%;min-height:46px;font-size:14px;line-height:1.45;color:#fff;background:#293a81;border:none;padding:8px 5px}
+.fit:disabled{background:#ebeef9;color:#6b779a;opacity:1}
+.images{margin-bottom:12px}
+[id^=studio-]{margin:12px 0;scroll-margin-top:78px}

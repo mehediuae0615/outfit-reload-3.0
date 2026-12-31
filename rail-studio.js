@@ -121,19 +121,76 @@ async function extract(source,mode='auto',strength=28){
   if(!box||(!edge.transparent&&mask===edge.mask&&!edge.plain&&mode==='auto'))throw Error('পোশাকের চারপাশে একটু ফাঁকা জায়গা রেখে আরেকটি ছবি দাও।');
   for(let i=0;i<w*h;i++)d[4*i+3]=Math.round(d[4*i+3]*mask[i]/255);
   g.putImageData(image,0,0);
+  box.fit=shoulderFit(d,w,box);
   return {src,box,method,source};
  }finally{if(!isUrl)URL.revokeObjectURL(url)}
+}
+// Sample matching points on the two shoulder slopes of the segmented garment.
+// A single sleeve, stray pixel or asymmetric print must not determine the tilt.
+function shoulderFit(data,w,box){
+ const {left,top,width,height,neck}=box;
+ const median=a=>a.sort((x,y)=>x-y)[a.length>>1];
+ const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
+ const profile=[];
+ for(let x=left;x<left+width;x++){
+  for(let y=top;y<top+height*.32;y++){
+   const i=4*(y*w+x)+3;
+   if(data[i]>=135&&data[i+4*w]>=135){profile[x]=y-top;break}
+  }
+ }
+ // A thin wire above a widening centre is the hook of an existing hanger.
+ // Leave the original wood and fabric intact. Only its wire is replaced by the rail hook.
+ const crown=[];
+ for(let y=0;y<height*.28;y++){
+  let l=Infinity,r=-1,n=0;
+  for(let x=left;x<left+width;x++)if(data[4*((top+y)*w+x)+3]>=100){
+   n++;l=Math.min(l,x);r=x;
+  }
+  crown.push({n,center:(l+r)/2,span:r-l+1});
+ }
+ const start=crown.findIndex((row,i)=>row.n>width*.082&&crown[i+1]?.n>width*.082);
+ const stem=crown.slice(0,Math.max(start,0)).filter(row=>row.n>0&&row.span<width*.16&&Math.abs(row.center-neck)<width*.12);
+ const hasHook=start>height*.032&&start<height*.24&&stem.length>height*.018;
+ const apex=hasHook?Math.max(0,start-Math.round(width*.02)):0;
+ const hookX=hasHook?median(crown.slice(start,start+4).map(row=>row.center).filter(Number.isFinite)):neck;
+ const near=[];
+ for(let x=left;x<left+width;x++)if(profile[x]<height*.065)near.push(x);
+ const anchor=near.length>width*.06?clamp((near[0]+near.at(-1))/2,neck-width*.055,neck+width*.055):neck;
+ const slopes=[],levels=[];
+ for(let d=Math.ceil(.17*width);d<width*.34;d++){
+  const l=profile[Math.round(anchor-d)],r=profile[Math.round(anchor+d)];
+  if(l==null||r==null)continue;
+  slopes.push((r-l)/(2*d));levels.push((l+r)/2);
+ }
+ const tilt=slopes.length>width*.065?clamp(-Math.atan(median(slopes)),-.16,.16):0;
+ const shoulderY=levels.length?median(levels):height*.1;
+ return {anchor,tilt,shoulderY,hasHook,apex,hookX};
+}
+function placement(box,prefs){
+ const {left,top,width,height,neck,fit}=box;
+ const crop=height*prefs.trim/100,h=height-crop;
+ const anchor=prefs.original?(fit?.hookX??neck):(fit?.anchor??neck);
+ const tilt=prefs.angle*Math.PI/180;
+ const cos=Math.cos(tilt),sin=Math.sin(tilt);
+ let extent=0,minY=0,maxY=0;
+ for(const x of [left-anchor,left+width-anchor])for(const y of [0,h]){
+  extent=Math.max(extent,Math.abs(x*cos-y*sin));
+  minY=Math.min(minY,x*sin+y*cos);maxY=Math.max(maxY,x*sin+y*cos);
+ }
+ const scale=Math.min(388/extent,820/(maxY-minY))*prefs.zoom/100;
+ const y=(prefs.original?1:38-minY*scale)+prefs.y*9.15;
+ return {scale,tilt,anchor,crop,y,depth:Math.max(112,Math.min(205,y+((fit?.shoulderY??height*.1)-crop)*scale+24))};
 }
 function compose(photo,prefs){
  const {src,box}=photo,{left,top,width,height,neck,shoulder}=box;
  const result=canvas(810,915),g=context(result);
- const crop=height*prefs.trim/100;
- const scale=Math.min(776/(2*Math.max(neck-left,left+width-neck)),829/(height-crop))*prefs.zoom/100;
+ const {scale,tilt,anchor,crop,y,depth}=placement(box,prefs);
+ if(!prefs.original){
  const arm=Math.min(315,Math.max(115,(shoulder||width)*scale*.4));
  const wood=prefs.finish==='wood',paint=g.createLinearGradient(0,0,0,150);
  const tones=wood?['#77452a','#e6b57b','#a26339','#683518']:['#101115','#545761','#25262a','#08090b'];
  tones.forEach((v,i)=>paint.addColorStop(i/3,v));
- g.save();g.translate(405,0);g.lineJoin=g.lineCap='round';
+ g.save();g.translate(405,0);g.scale(1,depth/154);g.lineJoin=g.lineCap='round';
  g.fillStyle=paint;g.strokeStyle=tones[3];g.lineWidth=3;
  g.beginPath();g.moveTo(-20,4);g.quadraticCurveTo(0,-2,20,4);
  g.bezierCurveTo(42,43,arm*.85,70,arm,130);
@@ -146,28 +203,31 @@ function compose(photo,prefs){
   g.beginPath();g.moveTo(side*20,17);g.quadraticCurveTo(side*45,44,side*(arm-20),117);g.stroke();
  }
  g.restore();
- const x=405+(left-neck)*scale+prefs.x*8.1,y=49+prefs.y*9.15;
+ }
+ g.translate(405+prefs.x*8.1,y);g.rotate(tilt);
  g.shadowColor='#20170e26';g.shadowBlur=8;g.shadowOffsetY=5;
- g.drawImage(src,left,top+crop,width,height-crop,x,y,width*scale,(height-crop)*scale);
+ g.drawImage(src,left,top+crop,width,height-crop,(left-anchor)*scale,0,width*scale,(height-crop)*scale);
  return result;
 }
-const defaults=()=>({finish:'wood',x:0,y:0,zoom:100,trim:0});
+const defaults=()=>({finish:'wood',x:0,y:0,zoom:100,trim:0,angle:0,original:false});
 async function exportPhoto(photo,prefs=defaults()){
  const blob=await new Promise(r=>compose(photo,prefs).toBlob(r,'image/webp',.91));
  if(!blob||!['image/webp','image/png'].includes(blob.type))throw Error('র‍্যাকের ছবি তৈরি হয়নি।');
  return {blob,source:photo.source,studio:true,finish:prefs.finish};
 }
-function stage(mount,onchange){
+function stage(mount,onchange,side='front'){
+ const label=side==='back'?'পেছনের ছবি':'সামনের ছবি';
  const root=mount.attachShadow({mode:'open'}),q=s=>root.querySelector(s);
- root.innerHTML=`<link rel="stylesheet" href="rail-studio.css?v=4">
+ root.innerHTML=`<link rel="stylesheet" href="rail-studio.css?v=5">
   <section class="box">
-   <header><b>হ্যাঙ্গার প্রিভিউ</b><button type="button" class="reset">রিসেট</button></header>
+   <header><b>${label} · হ্যাঙ্গার</b><button type="button" class="reset">রিসেট</button></header>
    <div class="stage"><div class="bar"></div><div class="swing"><svg viewBox="0 0 50 66" aria-hidden="true"><path d="M10 19C10 -2 40 -3 40 17C40 31 25 28 25 43V65" fill="none" stroke="#5b5143" stroke-width="3"/></svg><canvas width="810" height="915"></canvas></div><div class="empty">ছবি বেছে নাও</div></div>
    <div class="message" role="status" aria-live="polite"></div>
+   <label class="original"><input type="checkbox">ছবির নিজের হ্যাঙ্গার রাখো</label>
    <div class="row"><button type="button" class="finish" data-tone="wood" aria-pressed="true"><i></i>কাঠের</button>
    <button type="button" class="finish" data-tone="black" aria-pressed="false"><i></i>কালো</button></div>
    <details><summary>অবস্থান ও কাটিং ঠিক করো</summary>
-   ${[['zoom','আকার',65,120],['x','ডানে বা বামে',-20,20],['y','উপরে বা নিচে',-8,20],['trim','ওপর থেকে কাটো',0,35]].map(([k,v,a,b])=>`<label>${v}<output></output><input aria-label="${v}" type="range" data-key="${k}" min="${a}" max="${b}"></label>`).join('')}
+   ${[['zoom','আকার',65,120],['x','ডানে বা বামে',-20,20],['y','উপরে বা নিচে',-8,20],['angle','কাত ঠিক করো',-15,15],['trim','ওপর থেকে কাটো',0,35]].map(([k,v,a,b])=>`<label>${v}<output></output><input aria-label="${v}" type="range" data-key="${k}" min="${a}" max="${b}"></label>`).join('')}
    <label>পটভূমি সরানোর পদ্ধতি<select><option value="auto">স্বয়ংক্রিয় · AI</option><option value="border">এক রঙের পটভূমি</option></select></label>
    <label class="strength" hidden>রঙের সংবেদনশীলতা<input type="range" min="5" max="75" value="28"></label>
    <button class="retry" type="button">আবার সাজাও</button></details>
@@ -176,15 +236,34 @@ function stage(mount,onchange){
  const canvasEl=q('canvas'),ctx=context(canvasEl);
  function paint(){
   ctx.clearRect(0,0,810,915);q('.swing').hidden=!photo;q('.empty').hidden=!!photo;
+  q('.original input').checked=prefs.original;
+  q('.row').hidden=prefs.original;
   if(photo)ctx.drawImage(compose(photo,prefs),0,0);
   root.querySelectorAll('[data-tone]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tone===prefs.finish)));
-  root.querySelectorAll('[data-key]').forEach(i=>{i.value=prefs[i.dataset.key];i.previousElementSibling.textContent=i.value+'%'});
-  onchange?.();
+  root.querySelectorAll('[data-key]').forEach(i=>{i.value=prefs[i.dataset.key];i.previousElementSibling.textContent=i.value+(i.dataset.key==='angle'?'°':'%')});
+  onchange?.(photo?canvasEl:null,!!source,!!problem);
  }
  function redraw(){
   cancelAnimationFrame(frame);frame=requestAnimationFrame(paint);
  }
- async function set(file,keep=false){
+ function fit(){
+  if(!photo)return;
+  const f=photo.box.fit;
+  prefs={...defaults(),finish:prefs.finish,original:f.hasHook,trim:f.hasHook?Math.round(f.apex*100/photo.box.height):0,angle:f.hasHook?0:Math.round(f.tilt*180/Math.PI)};
+  q('.message').textContent=photo.method+(prefs.original?'। ছবির হ্যাঙ্গারটি র‍্যাকের হুকে বসানো হয়েছে।':'। কাঁধ ও কলার মিলিয়ে হ্যাঙ্গারে বসানো হয়েছে।');
+  paint();
+ }
+ async function autoFit(){
+  const ticket=sequence;
+  if(!source)return;
+  if(!photo&&!problem)await job;
+  if(ticket!==sequence)return;
+  if(problem||q('select').value!=='auto'){
+   q('select').value='auto';q('.strength').hidden=true;
+   await set(source,true);
+  }else fit();
+ }
+ async function set(file,keep=false,baked=false){
   const ticket=++sequence;
   if(!keep){prefs=defaults();q('select').value='auto';q('.strength').hidden=true}
   source=file;photo=null;problem='';job=null;
@@ -194,7 +273,9 @@ function stage(mount,onchange){
   if(!file)return;
   job=extract(file,q('select').value,Number(q('.strength input').value)).then(value=>{
    if(ticket!==sequence)return;
-   photo=value;note.textContent=photo.method+'। কলার ও হাতা মিলিয়ে নাও।';paint();
+   photo=value;
+   if(baked)Object.assign(photo.box.fit,{hasHook:true,apex:0,hookX:photo.box.neck});
+   fit();
   }).catch(err=>{
    if(ticket!==sequence)return;
    problem=err.message||'প্রিভিউ তৈরি হয়নি।';
@@ -203,13 +284,20 @@ function stage(mount,onchange){
   });
   await job;
  }
- q('.reset').onclick=()=>{prefs=defaults();paint()};
+ q('.original input').onchange=e=>{
+  if(!photo)return;
+  prefs.original=e.target.checked;
+  if(prefs.original)prefs.angle=0;
+  q('.message').textContent=prefs.original?'ছবির হ্যাঙ্গার রাখা হয়েছে।':'নতুন হ্যাঙ্গার যোগ হয়েছে।';
+  paint();
+ };
+ q('.reset').onclick=()=>{prefs=defaults();fit()};
  root.querySelectorAll('[data-tone]').forEach(b=>b.onclick=()=>{prefs.finish=b.dataset.tone;paint()});
- root.querySelectorAll('[data-key]').forEach(i=>i.oninput=()=>{prefs[i.dataset.key]=Number(i.value);redraw()});
+ root.querySelectorAll('[data-key]').forEach(i=>i.oninput=()=>{prefs[i.dataset.key]=Number(i.value);if(photo)q('.message').textContent='হাতে ঠিক করা অবস্থান দেখানো হচ্ছে।';redraw()});
  q('select').onchange=()=>q('.strength').hidden=q('select').value!=='border';
  q('.retry').onclick=()=>{if(source)set(source,true)};
  paint();
- return {set,get source(){return source},get ready(){return !!photo},async snapshot(){
+ return {set,autoFit,get source(){return source},get ready(){return !!photo},async snapshot(){
   const ticket=sequence;await job;
   if(!photo||ticket!==sequence)throw Error(problem||'প্রিভিউ প্রস্তুত হলে আবার সেভ করো।');
   return exportPhoto(photo,{...prefs});

@@ -27,3 +27,11 @@ input{margin:0;min-height:29px}
 .retry{background:#eff2ff;color:#293fa6}
 @keyframes sway{0%,100%{transform:rotate(-1.2deg)}50%{transform:rotate(1.2deg)}}
 @media(prefers-reduced-motion:reduce){.swing{animation:none}}
+
+:host([hidden]){display:none!important}
+:host{scroll-margin-top:80px}
+.original{justify-content:flex-start;cursor:pointer;font-weight:500;margin:6px 0}
+.original input{width:18px;flex-shrink:0}
+.fit{width:100%;min-height:46px;font-weight:650;font-size:14px;line-height:1.45;background:#293a81;color:#fff;border:none;padding:8px;box-shadow:0 3px 7px #10257416}
+.fit:disabled{opacity:.46;box-shadow:none;cursor:default}
+.fit:focus-visible{outline:3px solid #ad7a3c;outline-offset:2px}

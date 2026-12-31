@@ -5,21 +5,44 @@
  const mount=$('productRail');
  if(!mount||!D||!window.RailStudio)return;
  const root=mount.attachShadow({mode:'open'}),q=s=>root.querySelector(s);
- root.innerHTML=`<link rel="stylesheet" href="rail-studio.css?v=4">
+ root.innerHTML=`<link rel="stylesheet" href="rail-studio.css?v=5">
  <style>.box{background:#f6f8ff;margin:10px 0}small{display:block;color:#5c6681;font-size:13px;margin:6px 0 11px}
  .toggle{justify-content:flex-start;font-weight:650;font-size:16px}.toggle input{width:20px;margin-right:3px}
- .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}.duo label{min-width:0}select{min-width:0;max-width:100%}
+ .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}.duo>div,.duo label{min-width:0}.duo{grid-template-columns:repeat(2,minmax(0,1fr))}.duo label{display:grid;grid-template-columns:minmax(0,1fr)}.duo span{min-height:24px}
+ #chooseRear{display:block;position:relative;padding:10px;border:1px dashed #8b96bc;border-radius:11px;text-align:center;color:#334baf;background:#fff;overflow:hidden;cursor:pointer}
+ #chooseRear:focus-within{outline:2px solid #344798}
+ #rearFile{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+ #warning{color:#a13827}select{min-width:0;max-width:100%}
  .views{display:grid;gap:8px}.heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
  .label{font:700 10px system-ui;letter-spacing:1.6px;color:#415aca}.label:before{content:'✦ ';font-size:14px}</style>
  <section class="box"><span class="label">THE RAIL</span>
- <label class="toggle"><input type="checkbox" id="enable" checked>হ্যাঙ্গারে সাজিয়ে র‍্যাকে রাখো</label>
+ <label class="toggle"><input type="checkbox" id="enable" checked>AI দিয়ে হ্যাঙ্গারে সাজিয়ে র‍্যাকে রাখো</label>
  <div id="controls"><small>শুধু র‍্যাকের জন্য আলাদা ছবি তৈরি হবে। সেভের আগে রং, কলার আর হাতা দেখে নাও।</small>
  <label>পণ্যের রং<select id="color"></select></label>
- <div class="duo"><label>সামনে<select id="front"></select></label><label>পেছনে (ঐচ্ছিক)<select id="back"></select></label></div>
+ <div class="duo">${['front','back'].map(side=>{
+  const title=side==='back'?'পেছনের ছবি':'সামনের ছবি';
+  return `<div><label><span>${title}</span><select id="${side}"></select></label><button type="button" class="fit" id="${side}Fit" aria-label="${title} AI দিয়ে হ্যাঙ্গারে বসাও">✦ AI দিয়ে হ্যাঙ্গারে বসাও</button></div>`;
+ }).join('')}</div>
+ <label id="chooseRear">＋ পেছনের ছবি আলাদা করে নাও (ঐচ্ছিক)<input type="file" accept="image/*" id="rearFile"></label>
+ <small id="warning" role="alert"></small>
  <div class="views"><b id="frontTitle" hidden>সামনের ছবি</b><div id="frontView"></div><b id="backTitle" hidden>পেছনের ছবি</b><div id="backView" hidden></div></div>
  <small>প্রথমবার AI মডেল ডাউনলোড হতে সময় লাগতে পারে। একা পোশাকের ছবি সবচেয়ে ভালো কাজ করে।</small></div></section>`;
- const front=RailStudio.stage(q('#frontView')),back=RailStudio.stage(q('#backView'));
- let files=[],db=null,existing=[],generation=0;
+ const front=RailStudio.stage(q('#frontView')),back=RailStudio.stage(q('#backView'),null,'back');
+ let files=[],db=null,existing=[],generation=0,rearFile=null;
+ for(const [side,stage] of [['front',front],['back',back]]){
+  q('#'+side+'Fit').onclick=async()=>{
+   const start=generation;
+   await stage.autoFit();
+   if(start===generation)q('#'+side+'View').scrollIntoView({block:'center'});
+  };
+ }
+ q('#rearFile').onchange=e=>{
+  const file=e.target.files[0];e.target.value='';
+  if(!file)return;
+  rearFile=file;
+  if(!q('#back option[value="-2"]'))q('#back').append(new Option('আলাদা ছবি','-2'));
+  q('#back').value='-2';preview();
+ };
  const enabled=()=>!!db&&!mount.hidden&&q('#enable').checked;
  function colors(){
   const selected=q('#color').value;
@@ -30,8 +53,11 @@
  }
  function preview(){
   generation++;
-  const f=files[Number(q('#front').value)],b=files[Number(q('#back').value)];
-  const a=enabled()?f:null,z=enabled()?b:null;
+  const f=files[Number(q('#front').value)],b=q('#back').value==='-2'?rearFile:files[Number(q('#back').value)];
+  q('#frontFit').disabled=!f;
+  q('#backFit').disabled=!b||f===b;
+  q('#warning').textContent=b&&f===b?'সামনে ও পেছনের জন্য আলাদা ছবি বেছে নাও।':'';
+  const a=enabled()?f:null,z=enabled()&&b!==f?b:null;
   if(front.source!==a)front.set(a);
   if(back.source!==z)back.set(z);
   q('#backView').hidden=!z;
@@ -44,14 +70,14 @@
   colors();preview();
  }
  function choose(){
-  files=[...existing,...$('pImages').files];
+  rearFile=null;files=[...existing,...$('pImages').files];
   const options=()=>files.map((f,i)=>new Option((i<existing.length?'আগের ছবি ':'নতুন ছবি ')+(i<existing.length?i+1:i-existing.length+1),String(i)));
   q('#front').replaceChildren(...options());q('#front').value=String(existing.length<files.length?existing.length:0);
   q('#back').replaceChildren(new Option('নেই','-1'),...options());
   sync();
  }
  function clear(){
-  generation++;existing=[];files=[];mount.hidden=true;q('#enable').checked=true;
+  generation++;rearFile=null;existing=[];files=[];mount.hidden=true;q('#enable').checked=true;
   front.set(null);back.set(null);q('#color').replaceChildren();
  }
  $('pImages').addEventListener('change',choose);
