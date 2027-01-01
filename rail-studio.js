@@ -129,23 +129,44 @@ function heldShirt(d,w,h,alpha,garment){
  for(let y=top;y<top+.3*height;y++){
   let x=0;
   while(x<w){
-   if(out[y*w+x]<32){x++;continue}
+   if(out[y*w+x]<32){out[y*w+x++]=0;continue}
    const a=x++;
    while(x<w&&out[y*w+x]>=32)x++;
-   if(x-a<peak*.054&&Math.abs((a+x)/2-mid)>peak*.18)out.fill(0,y*w+a,y*w+x);
+   if(x-a<peak*.075&&Math.abs((a+x)/2-mid)>peak*.18)out.fill(0,y*w+a,y*w+x);
   }
  }
- // Repair only occluded pixels of a cool/neutral fabric at the hem.
- const offset=Math.ceil(height*.105);
- let sample=0,coloured=0;
+ // Estimate the fabric colour above the occlusion. Warm checks on the
+ // garment itself must not be classified as the hand touching the hem.
+ const offset=Math.ceil(height*.135),pad=Math.ceil(peak*.014);
+ let sample=0,red=0,chroma=0;
  for(let y=end-offset*2;y<end-offset;y++)for(let x=l;x<=r;x++){
-  const i=y*w+x;
-  if(out[i]>127){sample++;if(skin(i*4))coloured++}
+  const i=y*w+x,j=i*4;
+  if(out[i]>127){
+   sample++;red+=d[j];chroma+=d[j]-d[j+1];
+  }
  }
- if(coloured<sample*.045){
-  for(let y=end-offset+1;y<=end;y++)for(let x=l;x<=r;x++){
+ if(!sample)return out;
+ const minRed=Math.max(70,red/sample+40),minDiff=Math.max(12,chroma/sample+8);
+ const first=new Int32Array(w).fill(end+1);
+ for(let y=end-offset+1;y<=end;y++)for(let x=l;x<=r;x++){
+  const i=y*w+x,j=i*4;
+  if(out[i]&&d[j]>minRed&&d[j]-d[j+1]>minDiff&&d[j]-d[j+2]>16){
+   first[x]=Math.min(first[x],y);
+  }
+ }
+ // Extend the same columns of cloth to the hem, feathering the join.
+ // Only treat clusters wide enough to be fingers, ignoring isolated noise.
+ for(let x=l;x<=r;x++){
+  let from=end+1,count=0;
+  for(let k=Math.max(l,x-pad);k<=Math.min(r,x+pad);k++){
+   if(first[k]<=end){count++;from=Math.min(from,first[k])}
+  }
+  if(count<Math.max(1,pad*.4))continue;
+  for(let y=from-pad;y<=end;y++){
    const i=y*w+x,j=i-w*offset;
-   if(out[i]&&out[j]>180&&skin(i*4)&&!skin(j*4))d.copyWithin(i*4,j*4,j*4+3);
+   if(!out[i]||out[j]<180)continue;
+   const mix=Math.min(1,(y-from+pad+1)/pad);
+   for(let c=0;c<3;c++)d[i*4+c]+=mix*(d[j*4+c]-d[i*4+c]);
   }
  }
  return out;
