@@ -45,18 +45,21 @@ async function clothes(pixels,pants){
   const logits=output[net.outputNames[0]], [,channels,h,w]=logits.dims;
   if(channels<16||!h||!w)return null;
   const labels=new Uint8Array(w*h),scores=logits.data;
-  let other=0,skin=0,target=0;
+  let other=0,skin=0,target=0,body=0;
   for(let i=0;i<w*h;i++){
    let best=0;
    for(let c=1;c<channels;c++)if(scores[c*w*h+i]>scores[best*w*h+i])best=c;
    if(pants?(best===6||best===8):best===4){labels[i]=255;target++}
    else if(best===4||best===6)other++;
-   else if(best===11||best===2||best>=12)skin++;
+   else if(best===11||best===2||best>=12){
+    skin++;
+    if(best===11||best===2||best===12||best===13)body++;
+   }
   }
   if(target<w*h*.027)return null;
   const mask=new Uint8ClampedArray(n);
   for(let y=0;y<320;y++)for(let x=0;x<320;x++)mask[y*320+x]=labels[Math.floor(y*h/320)*w+Math.floor(x*w/320)];
-  return {mask,worn:skin>w*h*.015||other>w*h*.07};
+  return {mask,body:body>w*h*.025||other>w*h*.08,worn:skin>w*h*.015||other>w*h*.07};
  }finally{tensor.dispose?.();if(output)Object.values(output).forEach(t=>t.dispose?.())}
 }
 

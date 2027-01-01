@@ -2,14 +2,32 @@
 // placket, front prints, neckline, waistband and edges. Never mirror a front as a back.
 (()=>{
  'use strict';
- let atlas;
- function loadAtlas(){
-  if(!atlas){
+ const atlases=new Map();
+ function loadAtlas(relaxed){
+  if(!atlases.has(relaxed)){
    const img=new Image();
-   img.src='rail-garments.webp?v=1';
-   atlas=img.decode().then(()=>img).catch(()=>{atlas=null;throw Error('পোশাকের আকৃতি লোড হয়নি। আবার চেষ্টা করো।')});
+   img.src=relaxed?'rail-relaxed.webp?v=1':'rail-garments.webp?v=1';
+   atlases.set(relaxed,img.decode().then(()=>img).catch(()=>{atlases.delete(relaxed);throw Error('পোশাকের আকৃতি লোড হয়নি। আবার চেষ্টা করো।')}));
   }
-  return atlas;
+  return atlases.get(relaxed);
+ }
+ // Measure both cuffs against the centre hem. Use a relaxed shape for
+ // incomplete sources. Retain full sleeves when both reach the hem.
+ function rolled(photo){
+  if(photo.worn||photo.fragment||needsShape(photo,'shirt'))return true;
+  const {left,top,width:w,height:h}=photo.box;
+  const d=photo.src.getContext('2d',{willReadFrequently:true}).getImageData(left,top,w,h).data;
+  function bottom(a,b){
+   const start=Math.floor(w*a),end=Math.ceil(w*b);
+   for(let y=h-1;y>=0;y--){
+    let solid=0;
+    for(let x=start;x<end;x++)if(d[(y*w+x)*4+3]>144)solid++;
+    if(solid>(end-start)*.22)return y;
+   }
+   return 0;
+  }
+  const hem=bottom(.34,.66),leftCuff=bottom(0,.11),rightCuff=bottom(.89,1);
+  return Math.min(leftCuff,rightCuff)<hem-h*.065;
  }
  function swatch(src,box,pants){
   const {left,top,width:w,height:h}=box;
@@ -49,12 +67,16 @@
  }
  const reflect=(v,n)=>{const a=Math.floor(v)%(2*n);return a<n?a:2*n-a-1};
  async function render(photo,type,side){
-  const img=await loadAtlas(),pants=type==='pants';
+  const relaxed=type==='shirt'&&rolled(photo);
+  const img=await loadAtlas(relaxed),pants=type==='pants';
   const {patch:p,w,data}=swatch(photo.src,photo.box,pants);
   const col=pants?2:type==='tee'?1:0,row=side==='back'?1:0;
   const src=document.createElement('canvas');src.width=src.height=512;
   const ctx=src.getContext('2d',{willReadFrequently:true});
-  ctx.drawImage(img,512*col,512*row,512,512,0,0,512,512);
+  if(relaxed){
+   const size=img.naturalWidth/2;
+   ctx.drawImage(img,size*row,0,size,img.naturalHeight,0,0,512,512);
+  }else ctx.drawImage(img,512*col,512*row,512,512,0,0,512,512);
   const image=ctx.getImageData(0,0,512,512),d=image.data;
   const scale=Math.min(photo.box.height/460,photo.box.width/(pants?192:364));
   // Keep fabric repeats continuous across seams, retaining the relief in the neutral form.
@@ -63,7 +85,7 @@
    const i=(y*512+x)*4;
    if(d[i+3]<130){d[i+3]=0;continue}
    const light=(d[i]+d[i+1]+d[i+2])/3;
-   const relief=(light-166)/166;
+   const relief=relaxed?(light-144)/159:(light-166)/166;
    const sx=reflect((x+Math.sin(y*.022)*1.4+10*relief+3)*scale,p.n);
    const sy=reflect((y+Math.sin(x*.028)*1.5+7*relief+4)*scale,p.n);
    const j=4*((p.y+sy)*w+p.x+sx);

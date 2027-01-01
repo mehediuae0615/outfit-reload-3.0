@@ -17,7 +17,7 @@ function infer(source,pants){
   clearTimeout(idle);
   try{
    if(!worker){
-    worker=new Worker('rail-mask-worker.js?v=8');
+    worker=new Worker('rail-mask-worker.js?v=11');
     worker.onerror=stop;
     worker.onmessage=({data})=>{
      if(data.error){stop();return}
@@ -96,6 +96,60 @@ function upscale(alpha,w,h){
  for(let i=0;i<w*h;i++)mask[i]=pixels[4*i+3];
  return mask;
 }
+// A hand holding the hem can trigger the person parser. Find the broad shirt
+// within the foreground before deciding whether it needs a new shape.
+function heldShirt(d,w,h,alpha,garment){
+ if(!alpha||!garment?.worn)return null;
+ const rows=new Uint32Array(h);
+ for(let i=0;i<w*h;i++)if(alpha[i]>127)rows[Math.floor(i/w)]++;
+ const peak=rows.slice().sort()[Math.floor(h*.95)];
+ if(peak<w*.24)return null;
+ const middle=rows.findIndex((n,y)=>n>peak*.62&&rows[y+Math.round(h*.07)]>peak*.62);
+ if(middle<0)return null;
+ let top=middle,end=middle;
+ while(top>0&&rows[top-1]>peak*.105)top--;
+ while(end+1<h&&rows[end+1]>peak*.38)end++;
+ const height=end-top+1;
+ if(height<h*.48||height>peak*1.72||height<peak*.72||end>h*.948)return null;
+ let l=w,r=0,tail=0,warm=0;
+ const skin=i=>d[i]>56&&d[i]-d[i+1]>9&&d[i+1]-d[i+2]>2&&d[i]-d[i+2]>24;
+ for(let y=top;y<=end;y++)for(let x=0;x<w;x++)if(alpha[y*w+x]>127){
+  l=Math.min(l,x);r=Math.max(r,x);
+ }
+ // Require a narrow skin-coloured extension below a wide hem. Reject
+ // portraits and folded stacks even if the clothes parser sees a sleeve.
+ for(let y=end+1;y<h;y++)for(let x=0;x<w;x++)if(alpha[y*w+x]>127){
+  tail++;if(skin(4*(y*w+x)))warm++;
+ }
+ if(tail<peak*height*.004||warm<tail*.26||rows[top]>.55*peak||
+    rows[end-Math.round(height*.05)]<peak*.48||garment.body)return null;
+ const out=alpha.slice(),mid=(l+r)/2;
+ out.fill(0,0,top*w);out.fill(0,(end+1)*w);
+ // Discard isolated slivers from rails above the shoulders.
+ for(let y=top;y<top+.3*height;y++){
+  let x=0;
+  while(x<w){
+   if(out[y*w+x]<32){x++;continue}
+   const a=x++;
+   while(x<w&&out[y*w+x]>=32)x++;
+   if(x-a<peak*.054&&Math.abs((a+x)/2-mid)>peak*.18)out.fill(0,y*w+a,y*w+x);
+  }
+ }
+ // Repair only occluded pixels of a cool/neutral fabric at the hem.
+ const offset=Math.ceil(height*.105);
+ let sample=0,coloured=0;
+ for(let y=end-offset*2;y<end-offset;y++)for(let x=l;x<=r;x++){
+  const i=y*w+x;
+  if(out[i]>127){sample++;if(skin(i*4))coloured++}
+ }
+ if(coloured<sample*.045){
+  for(let y=end-offset+1;y<=end;y++)for(let x=l;x<=r;x++){
+   const i=y*w+x,j=i-w*offset;
+   if(out[i]&&out[j]>180&&skin(i*4)&&!skin(j*4))d.copyWithin(i*4,j*4,j*4+3);
+  }
+ }
+ return out;
+}
 async function extract(source,mode='auto',strength=28,type='shirt'){
  // Use the same reviewed cutouts as the storefront for matching catalogue images.
  const cut=type!=='pants'&&mode==='auto'&&typeof source==='string'&&window.RailData?.frontArt?.(source);
@@ -121,7 +175,10 @@ async function extract(source,mode='auto',strength=28,type='shirt'){
    const result=await infer(src,type==='pants');
    const smart=result&&upscale(result.alpha,w,h);
    const garment=result?.garment;
-   if(garment?.worn){
+   const held=type==='shirt'&&heldShirt(d,w,h,smart,garment);
+   if(held){
+    mask=held;method='ক্যাটালগের কাট ও হাতার ভাঁজ রাখা হয়েছে';
+   }else if(garment?.worn){
     const specific=upscale(garment.mask,w,h);
     const detected=bounds(d,w,h,specific);
     if(detected){
@@ -151,7 +208,7 @@ async function extract(source,mode='auto',strength=28,type='shirt'){
      }
     }
    }
-   if(!worn){
+   if(!worn&&!held){
     if(smart&&bounds(d,w,h,smart)){
      mask=smart;method='AI দিয়ে ব্যাকগ্রাউন্ড সরানো হয়েছে';
     }else if(garment&&bounds(d,w,h,upscale(garment.mask,w,h))){
