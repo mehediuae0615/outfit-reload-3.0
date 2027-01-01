@@ -53,7 +53,7 @@
   <div class="ors-look" hidden><div><span data-show-en="Complete the look" data-show-bn="সঙ্গে মানাবে">Complete the look</span><small data-show-en="Style it with these pieces." data-show-bn="এই পণ্যগুলোও দেখতে পারেন।">Style it with these pieces.</small></div><div class="ors-look-links"></div></div>`;
  const $=s=>root.querySelector(s), all=s=>[...root.querySelectorAll(s)];
  const stage=$('.ors-stage'),cardsHost=$('.ors-cards'),rail=$('.ors-rail'),display=$('.ors-display');
- let rows=[],catalogue=[],selected=0,stageCards=[],railCards=[],lastIds='',drag=null,ignoreClick=0,frame=0,lastPose='',lastPrice='',scrollTimer=0;
+ let rows=[],catalogue=[],selected=0,stageCards=[],railCards=[],lastIds='',drag=null,ignoreClick=0,frame=0,lastPose='',lastPrice='';
  function localized(){
   for(const el of all('[data-show-en]'))el.textContent=t(el.dataset.showEn,el.dataset.showBn);
   root.setAttribute('aria-label',t('Outfit Reload Style Studio','Outfit Reload স্টাইল স্টুডিও'));
@@ -96,22 +96,15 @@
  }
  function position(delta=0){
   if(!rows.length||root.hidden)return;
-  const r=stage.getBoundingClientRect(),vh=window.visualViewport?.height||innerHeight;
-  const progress=reduced.matches?1:clamp((vh-r.top)/(vh+Math.max(1,r.height)*.38));
-  const intro=progress*progress*(3-2*progress);
-  const exit=reduced.matches?0:clamp((-r.top-r.height*.19)/(r.height*.6));
-  const spread=(.74+intro*.28)*(1-exit*.12);
-  const lift=reduced.matches?0:(1-intro)*38-exit*28;
-  const frontScale=reduced.matches?1:.84+intro*.16-exit*.045;
-  const key=[selected,delta,spread,lift,frontScale,stage.clientWidth].map(n=>Number(n).toFixed(3)).join(':');
+  // Keep the showroom steady on vertical scroll. Only product selection and drag move it.
+  const key=[selected,delta.toFixed(3),reduced.matches].join(':');
   if(key===lastPose)return;lastPose=key;
-  root.style.setProperty('--ors-glow-x',Math.round(40+progress*20)+'%');
   stageCards.forEach((b,i)=>{
    const d=offset(i),x=d+delta,a=Math.abs(x),far=Math.abs(d)>2;
-   b.style.setProperty('--ors-x',(x*71*spread).toFixed(2)+'%');
-   b.style.setProperty('--ors-y',(lift+Math.min(a,3)*18).toFixed(2)+'px');
+   b.style.setProperty('--ors-x',(x*72).toFixed(2)+'%');
+   b.style.setProperty('--ors-y',(Math.min(a,3)*18).toFixed(2)+'px');
    b.style.setProperty('--ors-rot',(reduced.matches?0:clamp(x* -12,-32,32)).toFixed(2)+'deg');
-   b.style.setProperty('--ors-scale',(Math.max(.54,frontScale-a*.17)).toFixed(3));
+   b.style.setProperty('--ors-scale',(Math.max(.54,1-a*.17)).toFixed(3));
    b.style.setProperty('--ors-alpha',far?'0':Math.max(.37,1-a*.22).toFixed(3));
    b.style.setProperty('--ors-z',String(20-Math.round(a*5)));
    b.classList.toggle('ors-off',far);
@@ -170,7 +163,6 @@
  });
  function endDrag(e,cancel=false){if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,active=drag.active;drag=null;stage.classList.remove('is-dragging');if(active){ignoreClick=Date.now()+350;if(!cancel&&Math.abs(dx)>28)select(selected+(dx<0?1:-1));else {lastPose='';position()}}try{if(stage.hasPointerCapture(e.pointerId))stage.releasePointerCapture(e.pointerId)}catch{}}
  stage.addEventListener('pointerup',e=>endDrag(e));stage.addEventListener('pointercancel',e=>endDrag(e,true));stage.addEventListener('lostpointercapture',e=>endDrag(e,true));
- window.addEventListener('scroll',()=>{if(root.hidden)return;stage.classList.add('is-scrolling');clearTimeout(scrollTimer);scrollTimer=setTimeout(()=>stage.classList.remove('is-scrolling'),100);schedule()},{passive:true});
  window.addEventListener('resize',schedule,{passive:true});window.visualViewport?.addEventListener('resize',schedule,{passive:true});
  reduced.addEventListener?.('change',()=>{lastPose='';schedule()});
  window.addEventListener('outfit:products-loaded',sync);window.addEventListener('outfit:product-categories-loaded',sync);

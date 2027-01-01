@@ -138,9 +138,7 @@
     try{return el.animate(frames,options)}catch{return null}
   };
   const ease='cubic-bezier(.22,.72,.23,1)';
-  // Reversible viewport-linked choreography — every frame is a function of position,
-  // never a one-shot animation. Layout positions are measured before visual transforms.
-  const items=new Map();
+  // Let the browser find new cards. Scrolling never needs a grid-wide layout pass.
   const selector=[
     '.product-card','#shop-categories .category-card','.section-heading','.or-category-heading',
     '.customer-reviews .review-card','.standalone-related-card','#wishlistGrid .item',
@@ -149,128 +147,51 @@
     '.or-edit-intro','.or-edit-view','.collection-intro','.collection-hero',
     '.or-collection-tools','.collection-note','.page-hero'
   ].join(',');
-  const isCard=el=>el.matches('.product-card,.category-card,.standalone-related-card,.or-recent-grid > *,#wishlistGrid .item,.or-look-card,.review-card');
-  const blocked=el=>el.closest('#shop-categories[data-or-categories-state="loading"],[hidden],.checkout-backdrop,.bag-backdrop,.detail-backdrop,.ca-modal-backdrop');
-  const clamp=n=>Math.max(0,Math.min(1,n));
-  const smooth=n=>n*n*(3-2*n);
-  const motionMedia=window.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const header=body.querySelector('.site-header'),bottomNav=body.querySelector('.mobile-bottom-nav');
-  let sequence=0;
-  function register(root){
-    if(!root||root.nodeType!==1)return;
-    const nodes=[...(root.matches(selector)?[root]:[]),...root.querySelectorAll(selector)];
-    for(const el of nodes){
-      if(items.has(el))continue;
-      // Don't compound transforms when a grid's item is itself a selected card.
-      if(el.parentElement?.closest(selector))continue;
-      const card=isCard(el),index=sequence++;
-      items.set(el,{card,index,key:''});
-      el.classList.add('or-flow-item');
-      if(card)el.classList.add('or-flow-card');
+  const seen=new WeakSet();
+  const reveal='IntersectionObserver' in window ? new IntersectionObserver(entries=>{
+    for(const entry of entries){
+      const el=entry.target;
+      if(!entry.isIntersecting||!el.isConnected||seen.has(el))continue;
+      reveal.unobserve(el);
+      seen.add(el);
+      // Keep the initial viewport, restored scroll positions and keyboard focus stable.
+      if(!entry.rootBounds||entry.boundingClientRect.top<entry.rootBounds.bottom-96||
+         el.matches(':focus-within')||reduce())continue;
+      animate(el,[
+        {translate:'0 10px',opacity:.80},
+        {translate:'0 0',opacity:1}
+      ],{duration:230,easing:ease});
+    }
+  }):null;
+  function watch(root,adding){
+    if(root.nodeType!==1)return;
+    function visit(el){
+      if(!adding){reveal?.unobserve(el);return}
       if(el.matches('.section-heading'))el.classList.add('or-vibe-visible');
+      if(!reveal||seen.has(el)||el.parentElement?.closest(selector))return;
+      reveal.observe(el);
     }
+    if(root.matches(selector))visit(root);
+    if(root.childElementCount)root.querySelectorAll(selector).forEach(visit);
   }
-  function unregister(root){
-    if(!root||root.nodeType!==1||root.isConnected)return;
-    for(const el of [root,...root.querySelectorAll('.or-flow-item')])items.delete(el);
-  }
-  function layoutTop(el){
-    let y=0;
-    for(let node=el;node;node=node.offsetParent)y+=node.offsetTop;
-    return y;
-  }
-  function viewport(){
-    const vv=window.visualViewport;
-    const top=vv?.pageTop??scrollY;
-    const offset=vv?.offsetTop??0;
-    let lo=offset,hi=offset+(vv?.height??innerHeight);
-    // Motion starts at the actual visible edge, not behind sticky navigation.
-    if(header){const b=header.getBoundingClientRect();if(b.height&&b.top<=lo+4&&b.bottom>lo)lo=Math.min(hi-100,b.bottom)}
-    if(bottomNav){const b=bottomNav.getBoundingClientRect();if(b.height&&b.bottom>=hi-4&&b.top<hi)hi=Math.max(lo+100,b.top)}
-    return {top:top+lo-offset,bottom:top+hi-offset,height:Math.max(100,hi-lo)};
-  }
-  function pose(top,height,view,card,index){
-    const side=index%2===0?-1:1,variant=index%3;
-    // A small column stagger lets each card bloom individually.
-    const travel=Math.max(card?105:64,Math.min(view.height*(card?.65:.33),height*(card?.90:1.4)+(card?side*22:0)));
-    const fromBottom=clamp((view.bottom-top)/travel);
-    const fromTop=clamp((top+height-view.top)/travel);
-    const edge=1-smooth(Math.min(fromBottom,fromTop));
-    if(edge<.002)return null;
-    const direction=fromBottom<fromTop?1:-1;
-    if(!card)return {y:direction*26*edge,x:0,scale:1-.035*edge,rotate:0,alpha:1-.15*edge,zoom:1};
-    // Three related movements: bloom, float/tilt and a soft sideways sweep.
-    return {
-      y:direction*[48,68,41][variant]*edge,
-      x:side*[3,5,10][variant]*edge,
-      scale:1-[.26,.18,.22][variant]*edge,
-      rotate:side*[1.7,3.6,2.5][variant]*edge,
-      alpha:1-.43*edge,
-      zoom:1+.16*edge
-    };
-  }
-  function applyPose(el,state,p){
-    const key=p?[p.x,p.y,p.scale,p.rotate,p.alpha,p.zoom].map(n=>n.toFixed(3)).join('|'):'rest';
-    if(state.key===key)return;
-    state.key=key;
-    if(!p){el.classList.remove('or-flow-active');return}
-    el.style.setProperty('--or-flow-x',p.x.toFixed(2)+'px');
-    el.style.setProperty('--or-flow-y',p.y.toFixed(2)+'px');
-    el.style.setProperty('--or-flow-scale',p.scale.toFixed(4));
-    el.style.setProperty('--or-flow-rotate',p.rotate.toFixed(2)+'deg');
-    el.style.setProperty('--or-flow-alpha',p.alpha.toFixed(3));
-    el.style.setProperty('--or-flow-zoom',p.zoom.toFixed(3));
-    el.classList.add('or-flow-active');
-  }
-  function updateProducts(){
-    const view=viewport(),updates=[],off=motionMedia?.matches;
-    for(const [el,state] of items){
-      if(!el.isConnected){items.delete(el);continue}
-      if(off||blocked(el)||!el.offsetHeight){updates.push([el,state,null]);continue}
-      const top=layoutTop(el),h=el.offsetHeight;
-      if(top+h<view.top-100||top>view.bottom+100){updates.push([el,state,null]);continue}
-      const focused=el.matches(':focus-visible')||!!el.querySelector(':focus-visible');
-      updates.push([el,state,focused?null:pose(top,h,view,state.card,state.index)]);
-    }
-    // Batch reads above and writes below; the transforms cannot change grid layout.
-    for(const [el,state,p] of updates)applyPose(el,state,p);
-  }
-  register(body);
+  watch(body,true);
   new MutationObserver(records=>{
     for(const record of records){
-      if(record.type==='attributes'){register(record.target);continue}
-      for(const node of record.removedNodes)unregister(node);
-      for(const node of record.addedNodes)register(node);
+      for(const node of record.removedNodes)if(!node.isConnected)watch(node,false);
+      for(const node of record.addedNodes)if(node.isConnected)watch(node,true);
     }
-    scheduleScroll();
-  }).observe(body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','data-or-categories-state']});
+  }).observe(body,{childList:true,subtree:true});
 
-  // Scroll-linked accents: no scroll hijacking, no page masking, no forced scroll speed.
-  const meter=document.createElement('div');meter.className='or-scroll-meter';meter.setAttribute('aria-hidden','true');
-  const line=document.createElement('i');meter.append(line);body.prepend(meter);
-  const hero=$('homeHero');
-  let scrollFrame=0,heroPlayed=false;
-  function updateScroll(){
-    scrollFrame=0;
-    updateProducts();
-    const height=Math.max(1,document.documentElement.scrollHeight-innerHeight);
-    line.style.transform='scaleX('+Math.max(0,Math.min(1,scrollY/height))+')';
-    if(hero){
-      const r=hero.getBoundingClientRect();
-      const progress=reduce()?0:Math.max(0,Math.min(1,-r.top/Math.max(r.height,1)));
-      hero.style.setProperty('--or-hero-depth',(1+progress*.045).toFixed(3));
-    }
+  // Native scroll progress where supported. No JavaScript scroll listener.
+  if(window.CSS?.supports('animation-timeline: scroll(root block)')){
+    const meter=document.createElement('div');
+    meter.className='or-scroll-meter';
+    meter.setAttribute('aria-hidden','true');
+    meter.append(document.createElement('i'));
+    body.prepend(meter);
   }
-  function scheduleScroll(){if(!scrollFrame)scrollFrame=requestAnimationFrame(updateScroll)}
-  window.addEventListener('scroll',scheduleScroll,{passive:true});window.addEventListener('resize',scheduleScroll,{passive:true});
-  if('ResizeObserver' in window)new ResizeObserver(scheduleScroll).observe(body);
-  window.visualViewport?.addEventListener('resize',scheduleScroll,{passive:true});
-  window.visualViewport?.addEventListener('scroll',scheduleScroll,{passive:true});
-  motionMedia?.addEventListener?.('change',scheduleScroll);
-  body.addEventListener('focusin',scheduleScroll);body.addEventListener('focusout',scheduleScroll);
-  window.addEventListener('load',scheduleScroll);
-  document.fonts?.ready.then(scheduleScroll).catch(()=>{});
-  scheduleScroll();
+  const hero=$('homeHero');
+  let heroPlayed=false;
   if(hero){
     function heroReady(){
       if(heroPlayed||hero.dataset.orHeroState!=='ready')return;

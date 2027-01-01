@@ -453,11 +453,46 @@ $('checkoutForm').addEventListener('submit',async e=>{
  try{Promise.resolve(supabaseClient.functions.invoke('send-transactional-email',{body:{type:'order_confirmation',order_number:result.order_number,customer_phone:values.customer_phone}})).then(({data,error})=>{if(error||data?.error||data?.skipped)console.warn('Order confirmation email unavailable:',error||data)}).catch(err=>console.warn('Order confirmation email request failed:',err))}
  catch(err){console.warn('Order confirmation email request failed:',err)}
 });
+// Only tick nearby countdowns, including quick view and dynamically filtered grids.
+const saleTimers=(()=>{
+ const selector='[data-flash-end],[data-flash-start]';
+ const nearby=new Set();
+ function paint(el,now){
+  const ending=el.hasAttribute('data-flash-end');
+  const at=Number(ending?el.dataset.flashEnd:el.dataset.flashStart);
+  el.textContent=(ending?'ENDS IN ':'FLASH SALE STARTS IN ')+countdownText(at-now);
+ }
+ if(!('IntersectionObserver' in window))return now=>document.querySelectorAll(selector).forEach(el=>paint(el,now));
+ const observer=new IntersectionObserver(entries=>{
+  const now=Date.now();
+  for(const {target,isIntersecting} of entries){
+   if(isIntersecting&&target.isConnected){nearby.add(target);paint(target,now)}
+   else nearby.delete(target);
+  }
+ },{rootMargin:'220px 0px'});
+ function track(node,add){
+  if(node.nodeType!==1)return;
+  function visit(el){
+   if(add)observer.observe(el);
+   else{observer.unobserve(el);nearby.delete(el)}
+  }
+  if(node.matches(selector))visit(node);
+  if(node.childElementCount)node.querySelectorAll(selector).forEach(visit);
+ }
+ track(document.body,true);
+ new MutationObserver(records=>{
+  for(const record of records){
+   for(const node of record.removedNodes)if(!node.isConnected)track(node,false);
+   for(const node of record.addedNodes)if(node.isConnected)track(node,true);
+  }
+ }).observe(document.body,{childList:true,subtree:true});
+ return now=>nearby.forEach(el=>paint(el,now));
+})();
 let lastFlashSignature='';
 function refreshFlashSales(){
+ if(document.hidden)return;
  const now=Date.now();
- document.querySelectorAll('[data-flash-end]').forEach(el=>{const end=Number(el.dataset.flashEnd);el.textContent='ENDS IN '+countdownText(end-now)});
- document.querySelectorAll('[data-flash-start]').forEach(el=>{const start=Number(el.dataset.flashStart);el.textContent='FLASH SALE STARTS IN '+countdownText(start-now)});
+ saleTimers(now);
  const signature=productsCache.map(p=>{const f=flashState(p,now);return `${p.id}:${f.active}:${f.active?f.sale:f.regular}`}).join('|');
  if(signature!==lastFlashSignature&&lastFlashSignature){
   cart.forEach(item=>{const p=productsCache.find(x=>x.id===item.id);if(p){item.price=effectivePrice(p);item.regularPrice=Number(p.price);item.salePrice=flashState(p).active?Number(p.sale_price):null}});
@@ -467,6 +502,7 @@ function refreshFlashSales(){
  }
  lastFlashSignature=signature;
 }
+document.addEventListener('visibilitychange',refreshFlashSales);
 setInterval(refreshFlashSales,1000);
 let catalogReady=renderProducts();updateCart();renderBag();ensureMyOrdersUI();renderMyOrders();
 // Category tiles filter the live Supabase product list without changing checkout/admin flows.
@@ -489,22 +525,7 @@ function applyCategoryFilter(category){
    const offset=(header?header.getBoundingClientRect().height:0)+12;
    const start=window.scrollY;
    const end=Math.max(0,target.getBoundingClientRect().top+start-offset);
-   if(window.__orCategoryScrollFrame)cancelAnimationFrame(window.__orCategoryScrollFrame);
-   if(reduce){window.scrollTo(0,end);}
-   else{
-    const duration=Math.min(1250,Math.max(850,Math.abs(end-start)*0.55));
-    const began=performance.now();
-    const root=document.documentElement,oldBehavior=root.style.scrollBehavior;
-    root.style.scrollBehavior='auto';
-    const step=(now)=>{
-     const p=Math.min(1,(now-began)/duration);
-     const eased=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;
-     window.scrollTo(0,start+(end-start)*eased);
-     if(p<1)window.__orCategoryScrollFrame=requestAnimationFrame(step);
-     else{root.style.scrollBehavior=oldBehavior;window.__orCategoryScrollFrame=0;}
-    };
-    window.__orCategoryScrollFrame=requestAnimationFrame(step);
-   }
+   window.scrollTo({top:end,behavior:reduce?'instant':'smooth'});
   }
  }
 }
