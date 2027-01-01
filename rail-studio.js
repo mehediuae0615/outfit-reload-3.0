@@ -116,15 +116,39 @@ async function extract(source,mode='auto',strength=28,type='shirt'){
   const src=canvas(w,h),g=context(src);g.drawImage(img,0,0,w,h);
   const image=g.getImageData(0,0,w,h),d=image.data;
   const edge=border(d,w,h,strength);
-  let worn=false,fragment=false,mask=edge.mask,method=edge.transparent?'স্বচ্ছ ছবি':'ব্যাকগ্রাউন্ড সরানো হয়েছে';
+  let alternate=null,worn=false,fragment=false,mask=edge.mask,method=edge.transparent?'স্বচ্ছ ছবি':'ব্যাকগ্রাউন্ড সরানো হয়েছে';
   if(!edge.transparent&&mode!=='border'){
    const result=await infer(src,type==='pants');
    const smart=result&&upscale(result.alpha,w,h);
    const garment=result?.garment;
    if(garment?.worn){
     const specific=upscale(garment.mask,w,h);
-    if(bounds(d,w,h,specific)){
+    const detected=bounds(d,w,h,specific);
+    if(detected){
      mask=specific;worn=true;method='ছবি থেকে পোশাকটি আলাদা করা হয়েছে';
+     // A parser may recognise just a pocket or several disconnected patches.
+     // Keep its colour sample for the automatic form but use the full subject
+     // for the optional original view when the garment mask is incomplete.
+     const {left,top,width,height}=detected;
+     let empty=0,solid=0;
+     for(let y=top;y<top+height;y++){
+      let row=0;
+      for(let x=left;x<left+width;x++)if(specific[y*w+x]>127)row++;
+      solid+=row;
+      if(row<width*.06)empty++;
+     }
+     const full=smart&&bounds(d,w,h,smart);
+     if(empty>height*.035||solid<width*height*.35||full&&height<full.height*.47){
+      if(full){
+       const fullSrc=canvas(w,h),fullCtx=context(fullSrc);
+       const rgba=fullCtx.createImageData(w,h);
+       rgba.data.set(d);
+       for(let i=0;i<w*h;i++)rgba.data[i*4+3]=Math.round(d[4*i+3]*smart[i]/255);
+       fullCtx.putImageData(rgba,0,0);
+       full.fit=shoulderFit(rgba.data,w,full);
+       alternate={src:fullSrc,box:full,method:'মূল ছবির কাটিং দেখাচ্ছি। আশপাশের কিছু অংশ থাকতে পারে',source,type};
+      }else fragment=true;
+     }
     }
    }
    if(!worn){
@@ -145,7 +169,7 @@ async function extract(source,mode='auto',strength=28,type='shirt'){
   for(let i=0;i<w*h;i++)d[4*i+3]=Math.round(d[4*i+3]*mask[i]/255);
   g.putImageData(image,0,0);
   box.fit=shoulderFit(d,w,box);
-  return {src,box,method,source,worn,fragment,type};
+  return {src,box,method,source,worn,fragment,type,alternate};
  }finally{if(!isUrl)URL.revokeObjectURL(url)}
 }
 // Sample matching points on the two shoulder slopes of the segmented garment.
@@ -372,9 +396,9 @@ function stage(mount,onchange,side='front'){
   const ticket=sequence,button=q('.reshape');
   button.disabled=true;
   try{
-   const next=photo===rebuilt?base:rebuilt||await reconstruct(base,kind,side);
+   const next=photo===rebuilt?(base.alternate||base):rebuilt||await reconstruct(base,kind,side);
    if(ticket!==sequence)return;
-   if(next!==base)rebuilt=next;
+   if(next!==base&&next!==base.alternate)rebuilt=next;
    photo=next;fit();
   }catch(e){if(ticket===sequence)q('.message').textContent=e.message}
   finally{button.disabled=false}
