@@ -135,7 +135,7 @@ function fields(d){
  return grid;
 }
 function check(d){
- const data={...d};delete data.photos;delete data.template;delete data.visual;delete data.job;
+ const data={...d};delete data.photos;delete data.template;delete data.visual;delete data.job;delete data.fabric;delete data.wall;delete data.pattern;
  for(const k of ['price','stock','sale','days']){
   data[k]=String(d[k]).trim()===''?null:Number(digits(d[k]));
   if(data[k]!==null&&(!Number.isInteger(data[k])||data[k]<0))throw Error('দাম, স্টক আর দিন পূর্ণ সংখ্যায় দাও।');
@@ -152,6 +152,10 @@ function check(d){
  return data;
 }
 
+function updateStyle(d,p){
+ for(const field of ['fabric','wall'])if(/^#[0-9a-f]{6}$/i.test(p[field]))d[field]=p[field];
+ if(Number.isInteger(p.pattern)&&p.pattern>=0&&p.pattern<4)d.pattern=p.pattern;
+}
 // Local colour studies use only the built-in catalog artwork.
 function instant(d,apply,fail){
  const panel=create('details','','instant'),body=create('div'),canvas=create('canvas'),control=create('div','','pair');
@@ -161,11 +165,11 @@ function instant(d,apply,fail){
   const l=create('label',title),i=create('input');i.type='color';i.value=value;i.oninput=paint;l.append(i);control.append(l);return i;
  }
  const first=d.colors.split(',')[0].trim().toLowerCase();
- const cloth=pigment('কাপড়',swatches[first]||'#324e70'),wall=pigment('পেছনের রং','#efece6');
+ const cloth=pigment('কাপড়',d.fabric||swatches[first]||'#324e70'),wall=pigment('পেছনের রং',d.wall||'#efece6');
  if(!garment)cloth.parentElement.hidden=true;
  const type=create('select');type.setAttribute('aria-label','প্যাটার্ন');
  for(const label of ['আসল টেক্সচার','সরু স্ট্রাইপ','চেক','চওড়া স্ট্রাইপ'])type.add(new Option(label,label));
- type.onchange=paint;type.hidden=!garment;
+ type.selectedIndex=garment?d.pattern||0:0;type.onchange=paint;type.hidden=!garment;
  const pick=button('এই ছবিটা নাও',async()=>{
   if(!src||d.photos.length>=6)return fail('একটি ছবি বাদ দিয়ে চেষ্টা করো।');
   pick.disabled=true;
@@ -182,6 +186,7 @@ function instant(d,apply,fail){
  function paint(){
   if(!src)return;
   const ctx=canvas.getContext('2d'),dst=ctx.createImageData(canvas.width,canvas.height),out=dst.data;
+  d.wall=wall.value;d.fabric=cloth.value;d.pattern=type.selectedIndex;
   const shade=rgb(cloth.value),bg=rgb(wall.value),style=type.selectedIndex;
   for(let j=0;j<mask.length;j++){
    const i=4*j,x=j%canvas.width,y=Math.floor(j/canvas.width);
@@ -219,14 +224,21 @@ function instant(d,apply,fail){
    paint();pick.disabled=false;
   }catch{src=null;fail('নমুনা লোড হয়নি। আবার চেষ্টা করো।')}
  };
- const summary=create('summary',garment?'দ্রুত রং ও প্যাটার্ন বদলাও':'দ্রুত পেছনের রং বদলাও');
+ const summary=create('summary',garment?'রং ও প্যাটার্ন এখনই দেখো':'পেছনের রং এখনই দেখো');
  body.append(create('small','নমুনা ছবিতে কাজ হবে। তথ্য ও নিজের আপলোড করা ছবি বদলাবে না।'),canvas,control,type,pick);
- panel.append(summary,body);return panel;
+ panel.append(summary,body);
+ panel.addEventListener('refresh',()=>{
+  if(d.fabric)cloth.value=d.fabric;
+  if(d.wall)wall.value=d.wall;
+  type.selectedIndex=garment?d.pattern||0:0;
+  panel.open=true;paint();
+ });
+ return panel;
 }
 
 
 const fallbackVisual=d=>'Studio product photograph of a single '+d.colors.split(',')[0].trim()+' '+d.name+', centered, whole item visible, fine detail, soft lighting, neutral background, no lettering.';
-const describe=d=>({template:d.template,name:d.name,category:d.category,price:d.price,sale:d.sale,days:d.days,stock:d.stock,sizes:d.sizes,colors:d.colors,description:d.description,visual:d.visual||fallbackVisual(d)});
+const describe=d=>({template:d.template,fabric:d.fabric,wall:d.wall,pattern:d.pattern,name:d.name,category:d.category,price:d.price,sale:d.sale,days:d.days,stock:d.stock,sizes:d.sizes,colors:d.colors,description:d.description,visual:d.visual||fallbackVisual(d)});
 const timeout=async(client,body)=>{
  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),29000);
  try{
@@ -250,6 +262,7 @@ function updateDrafts(current,patches){
   if(isNew)next.push(d);
   if(valid){d.template=p.template;d.category=samples[p.template][0]}
   if(!focus)focus=d;
+  updateStyle(d,p);
   for(const key of ['name','description','visual']){
    const v=text(p[key],key==='name'?150:key==='visual'?600:800);if(v)d[key]=v;
   }
@@ -309,11 +322,11 @@ function chatTools(env){
    if(!change.value.trim()||env.busy()||!guard())return;
    lock(true);fail('বর্ণনা তৈরি হচ্ছে…');
    try{
-    const r=await timeout(client,{current:[{...describe(d),visual:input.value}],selected:1,prompt:'Only revise the photo prompt of this draft. Return mode draft, row 1, visual only. Details: '+change.value});
+    const r=await timeout(client,{current:[{...describe(d),visual:input.value}],selected:1,prompt:'Only revise the photo prompt of this draft. Return mode draft, row 1, visual plus fabric, wall, pattern only. Details: '+change.value});
     if(!env.alive()||!guard())return;
     const visual=text(r.changes?.[0]?.visual,600);if(!visual)throw Error(text(r.reply,260)||offline);
-    d.visual=input.value=visual;change.value='';accept.checked=false;fail('');
-    input.scrollIntoView({block:'nearest'});
+    d.visual=input.value=visual;updateStyle(d,r.changes[0]);quick.dispatchEvent(new Event('refresh'));change.value='';accept.checked=false;fail('');
+    quick.scrollIntoView({block:'start'});
    }catch(e){fail(e.message||offline)}finally{lock(false)}
   },'upload');
   const note=create('label','','verify'),accept=create('input');accept.type='checkbox';
@@ -321,9 +334,11 @@ function chatTools(env){
   const status=create('p','','info'),out=create('div','','result'),back=button('ফিরে যাও',()=>{if(candidate)clean([candidate]);render(index)}),generate=button('ছবি বানাও',run,'primary');
   const link=create('a','AI Horde-এর শর্ত ↗');link.href='https://aihorde.net/terms/';link.target='_blank';link.rel='noopener noreferrer';
   const guide=create('p','শুধু নিচের বর্ণনা যাবে। নিজের ছবি পাঠানো হবে না। ফ্রি সেবায় সময় লাগতে পারে।','info');
+  change.placeholder='যেমন, নেভি শার্টে সরু স্ট্রাইপ, পেছনে হালকা বেইজ…';
   const wrap=create('div','','lab');const quick=instant(d,p=>{if(!env.alive()||!guard()||!main.contains(wrap)||env.busy()){clean([p]);return}if(candidate)clean([candidate]);candidate=p;apply(true)},fail);
-  wrap.append(copy,quick,create('b','ছবি কেমন হবে?'),change,translate,guide,input,note,link);
+  wrap.append(copy,create('b','ছবি কেমন হবে?'),change,translate,quick,guide,input,note,link);
   main.append(wrap,status,out);foot.append(back,generate);main.scrollTop=0;
+  if(d.fabric||d.wall)quick.open=true;
   let candidate=null,task=null;
   const recover=button('আগের ছবির কিউ দেখো',()=>run(true),'upload');
 
@@ -437,7 +452,7 @@ function show(panel,client,guard,done,model){
   const form=fields(d);form.oninput=()=>sync();
   select.onchange=()=>{
    const i=Number(select.value),[category,label,price,colors,description]=samples[i];
-   Object.assign(d,{visual:null,template:i,category,name:label,colors,description,sizes:sizes(category),price,sale:'',days:''});
+   Object.assign(d,{visual:null,wall:null,pattern:0,fabric:null,template:i,category,name:label,colors,description,sizes:sizes(category),price,sale:'',days:''});
    for(const el of form.querySelectorAll('input,textarea'))el.value=d[el.name];
    images(d,gallery,true);sync();fail('');
   };
