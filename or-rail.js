@@ -136,8 +136,8 @@ function draw(){
   link.style.cssText='color:inherit;letter-spacing:.06em;text-underline-offset:3px;display:inline-block;padding:4px 0';
   link.textContent=t('Photos ↗','আসল ছবি ↗');
   by('.color').append(rear
-   ?t(' · AI preview, actual back may differ · ',' · এআই প্রিভিউ, আসল পেছনের নকশা ভিন্ন হতে পারে · ')
-   :t(' · AI preview · ',' · এআই প্রিভিউ · '),link);
+   ?t(' · Estimated design · ',' · আনুমানিক নকশা · ')
+   :' · ',link);
  }
  by('h2').textContent=l.p.name;price();
  for(const v of looks)v.el.setAttribute('aria-label',v.p.name+' · '+(bn()?v.bg:v.color));

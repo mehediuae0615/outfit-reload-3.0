@@ -64,12 +64,12 @@
   if(error)throw error;
   if(!owner()||currentAiPermissions.view_products===false)return;
   const rack=RailData.read(setting,items);
-  const shirts=items.filter(p=>/^(?:t[ -]?)?shirts?$|শার্ট/i.test(p.categories?.name||''));
+  const shirts=items.filter(p=>/^(?:(?:t[ -]?)?shirts?|pants?|jeans|trousers?)$|শার্ট|প্যান্ট/i.test(p.categories?.name||''));
   const listed=shirts.filter(p=>p.stock>0);
   const missing=listed.filter(p=>!rack.items.some(x=>p.id===x.id&&RailData.valid(p,x.front)));
   const card=document.createElement('div');card.className='audit';
   const title=document.createElement('strong');
-  title.textContent='শার্ট ও টি-শার্ট · '+(rack.enabled?'র‍্যাক চালু':'র‍্যাক বন্ধ');
+  title.textContent='শার্ট, টি-শার্ট ও প্যান্ট · '+(rack.enabled?'র‍্যাক চালু':'র‍্যাক বন্ধ');
   const summary=document.createElement('small');
   summary.textContent='স্টকে '+listed.length+'টি পণ্য। র‍্যাকের ছবি বাকি '+missing.length+'টি। স্টক শেষ '+(shirts.length-listed.length)+'টি।';
   card.append(title,summary);

@@ -5,7 +5,7 @@
  const mount=$('productRail');
  if(!mount||!D||!window.RailStudio)return;
  const root=mount.attachShadow({mode:'open'}),q=s=>root.querySelector(s);
- root.innerHTML=`<link rel="stylesheet" href="rail-studio.css?v=6">
+ root.innerHTML=`<link rel="stylesheet" href="rail-studio.css?v=8">
  <style>.box{background:#f6f8ff;margin:10px 0}small{display:block;color:#5c6681;font-size:13px;margin:6px 0 11px}
  .toggle{justify-content:flex-start;font-weight:650;font-size:16px}.toggle input{width:20px;margin-right:3px}
  .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}.duo>div,.duo label{min-width:0}.duo{grid-template-columns:repeat(2,minmax(0,1fr))}.duo label{display:grid;grid-template-columns:minmax(0,1fr)}.duo span{min-height:24px}
@@ -24,6 +24,8 @@
   return `<div><label><span>${title}</span><select id="${side}"></select></label><button type="button" class="fit" id="${side}Fit" aria-label="${title} AI দিয়ে হ্যাঙ্গারে বসাও">✦ AI দিয়ে হ্যাঙ্গারে বসাও</button></div>`;
  }).join('')}</div>
  <label id="chooseRear">＋ পেছনের ছবি আলাদা করে নাও (ঐচ্ছিক)<input type="file" accept="image/*" id="rearFile"></label>
+ <button type="button" id="makeBack" class="fit">✦ AI দিয়ে পেছনের ছবি বানাও</button>
+ <small id="backHint">পেছনের ছবি না থাকলে সামনের কাপড় থেকে আনুমানিক নকশা তৈরি করতে পারো।</small>
  <small id="warning" role="alert"></small>
  <div class="views"><div id="frontView"></div><div id="backView" hidden></div></div>
  <small>প্রথমবার AI মডেল ডাউনলোড হতে সময় লাগতে পারে। একা পোশাকের ছবি সবচেয়ে ভালো কাজ করে।</small></div></section>`;
@@ -43,6 +45,8 @@
   if(!q('#back option[value="-2"]'))q('#back').append(new Option('আলাদা ছবি','-2'));
   q('#back').value='-2';preview();
  };
+ const type=()=>({'Shirts':'shirt','T-Shirts':'tee','Pants':'pants','Jeans':'pants'})[$('pCategory').value];
+ let currentType;
  const enabled=()=>!!db&&!mount.hidden&&q('#enable').checked;
  function colors(){
   const selected=q('#color').value;
@@ -53,19 +57,43 @@
  }
  function preview(){
   generation++;
+  const kind=type(),changed=kind!==currentType;
+  currentType=kind;
   const f=files[Number(q('#front').value)],b=q('#back').value==='-2'?rearFile:files[Number(q('#back').value)];
   q('#frontFit').disabled=!f;
   q('#backFit').disabled=!b||f===b;
   q('#warning').textContent=b&&f===b?'সামনে ও পেছনের জন্য আলাদা ছবি বেছে নাও।':'';
   const a=enabled()?f:null,z=enabled()&&b!==f?b:null;
-  if(front.source!==a)front.set(a);
-  if(back.source!==z)back.set(z);
+  q('#makeBack').hidden=q('#backHint').hidden=!!b;
+  q('#makeBack').disabled=!a;
+  q('#makeBack').textContent='✦ AI দিয়ে পেছনের ছবি বানাও';
+  q('#backHint').textContent='পেছনের ছবি না থাকলে সামনের কাপড় থেকে আনুমানিক নকশা তৈরি করতে পারো।';
+  if(front.source!==a||changed)front.set(a,false,false,kind);
+  if(back.source!==z||changed)back.set(z,false,false,kind);
   q('#backView').hidden=!z;
   q('#controls').hidden=!enabled();
 
  }
+ q('#makeBack').onclick=async()=>{
+  const start=++generation,button=q('#makeBack'),hint=q('#backHint');
+  if(!enabled()||!front.source)return;
+  if(back.source?.basis){preview();button.textContent='✦ AI দিয়ে পেছনের ছবি বানাও';return}
+  button.disabled=true;hint.textContent='কাপড়ের রং ও প্যাটার্ন মিলিয়ে পেছনের ছবি তৈরি হচ্ছে…';
+  try{
+   const sample=await front.backSource();
+   if(start!==generation)return;
+   q('#backView').hidden=false;
+   await back.set(sample,false,false,type());
+   if(start!==generation)return;
+   if(!back.ready)throw Error('পেছনের নকশা তৈরি হয়নি। অন্য ছবি বেছে নাও।');
+   button.textContent='তৈরি করা পেছনের ছবি সরাও';
+   hint.textContent='আনুমানিক নকশা তৈরি হয়েছে। আসল পেছনের ছবি বাছলে এটি বদলে যাবে।';
+   q('#backView').scrollIntoView({block:'center'});
+  }catch(e){if(start===generation){back.set(null);q('#backView').hidden=true;hint.textContent=e.message}}
+  finally{if(start===generation)button.disabled=false}
+ };
  function sync(){
-  mount.hidden=!db||!files.length||!['Shirts','T-Shirts'].includes($('pCategory').value);
+  mount.hidden=!db||!files.length||!type();
   colors();preview();
  }
  function choose(){
@@ -80,17 +108,19 @@
   front.set(null);back.set(null);q('#color').replaceChildren();
  }
  $('pImages').addEventListener('change',choose);
+ q('#color').onchange=()=>{if(back.source?.basis)preview()};
  $('pColors').addEventListener('input',colors);
  $('pCategory').addEventListener('change',sync);
  $('productForm').addEventListener('reset',clear);
  for(const s of ['#front','#back','#enable'])q(s).onchange=preview;
  async function prepare(){
   if(!enabled())return null;
+  if(q('#makeBack').disabled&&!q('#makeBack').hidden)throw Error('ছবি তৈরি শেষ হলে সেভ করো।');
   const start=generation,index=Number(q('#front').value),color=q('#color').value;
   if(index===Number(q('#back').value))throw Error('সামনে ও পেছনের জন্য আলাদা ছবি বেছে নাও।');
   const a=await front.snapshot(),b=back.source?await back.snapshot():null;
   if(generation!==start||q('#color').value!==color)throw Error('ছবি বা রং বদলেছে। আবার সেভ করো।');
-  return {front:a,back:b,index,color,type:$('pCategory').value==='Shirts'?'shirt':'tee'};
+  return {front:a,back:b,index,color,type:type()};
  }
  async function publish(draft,id,urls,variants){
   if(!draft)return '';
@@ -109,10 +139,12 @@
   const index=cfg.items.findIndex(x=>x.id===id&&D.eq(x.color,color));
   const prev=index<0?{}:cfg.items[index];
   const frontUrl=await RailEditor.upload(draft.front);
-  const backUrl=draft.back?await RailEditor.upload(draft.back):prev.back||'';
+  const keepBack=!draft.back&&(!prev.generatedBack||prev.original===urls[draft.index]&&type===prev.type);
+  const backUrl=draft.back?await RailEditor.upload(draft.back):keepBack?prev.back||'':'';
   const entry={...prev,id,type,color,front:frontUrl,original:urls[draft.index]||'',back:backUrl,
-   frontIllustration:!!draft.front.preview,backIllustration:draft.back?!!draft.back.preview:!!prev.backIllustration,
-   hanger:draft.front.finish,backHanger:draft.back?.finish||prev.backHanger||'',first:prev.first??!cfg.items.length};
+   generatedBack:draft.back?!!draft.back.generated:keepBack&&!!prev.generatedBack,
+   frontIllustration:!!draft.front.preview,backIllustration:draft.back?!!draft.back.preview:keepBack&&!!prev.backIllustration,
+   hanger:draft.front.finish,backHanger:draft.back?.finish||(keepBack?prev.backHanger:'')||'',first:prev.first??!cfg.items.length};
   if(index<0)cfg.items.push(entry);else cfg.items[index]=entry;
   const patch={value:JSON.stringify(cfg),updated_at:new Date().toISOString()};
   const change=row?db.from('store_settings').update(patch).eq('key',D.key).eq('updated_at',row.updated_at):
