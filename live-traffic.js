@@ -3,7 +3,7 @@
  const host=document.getElementById('liveTraffic'),shell=document.getElementById('adminApp');
  if(!host||!shell)return;
  const root=host.attachShadow({mode:'open'}),q=id=>root.getElementById(id);
- root.innerHTML=`<link rel="stylesheet" href="live-traffic.css?v=1">
+ root.innerHTML=`<link rel="stylesheet" href="live-traffic.css?v=2">
 <div class="wrap" lang="bn">
  <div class="mast"><div><span class="over">OUTFIT RELOAD &nbsp; / &nbsp; TRAFFIC</span><h2>লাইভ ভিজিটর</h2></div><button id="reload">↻ রিফ্রেশ</button></div>
  <div class="hero">
@@ -18,11 +18,26 @@
   <div><span>২৪ ঘণ্টার ভিজিটর</span><strong id="day">—</strong></div>
   <div><span>২৪ ঘণ্টার পেজ ভিউ</span><strong id="views">—</strong></div>
  </div>
- <div class="head"><h3>ট্রাফিকের বিস্তারিত</h3><div class="tabs"><button id="live" aria-pressed="true">এখন</button><button id="all" aria-pressed="false">গত ২৪ ঘণ্টা</button></div></div>
- <div class="block"><div class="line"><b id="listTitle">অনলাইন ভিজিটর</b><span id="count"></span></div><div id="rows"></div></div>
+ <div class="block online"><div class="line"><b id="listTitle">এখন অনলাইনে</b><span id="count"></span></div><div id="rows"></div></div>
+ <section class="block history" aria-label="ভিজিটের ইতিহাস">
+  <div class="head"><div><span class="over">VISIT HISTORY</span><h3>ভিজিটের ইতিহাস</h3></div>
+   <select id="period" aria-label="ইতিহাসের সময়সীমা">
+    <option value="1">আজ</option><option value="7">গত ৭ দিন</option><option value="30">গত ৩০ দিন</option><option value="90" selected>গত ৯০ দিন</option>
+   </select>
+  </div>
+  <div class="line filter"><div class="tabs"><button id="gone" type="button" aria-pressed="true">চলে গেছেন</button><button id="every" type="button" aria-pressed="false">সব ভিজিট</button></div>
+    <span id="histCount" role="status">ইতিহাস লোড হচ্ছে…</span>
+  </div>
+  <div id="histError" hidden role="alert"></div>
+  <div id="past"></div>
+  <div id="pager" class="line" hidden><button id="prevH">← আগের</button><span id="pageH"></span><button id="nextH">পরের →</button></div>
+  <div class="note">প্রতিটি ভিজিটে চাপ দিলে দেখা পেজগুলোর তালিকা খুলবে। সব সময় বাংলাদেশের।</div>
+ </section>
+ <div class="head"><h3>ট্রাফিকের বিস্তারিত</h3><div class="tabs"><button id="live" aria-pressed="false">এখন</button><button id="all" aria-pressed="true">গত ২৪ ঘণ্টা</button></div></div>
  <div id="groups"></div>
  <details class="help"><summary>ভিজিটর কীভাবে গোনা হয়?</summary>
  <p>একই ব্রাউজারের একাধিক ট্যাব একবার গোনা হয়। ট্যাব সামনে থাকলে ১৮ সেকেন্ড পরপর সংকেত আসে। ট্যাব বন্ধ হলে বা আড়ালে গেলে তালিকা থেকে সরে যায়। সংযোগ হঠাৎ কেটে গেলে সর্বোচ্চ ৪৫ সেকেন্ড পর অফলাইন ধরা হয়।</p>
+ <p>ইতিহাসে গত ৯০ দিনের ভিজিট থাকে। একই ব্রাউজারের ৩০ মিনিটের বেশি বিরতির পরের ভিজিট আলাদা গোনা হয়। কোডটি ব্রাউজার চেনায়, ব্যক্তির পরিচয় নয়। এক ভিজিটের সর্বশেষ ৬০টি পেজ খোলা যায়।</p>
  <p>চার্টে প্রতি মিনিটে নতুন পেজ খোলার সংখ্যা। নিচের হিসাবে প্রতিটি ব্রাউজারের সর্বশেষ সক্রিয় পেজ ও উৎস একবার ধরা হয়। তালিকায় সর্বশেষ ১০০টি ব্রাউজার, বিভাগে শীর্ষ ২০টি ফল। আজকের মোট আগের কাউন্টার থেকে, বিস্তারিত হিসাব নতুন ট্র্যাকার চালুর পর থেকে।</p>
  <p>দেশ, অঞ্চল ও শহর নেটওয়ার্ক থেকে পাওয়া গেলে দেখানো হয়। VPN বা মোবাইল নেটওয়ার্কে অবস্থান ভুল হতে পারে। টাইমজোন ডিভাইসের সেটিং, বর্তমান শহরের প্রমাণ নয়। উৎস না পাঠালে সরাসরি হিসেবে দেখায়। ট্র্যাকিং বন্ধ রাখা ব্রাউজার বাদ পড়তে পারে।</p>
  </details>
@@ -42,18 +57,95 @@
   return v;
  }
  const join=(...a)=>a.filter(Boolean).join(' · ');
- let data,live=true,active=false,epoch=0,busy=false,again=false,connected=false,sub,timer,handle,abort;
+ let data,live=false,active=false,epoch=0,busy=false,again=false,connected=false,sub,timer,handle,abort;
  function detail(a,b,dot){
   const el=node('div'),title=node('b',null,a);
   if(dot)title.prepend(node('i',dot));
   el.append(title,node('span','meta',b));return el;
  }
+ let page=0,offline=true,historyReq,lastKey='',lastFetch=0,requestNo=0,rendered='';
+ const dateFmt=new Intl.DateTimeFormat('bn-BD',{timeZone:'Asia/Dhaka',day:'numeric',month:'short',year:'numeric'});
+ const when=t=>dateFmt.format(new Date(t))+' · '+clock(t);
+ const geo=r=>join(r.country?label('country',r.country):'দেশ অজানা',r.city,r.region!==r.city?r.region:'');
+ const sourceOf=r=>label('source',r.source||r.channel);
+ function record(row){
+  const box=node('details'),summary=node('summary'),main=node('div','row'),events=node('div','events');
+  box.dataset.visit=row.code+'-'+row.started;
+  const start=detail(dateFmt.format(new Date(row.started)),clock(row.started),row.live?'on':'off');
+  start.append(node('span','histBadge',(row.live?'অনলাইন':'অফলাইন')+' · #'+row.code));
+  const place=detail(row.country?label('country',row.country):'দেশ অজানা',join(row.city,row.region!==row.city?row.region:'')||'শহর অজানা');
+  const ref=detail(sourceOf(row),join(row.source?label('channel',row.channel):'',row.medium,row.campaign)||platforms[row.site]);
+  main.append(start,place,ref,detail(row.title,fmt(row.pages)+' পেজ ভিউ'));
+  summary.append(main);
+  events.append(node('p','',join(platforms[row.site],row.device,row.os,row.browser,row.zone?'টাইমজোন '+row.zone:'')),
+    node('p','','সর্বশেষ দেখা '+when(row.last_seen)));
+  if(row.pages>row.trail.length)events.append(node('p','','সর্বশেষ '+fmt(row.trail.length)+'টি পেজ দেখানো হচ্ছে।'));
+  const steps=node('div','steps');
+  for(const visit of row.trail){
+   const line=node('div','step'),item=node('div'),time=node('time','',when(visit.time));
+   time.dateTime=visit.time;
+   item.append(node('b','',visit.title),node('span','meta',join(geo(visit),sourceOf(visit),visit.campaign)));
+   line.append(time,item);steps.append(line);
+  }
+  events.append(steps);box.append(summary,events);return box;
+ }
+ function drawHistory(d){
+  const totalPages=Math.ceil(d.total/12);
+  q('histCount').textContent=fmt(d.total)+' ভিজিট · '+fmt(d.visitors)+' ব্রাউজার · '+fmt(d.views)+' পেজ ভিউ';
+  q('pager').hidden=totalPages<2;q('prevH').disabled=page===0;q('nextH').disabled=page+1>=totalPages;
+  q('pageH').textContent=fmt(page+1)+' / '+fmt(totalPages||1);
+  const key=JSON.stringify(d.rows);
+  if(key===rendered)return;
+  const old=q('past'),expanded=new Map();
+  for(const el of old.querySelectorAll('details[open]'))expanded.set(el.dataset.visit,el.querySelector('.steps').scrollTop);
+  const focus=root.activeElement?.closest('details')?.dataset.visit;
+  const entries=d.rows.map(record);
+  old.replaceChildren(...(entries.length?entries:[node('div','empty',offline?'এই সময়ে অফলাইন ভিজিট নেই।':'এই সময়ে কোনো ভিজিট নেই।')]));
+  for(const el of entries){
+   if(expanded.has(el.dataset.visit)){el.open=true;el.querySelector('.steps').scrollTop=expanded.get(el.dataset.visit)}
+   if(el.dataset.visit===focus)el.firstChild.focus({preventScroll:true});
+  }
+  rendered=key;
+ }
+ function resetHistory(){
+  requestNo++;historyReq?.abort();historyReq=null;lastKey='';lastFetch=0;rendered='';
+  q('past').replaceChildren();q('histCount').textContent='ইতিহাস লোড হচ্ছে…';
+  q('pager').hidden=true;q('histError').hidden=true;
+ }
+ async function historyData(force=false){
+  if(!active||!data||historyReq)return;
+  const key=[data.live,data.views,data.day,data.minutes.at(-1),q('period').value,page,offline].join('/');
+  if(!force&&key===lastKey&&Date.now()-lastFetch<30000)return;
+  const n=++requestNo,ctl=historyReq=new AbortController(),timerH=setTimeout(()=>ctl.abort(),13000);
+  const id=epoch;
+  try{
+   const result=await sb.rpc('or_visit_history',{p_days:Number(q('period').value),p_page:page,p_offline:offline}).abortSignal(ctl.signal);
+   if(n!==requestNo||id!==epoch)return;
+   if(result.error||!result.data)throw Error('history unavailable');
+   if(page>0&&result.data.rows.length===0){changeHistory(Math.max(0,Math.ceil(result.data.total/12)-1));return}
+   q('histError').hidden=true;drawHistory(result.data);lastKey=key;lastFetch=Date.now();
+  }catch{
+   if(n!==requestNo||id!==epoch)return;
+   q('histError').textContent='ইতিহাস হালনাগাদ হয়নি। আবার রিফ্রেশ করো।';q('histError').hidden=false;
+   if(!rendered)q('histCount').textContent='তথ্য আসেনি';
+  }finally{clearTimeout(timerH);if(n===requestNo)historyReq=null}
+ }
+ function changeHistory(to,onlyOffline=offline){
+  page=to;offline=onlyOffline;resetHistory();
+  q('gone').setAttribute('aria-pressed',String(offline));q('every').setAttribute('aria-pressed',String(!offline));
+  historyData(true);
+ }
+ q('period').onchange=()=>changeHistory(0);
+ q('gone').onclick=()=>changeHistory(0,true);
+ q('every').onclick=()=>changeHistory(0,false);
+ q('prevH').onclick=()=>changeHistory(Math.max(0,page-1));
+ q('nextH').onclick=()=>changeHistory(page+1);
  function render(){
   q('live').setAttribute('aria-pressed',String(live));q('all').setAttribute('aria-pressed',String(!live));
   if(!data)return;
-  const d=data,num=live?d.live:d.day;
-  q('listTitle').textContent=live?'অনলাইন ভিজিটর':'গত ২৪ ঘণ্টার ভিজিটর';
-  const list=d.rows.filter(r=>!live||r.live);
+  const d=data,num=d.live;
+  q('listTitle').textContent='এখন অনলাইনে';
+  const list=d.rows.filter(r=>r.live);
   q('count').textContent=(list.length<num?fmt(list.length)+' / ':'')+fmt(num)+' জন';
   const lines=list.map(r=>{
    const el=node('div','row'),seconds=Math.max(0,Math.floor((Date.parse(d.time)-Date.parse(r.seen))/1000));
@@ -61,11 +153,11 @@
    const place=join(r.city,r.region!==r.city?r.region:'');
    const country=r.country?label('country',r.country):'দেশ অজানা';
    const locationInfo=place|| (r.zone?'টাইমজোন · '+r.zone:'শহর অজানা');
-   el.append(detail(country,locationInfo,r.live?'on':'off'),detail(r.title,join(platforms[r.site],r.device,r.os,r.browser)),detail(label('source',r.source||r.channel),join(r.source?label('channel',r.channel):'',r.medium,r.campaign)),detail(r.live?'অনলাইন':'সর্বশেষ',stamp));
+   el.append(detail(country,locationInfo,r.live?'on':'off'),detail(r.title,join(platforms[r.site],r.device,r.os,r.browser)),detail(label('source',r.source||r.channel),join(r.source?label('channel',r.channel):'',r.medium,r.campaign)),detail(r.code?'#'+r.code:'অনলাইন',stamp));
    el.lastChild.className='age';return el
   });
   const scroll=q('rows').scrollTop;
-  q('rows').replaceChildren(...(lines.length?lines:[node('div','empty',live?'এই মুহূর্তে কোনো সক্রিয় ভিজিটর নেই।':'এখনও কোনো ভিজিট রেকর্ড হয়নি।')]));
+  q('rows').replaceChildren(...(lines.length?lines:[node('div','empty','এই মুহূর্তে কোনো সক্রিয় ভিজিটর নেই।')]));
   q('rows').scrollTop=scroll;
   const ix=live?2:3;
   for(const [k,title] of Object.entries(sections)){
@@ -112,7 +204,7 @@
    const result=await sb.rpc('or_live_traffic').abortSignal(ctl.signal);
    if(id!==epoch)return;
    if(result.error||!result.data)throw Error('unavailable');
-   data=result.data;paint(data)
+   data=result.data;paint(data);historyData()
   }catch{
    if(id!==epoch)return;
    q('state').textContent='সংযোগ নেই';q('state').parentElement.classList.remove('ok');
@@ -132,10 +224,10 @@
   if(active===visible)return;
   active=visible;epoch++;connected=false;again=false;busy=false;
   if(!active){
-   clearInterval(timer);clearTimeout(handle);handle=null;abort?.abort();
+   clearInterval(timer);clearTimeout(handle);handle=null;abort?.abort();requestNo++;historyReq?.abort();historyReq=null;lastKey="";
    if(sub)sb.removeChannel(sub).catch(()=>{});sub=null;
    if(shell.hidden||host.hidden||currentAdminRole!=='owner'){
-    data=null;q('rows').replaceChildren();root.querySelectorAll('.items').forEach(el=>el.replaceChildren());
+    data=null;page=0;resetHistory();q('rows').replaceChildren();root.querySelectorAll('.items').forEach(el=>el.replaceChildren());
     for(const id of ['current','recent','today','day','views','count','sum','updated'])q(id).textContent='—';
    }
    return;
@@ -152,6 +244,6 @@
  observer.observe(host,{attributes:true,attributeFilter:['hidden']});
  document.addEventListener('visibilitychange',sync);
  window.addEventListener('online',schedule);
- q('reload').onclick=refresh;q('live').onclick=()=>{live=true;render()};q('all').onclick=()=>{live=false;render()};
+ q('reload').onclick=()=>{lastKey='';refresh()};q('live').onclick=()=>{live=true;render()};q('all').onclick=()=>{live=false;render()};
  sync();
 })();
