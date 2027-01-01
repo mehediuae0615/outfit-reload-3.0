@@ -189,18 +189,18 @@
    catch(err){waiting.textContent='কাজটি প্রস্তুত করা যায়নি: '+(err.message||err);btn.disabled=false;btn.textContent=formData.submit_label||'আবার চেষ্টা করো';}finally{busy(-1)}
   });
  }
- async function studio(prompt,quick=false){
+ async function studio(prompt,quick=false,force=false){
   const ticket=generation;
   const guard=()=>ticket===generation&&owner()&&currentAiPermissions.add_products!==false;
-  await ORProductStudio.open(panel,sb,prompt,guard,(ids,published)=>{
+  return ORProductStudio.open(panel,sb,prompt,guard,(ids,published)=>{
    if(!guard())return;
    addBubble(ids.length.toLocaleString('bn-BD')+(published?'টি পণ্য ছবিসহ প্রকাশ হয়েছে।':'টি পণ্য ছবিসহ সেভ হয়েছে। স্টোরে এখন লুকানো আছে।'));
    if(ids.length===1&&currentAiPermissions.view_products!==false)append(editLink(ids[0]));
    append(action('পণ্যের তালিকা ↗',()=>navigate('products')));
    loadProducts().catch(()=>{});
-  },quick);
+  },quick,force);
  }
- async function ask(text){
+ async function ask(text,shortcut=false){
   const prompt=String(text||'').trim();if(!prompt||inflight||app.hidden)return;
   const ticket=generation;
   addBubble(prompt,'user');input.value='';busy(1);
@@ -210,9 +210,9 @@
    if(/^(?:র[‍্য়]*াক (?:পরীক্ষা করো|চেক করো|চেক কর)|র‍্যাক পরীক্ষা করো|check (?:the )?rack|rack check)[।.!?]*$/i.test(prompt)){
     await audit();waiting.remove();return;
    }
-   if(owner()&&window.ORProductStudio?.intent(prompt)){
-    waiting.textContent='ছবি, রং আর সাইজ দিয়ে খসড়া সাজাচ্ছি…';
-    await studio(prompt,prompt==='নতুন পণ্য যোগ করতে চাই।');waiting.remove();return;
+   if(owner()&&window.ORProductStudio&&currentAiPermissions.add_products!==false&&(!shortcut||prompt==='নতুন পণ্য যোগ করতে চাই।')){
+    waiting.textContent='নির্দেশটা বুঝে নিচ্ছি…';
+    if(await studio(prompt,prompt==='নতুন পণ্য যোগ করতে চাই।')){waiting.remove();return}
    }
    const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),35000)});
    const {data,error}=await Promise.race([sb.functions.invoke('admin-ai-controller',{body:{message:prompt}}),timeout]);
@@ -221,7 +221,7 @@
    if(data?.error)throw Error(data.error);
    waiting.remove();
    if(data?.reply)addBubble(data.reply);
-   if(data?.product_form){if(owner()&&window.ORProductStudio)await studio(prompt);else addProductForm(data.product_form)}
+   if(data?.product_form){if(owner()&&window.ORProductStudio)await studio(prompt,false,true);else addProductForm(data.product_form)}
    else if(data?.pending_form)addSmartForm(data.pending_form,data.original_request||prompt);
    else if(data?.pending_action)addPending(data.pending_action);
    else if(!data?.reply)throw Error('উত্তর খালি এসেছে। প্রশ্নটি ছোট করে লিখে দেখো।');
@@ -244,10 +244,10 @@
   if(e.key==='Escape'){e.stopPropagation();toggle(false)}});
  for(const event of ['resize','scroll'])window.visualViewport?.addEventListener(event,()=>{if(!panel.hidden)fit()});
  form.addEventListener('submit',e=>{e.preventDefault();ask(input.value)});
- widget.querySelectorAll('[data-ai-prompt]').forEach(b=>b.addEventListener('click',()=>ask(b.dataset.aiPrompt)));
+ widget.querySelectorAll('[data-ai-prompt]').forEach(b=>b.addEventListener('click',()=>ask(b.dataset.aiPrompt,true)));
  $('aiAddShirt').onclick=()=>{
   if(!owner()||currentAiPermissions.add_products===false)return;
-  if(window.ORProductStudio){studio('একটা শার্ট',true).catch(e=>addBubble(failure(e)));return}
+  if(window.ORProductStudio){studio('',true).catch(e=>addBubble(failure(e)));return}
   if(!navigate('products'))return;
   $('addProductBtn').click();
  };

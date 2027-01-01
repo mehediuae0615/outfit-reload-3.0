@@ -135,7 +135,7 @@ function fields(d){
  return grid;
 }
 function check(d){
- const data={...d};delete data.photos;delete data.template;
+ const data={...d};delete data.photos;delete data.template;delete data.visual;
  for(const k of ['price','stock','sale','days']){
   data[k]=String(d[k]).trim()===''?null:Number(digits(d[k]));
   if(data[k]!==null&&(!Number.isInteger(data[k])||data[k]<0))throw Error('দাম, স্টক আর দিন পূর্ণ সংখ্যায় দাও।');
@@ -151,27 +151,181 @@ function check(d){
  if(!data.name||/[<>]/.test(data.name+data.description+data.colors+data.sizes))throw Error('নাম ও বিবরণ দেখে নাও। < > ব্যবহার করো না।');
  return data;
 }
+
+const fallbackVisual=d=>'Studio product photograph of a single '+d.colors.split(',')[0].trim()+' '+d.name+', centered, whole item visible, fine detail, soft lighting, neutral background, no lettering.';
+const describe=d=>({template:d.template,name:d.name,category:d.category,price:d.price,sale:d.sale,days:d.days,stock:d.stock,sizes:d.sizes,colors:d.colors,description:d.description,visual:d.visual||fallbackVisual(d)});
+const timeout=async(client,body)=>{
+ const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),29000);
+ try{
+  const {data,error}=await client.functions.invoke('or-studio-chat',{body,signal:abort.signal});
+  if(error||!data)throw Error('সংযোগ পাওয়া যায়নি। আবার চেষ্টা করো।');
+  return data;
+ }finally{clearTimeout(timer)}
+};
+function updateDrafts(current,patches){
+ if(!Array.isArray(patches)||!patches.length)throw Error('কোন পরিবর্তনটি চাও আরেকটু বুঝিয়ে বলো।');
+ const next=current.map(d=>({...d})),modified=new Set();
+ let focus=null;
+ for(const p of patches){
+  const idx=p.row-1,isNew=p.row===0;
+  if(!Number.isInteger(p.row)||(!isNew&&(!current[idx]||modified.has(idx))))throw Error('কোন পণ্যটা বোঝাচ্ছো? খসড়ার নম্বর দিয়ে বলো।');
+  if(!isNew)modified.add(idx);
+  if(p.remove===true){if(!isNew)next[idx]=null;continue}
+  const valid=Number.isInteger(p.template)&&!!samples[p.template];
+  if(isNew&&!valid)throw Error('কোন ক্যাটাগরির পণ্য তৈরি করব?');
+  const d=isNew?plan({...parse(''),list:[p.template]},[]).drafts[0]:next[idx];
+  if(isNew)next.push(d);
+  if(valid){d.template=p.template;d.category=samples[p.template][0]}
+  if(!focus)focus=d;
+  for(const key of ['name','description','visual']){
+   const v=text(p[key],key==='name'?150:key==='visual'?600:800);if(v)d[key]=v;
+  }
+  for(const key of ['sizes','colors']){
+   const v=optionList(p[key]);if(v)d[key]=v;
+  }
+  for(const key of ['price','stock','sale','days']){
+   if(Number.isInteger(p[key])&&p[key]>=0)d[key]=p[key]||(['days','sale'].includes(key)?'':0);
+  }
+  if(p.sale===0)d.days='';
+ }
+ const rows=next.filter(Boolean);
+ if(!rows.length||rows.length>10)throw Error('একবারে ১–১০টি খসড়া রাখা যায়। বড় তালিকা কয়েক ধাপে তৈরি করো।');
+ return {rows,index:Math.max(0,rows.indexOf(focus))};
+}
+const offline='AI এখন সাড়া দিচ্ছে না। আগের তথ্য ঠিক আছে। আবার বলো অথবা হাতে বদলে নাও।';
+function chatTools(env){
+ const {drafts,client,guard,main,foot,title,lock,fail,render,history}=env;
+ const remember=(q,a)=>{history.push(q.slice(0,800),a.slice(0,450));if(history.length>4)history.splice(0,2)};
+ function chat(idx){
+  const form=create('form','','brief'),q=create('textarea'),send=create('button','পাঠাও');
+  q.placeholder=drafts.length?'কী বদলাব? যেমন, দ্বিতীয়টার হাতা গুটিয়ে দাও…':'কী বানাব? নিজের ভাষায় বলো…';
+  q.maxLength=3000;q.rows=1;q.setAttribute('aria-label','খসড়ার নির্দেশ');
+  q.oninput=()=>{q.style.height='auto';q.style.height=Math.min(q.scrollHeight,104)+'px'};
+  form.append(q,send);
+  form.onsubmit=async e=>{
+   e.preventDefault();const msg=q.value.trim();if(!msg||!guard()||env.busy())return;
+   lock(true);fail('খসড়া সাজাচ্ছি…');
+   try{
+    const selected=env.index()+1;
+    const r=await timeout(client,{prompt:msg,current:drafts.map(describe),selected,history});
+    if(!guard()||!env.alive())return;
+    if(r.issue)throw Error(offline);
+    if(r.mode==='other')throw Error('এখানে খসড়ার কাজ করা যায়। স্টোরের অন্য কাজের জন্য মূল চ্যাটে বলো।');
+    const response=text(r.reply,480);
+    if(r.mode==='ask'){remember(msg,response);env.note(response);render(idx);return}
+    if(r.mode!=='draft')throw Error(offline);
+    const {rows,index}=updateDrafts(drafts,r.changes);
+    const removed=drafts.filter(d=>!rows.some(n=>n.id===d.id));
+    if(removed.length&&!confirm(removed.map(x=>x.name).join(', ')+' খসড়া থেকে বাদ দেব?')){fail('');return}
+    removed.forEach(d=>clean(d.photos));
+    drafts.splice(0,drafts.length,...rows);
+    remember(msg,response);env.note(response||'খসড়া বদলানো হয়েছে।');render(index);
+   }catch(e){fail(e.message||offline)}finally{lock(false)}
+  };
+  return form;
+ }
+ function lab(d,index){
+  foot.classList.remove('withChat');title.textContent='নতুন ছবি · '+bn(index+1);fail('');main.replaceChildren();foot.replaceChildren();
+  const input=create('textarea'),copy=create('div','','intro'),thumb=create('img'),details=create('div');
+  thumb.src=d.photos[0]?.src||url(d.template);thumb.alt=d.name;
+  details.append(create('b',d.name),create('small','আগের ছবি থাকবে। নতুনটা দেখে তারপর বেছে নাও।'));
+  copy.append(thumb,details);input.maxLength=600;input.rows=5;input.value=d.visual||fallbackVisual(d);
+  input.setAttribute('aria-label','ছবির বর্ণনা');input.oninput=()=>{d.visual=input.value;accept.checked=false};
+  const change=create('textarea');change.rows=2;change.maxLength=1200;change.placeholder='যেমন, কালো কাঠের হ্যাঙ্গারে, পেছনে সাদা ইটের দেয়াল…';change.setAttribute('aria-label','ছবি কেমন হবে');
+  const translate=button('বর্ণনা সাজিয়ে দাও',async()=>{
+   if(!change.value.trim()||env.busy()||!guard())return;
+   lock(true);fail('বর্ণনা তৈরি হচ্ছে…');
+   try{
+    const r=await timeout(client,{current:[{...describe(d),visual:input.value}],selected:1,prompt:'Only revise the photo prompt of this draft. Return mode draft, row 1, visual only. Details: '+change.value});
+    if(!env.alive()||!guard())return;
+    const visual=text(r.changes?.[0]?.visual,600);if(!visual)throw Error(text(r.reply,260)||offline);
+    d.visual=input.value=visual;change.value='';accept.checked=false;fail('');
+    input.scrollIntoView({block:'nearest'});
+   }catch(e){fail(e.message||offline)}finally{lock(false)}
+  },'upload');
+  const note=create('label','','verify'),accept=create('input');accept.type='checkbox';
+  note.append(accept,document.createTextNode('এই বর্ণনা ফ্রি AI Horde-এ পাঠাতে রাজি। বর্ণনা ও তৈরি ছবি LAION-এর সঙ্গে শেয়ার হয়। ব্যক্তিগত তথ্য দিও না।'));
+  const status=create('p','','info'),out=create('div','','result'),back=button('ফিরে যাও',()=>{if(candidate)clean([candidate]);render(index)}),generate=button('ছবি বানাও',run,'primary');
+  const link=create('a','AI Horde-এর শর্ত ↗');link.href='https://aihorde.net/terms/';link.target='_blank';link.rel='noopener noreferrer';
+  const guide=create('p','শুধু নিচের বর্ণনা যাবে। নিজের ছবি পাঠানো হবে না। ফ্রি সেবায় সময় লাগতে পারে।','info');
+  const wrap=create('div','','lab');wrap.append(copy,create('b','ছবি কেমন হবে?'),change,translate,guide,input,note,link);
+  main.append(wrap,status,out);foot.append(back,generate);main.scrollTop=0;
+  let candidate=null,task=null;
+  const stop=button('থামাও',()=>{
+   if(!task)return;
+   task.cancel=true;if(task.job)timeout(client,{action:'stop',job:task.job}).catch(()=>{});
+   status.textContent='অনুরোধ থামানো হচ্ছে…';stop.disabled=true;
+  },'drop');
+  function apply(first){
+   if(!candidate||d.photos.length>=6)return fail('একটি ছবি বাদ দিয়ে আবার চেষ্টা করো।');
+   if(first)d.photos.unshift(candidate);else d.photos.push(candidate);
+   candidate=null;render(index);
+  }
+  async function run(){
+   if(task||!guard())return;
+   if(!accept.checked||input.value.trim().length<8)return fail('বর্ণনা দেখে সম্মতির ঘরে টিক দাও।');
+   if(d.photos.length>=6)return fail('আগে একটি ছবি বাদ দাও।');
+   fail('');task={cancel:false};wrap.inert=true;env.photoBusy(true);out.replaceChildren();
+   if(candidate){clean([candidate]);candidate=null}
+   status.textContent='ছবির অনুরোধ পাঠাচ্ছি…';foot.replaceChildren(stop);stop.disabled=false;
+   status.scrollIntoView({block:'nearest'});
+   try{
+    const data=await timeout(client,{action:'generate',share:true,visual:input.value.trim()});
+    if(!data.job)throw Error(data.issue==='prompt'?'ব্যক্তিগত তথ্য ছাড়া শুধু পণ্যের বর্ণনা দাও।':'ছবির ফ্রি সেবা এখন ব্যস্ত বা অনুপলব্ধ। পরে চেষ্টা করো।');
+    task.job=data.job;
+    if(task.cancel||!env.alive()){timeout(client,{action:'stop',job:task.job}).catch(()=>{});return}
+    const start=Date.now();let delay=3200;
+    while(env.alive()&&guard()&&!task.cancel){
+     await new Promise(done=>setTimeout(done,delay));
+     if(task.cancel||!env.alive()||!guard())return;
+     if(Date.now()-start>300000){timeout(client,{action:'stop',job:task.job}).catch(()=>{});throw Error('কিউয়ে অনেক ভিড়। পরে চেষ্টা করো।')}
+     const result=await timeout(client,{action:'check',job:task.job});
+     if(task.cancel||!env.alive()||!guard())return;
+     if(result.waiting||result.issue==='wait'){
+      const pos=Number(result.position);
+      status.textContent=pos>0?'কিউতে অবস্থান '+bn(pos)+' · অপেক্ষা করছি…':'ছবি তৈরি হচ্ছে…';
+      delay=result.issue==='wait'?13000:Math.min(11000,delay+1600);continue;
+     }
+     if(!result.image)throw Error('ছবি পাওয়া যায়নি। অন্য বর্ণনা দিয়ে চেষ্টা করো।');
+     const bytes=Uint8Array.from(atob(result.image),c=>c.charCodeAt(0));
+     const type=bytes[0]===255?'image/jpeg':bytes[0]===137?'image/png':'image/webp';
+     candidate=await photo(new Blob([bytes],{type}));candidate.generated=true;
+     if(task.cancel||!env.alive()){clean([candidate]);candidate=null;return}
+     const img=create('img');img.alt='তৈরি ছবি';img.src=candidate.src;
+     status.textContent='ছবি মিলিয়ে দেখো। এখনও সেভ হয়নি।';
+     out.append(img,button('প্রথম ছবি করো',()=>apply(true),'primary'));
+     if(d.photos.length)out.append(button('শেষে যোগ করো',()=>apply(false)));
+     out.scrollIntoView({block:'end'});generate.textContent='আবার বানাও';break;
+    }
+   }catch(e){status.textContent=e.message||'আবার চেষ্টা করো।'}
+   finally{if(task.cancel)status.textContent='থামানো হয়েছে।';task=null;wrap.inert=false;env.photoBusy(false);accept.checked=false;foot.replaceChildren(back,generate)}
+  }
+ }
+ return {chat,lab};
+}
+
 let active;
 function close(){active?.dispose()}
 function show(panel,client,guard,done,model){
  close();
- const {drafts,smart}=model;
+ const {drafts,smart}=model;let note=model.note;
  const host=create('div');host.style.cssText='position:absolute;inset:0;z-index:6;border-radius:inherit;overflow:hidden;background:#f6f7fc;display:block';
  const root=host.attachShadow({mode:'open'});
- const css=create('link');css.rel='stylesheet';css.href='product-studio.css?v=2';root.append(css);
+ const css=create('link');css.rel='stylesheet';css.href='product-studio.css?v=3';root.append(css);
  const shell=create('section'),head=create('header'),main=create('main'),foot=create('footer'),err=create('div','','error');
  shell.setAttribute('aria-label','ছবিসহ পণ্য তৈরি');err.setAttribute('role','alert');
  const status=create('small'),title=create('strong'),heading=create('div');
  heading.append(status,title);
  let locked=false,review=false,openIndex=0,alive=true,finished=false;
  const dispose=()=>{alive=false;drafts.forEach(d=>clean(d.photos));host.remove();behind.forEach(el=>el.inert=false);active=null};
- const exit=()=>{if(!locked&&(finished||confirm('খসড়া বন্ধ করলে সেভ না করা পরিবর্তন হারাবে। বন্ধ করবে?')))dispose()};
+ const exit=()=>{if(!locked&&(finished||!drafts.length||confirm('খসড়া বন্ধ করলে সেভ না করা পরিবর্তন হারাবে। বন্ধ করবে?')))dispose()};
  active={dispose};head.append(heading,button('✕',exit,'exit'));shell.append(head,main,err,foot);root.append(shell);
  const behind=Array.from(panel.children);
  behind.forEach(el=>el.inert=true);
  panel.append(host);head.querySelector('button').focus({preventScroll:true});
  function lock(yes){locked=yes;head.inert=main.inert=foot.inert=yes;shell.setAttribute('aria-busy',String(yes))}
  function fail(msg){err.textContent=msg}
+ const tools=chatTools({drafts,client,guard,main,foot,title,lock,fail,render,history:model.history||[],index:()=>openIndex,alive:()=>alive,busy:()=>locked,note:v=>note=v,photoBusy:v=>{locked=v;head.inert=v}});
  function images(d,box,editable){
   box.replaceChildren();
   const pics=d.photos.length?d.photos:[{src:url(d.template)}];
@@ -182,21 +336,21 @@ function show(panel,client,guard,done,model){
    if(editable&&d.photos.length)wrap.append(button('×',()=>{clean(d.photos.splice(i,1));images(d,box,true)},'remove'));
    box.append(wrap);
   });
-  box.append(create('small',d.photos.length?'নিজের ছবি · '+bn(d.photos.length):'নমুনা ছবি','source'));
+  box.append(create('small',d.photos.length?(d.photos.some(p=>p.generated)?'নির্বাচিত ছবি · ':'নিজের ছবি · ')+bn(d.photos.length):'নমুনা ছবি','source'));
  }
  function editor(d,index){
   const card=create('details');card.open=index===openIndex;
   const summary=create('summary'),thumb=create('img'),meta=create('div'),name=create('b'),line=create('small');
-  function sync(){thumb.src=d.photos[0]?.src||url(d.template);name.textContent=d.name;line.textContent=d.category+' · '+amount(digits(d.price))+' · স্টক '+digits(d.stock)}
+  function sync(){thumb.src=d.photos[0]?.src||url(d.template);name.textContent=bn(index+1)+' · '+d.name;line.textContent=d.category+' · '+amount(digits(d.price))+' · স্টক '+digits(d.stock)}
   sync();meta.append(name,line);summary.append(thumb,meta);card.append(summary);
   const body=create('div','','inside'),gallery=create('div','','gallery');
-  const style=create('label','ক্যাটাগরি ও ছবির ধরন'),select=create('select');
+  const style=create('label','ক্যাটাগরি ও নমুনা বদলালে তথ্যও বদলাবে'),select=create('select');
   samples.forEach(([cat,label],i)=>select.add(new Option(cat+' · '+label,i,false,i===d.template)));
   style.append(select);
   const form=fields(d);form.oninput=()=>sync();
   select.onchange=()=>{
    const i=Number(select.value),[category,label,price,colors,description]=samples[i];
-   Object.assign(d,{template:i,category,name:label,colors,description,sizes:sizes(category),price,sale:'',days:''});
+   Object.assign(d,{visual:null,template:i,category,name:label,colors,description,sizes:sizes(category),price,sale:'',days:''});
    for(const el of form.querySelectorAll('input,textarea'))el.value=d[el.name];
    images(d,gallery,true);sync();fail('');
   };
@@ -212,7 +366,9 @@ function show(panel,client,guard,done,model){
   };
   images(d,gallery,true);
   gallery.addEventListener('click',sync);
-  body.append(style,gallery,picker,button('＋ নিজের ছবি দাও · সর্বোচ্চ ৬টি',()=>picker.click(),'upload'),form);
+  const actions=create('div','','pair');
+  actions.append(button('✦ নতুন ছবি',()=>tools.lab(d,index),'primary'),button('＋ নিজের ছবি',()=>picker.click(),'upload'));
+  body.append(gallery,picker,actions,create('small','সর্বোচ্চ ৬টি ছবি · প্রথমটি কভার'),style,form);
   if(drafts.length>1)body.append(button('তালিকা থেকে বাদ দাও',()=>{clean(d.photos);drafts.splice(index,1);render(0)},'drop'));
   card.append(body);card.ontoggle=()=>{if(card.open){main.querySelectorAll('details[open]').forEach(other=>{if(other!==card)other.open=false});openIndex=index}};
   return card;
@@ -220,24 +376,32 @@ function show(panel,client,guard,done,model){
  function render(index){
   openIndex=index;review=false;fail('');main.replaceChildren();foot.replaceChildren();
   status.textContent=smart?'OR AI   /   PRODUCT STUDIO':'OR   /   PRODUCT STUDIO';
-  title.textContent=bn(drafts.length)+'টি পণ্যের খসড়া';
-  main.append(create('p',(smart?'':'নমুনা থেকে সাজানো। ')+'নাম, দাম ও স্টক মিলিয়ে নাও। সাইজ ও রং কমা দিয়ে লিখলে স্টক সমানভাবে ভাগ হবে। নিজের ছবি দিলে নমুনা বদলে যাবে।','info'));
+  title.textContent=drafts.length?bn(drafts.length)+'টি পণ্যের খসড়া':'তোর পছন্দমতো পণ্য তৈরি';
+  if(!drafts.length){
+   const welcome=create('div','','welcome');
+   welcome.append(create('small','OUTFIT RELOAD  /  STUDIO'),create('strong','কেমন পণ্য ভাবছো?'),create('p','নিজের ভাষায় বলো। পরে যেকোনো খসড়ার দাম, রং, ছবি বা অন্য তথ্য বদলাতে পারবে।'));
+   const strip=create('div','','strip');[0,14,6].forEach(i=>{const img=create('img');img.src=url(i);img.alt=samples[i][1];strip.append(img)});welcome.append(strip);main.append(welcome);
+  }
+  if(note)main.append(create('p',note,'answer'));
+  if(drafts.length)main.append(create('p','ছবি মেলেনি? নতুন ছবি চাপো। সাইজ ও রং কমা দিয়ে দাও।','info'));
   drafts.forEach((d,i)=>main.append(editor(d,i)));
-  const add=button('＋ আরও একটি',()=>{
+  const add=button(drafts.length?'＋ আরও একটি':'নমুনা থেকে শুরু করো',()=>{
    const i=samples.findIndex((_,i)=>!drafts.some(d=>d.template===i));
    drafts.push(plan({...parse(''),list:[i<0?0:i]},[]).drafts[0]);render(drafts.length-1);
   });
   if(drafts.length<10)main.append(add);
-  foot.append(button('ছবিসহ যাচাই করো  →',preview,'primary'));
-  main.scrollTop=0;if(index)main.querySelectorAll('details')[index]?.scrollIntoView({block:'start'});
+  foot.classList.add('withChat');foot.append(tools.chat(index));
+  if(drafts.length)foot.append(button('ছবিসহ যাচাই করো  →',preview,'primary'));
+  main.scrollTop=0;if(index&&!note)main.querySelectorAll('details')[index]?.scrollIntoView({block:'start'});
  }
  function preview(){
+  if(!drafts.length)return;
   const rows=[],seen=new Set();
   for(let i=0;i<drafts.length;i++){
    try{const data=check(drafts[i]);if(seen.has(data.name.toLowerCase()))throw Error('প্রতিটি পণ্যে আলাদা নাম দাও।');seen.add(data.name.toLowerCase());rows.push(data)}
    catch(e){render(i);fail(bn(i+1)+' নম্বর পণ্য · '+e.message);return}
   }
-  review=true;title.textContent='প্রকাশের আগে দেখে নাও';fail('');main.replaceChildren();foot.replaceChildren();
+  foot.classList.remove('withChat');review=true;title.textContent='প্রকাশের আগে দেখে নাও';fail('');main.replaceChildren();foot.replaceChildren();
   const hasSample=drafts.some(d=>!d.photos.length);
   main.append(create('p','প্রতি সাইজ ও রঙে মোট স্টক ভাগ হবে। অফারের সময় এখন থেকে গণনা হবে।','info'));
   rows.forEach((p,i)=>{
@@ -292,16 +456,21 @@ function show(panel,client,guard,done,model){
  }
  render(0);
 }
-window.ORProductStudio={intent,close,async open(panel,client,request,guard,done,quick=false){
- if(!guard())throw Error('পণ্য যোগ করার অনুমতি পরীক্ষা করো।');
- const local=parse(request);
- let raw;
- if(!quick){
-  try{
-   const {data}=await client.functions.invoke('or-product-planner',{body:{prompt:request},signal:AbortSignal.timeout(18000)});
-   raw=data?.drafts;
-  }catch{/* The local template editor also works without the model. */}
+window.ORProductStudio={close,async open(panel,client,request,guard,done,quick=false,force=false){
+ if(!guard())return false;
+ if(quick){show(panel,client,guard,done,{drafts:[],smart:true});return true}
+ let r;
+ try{r=await timeout(client,{prompt:request})}catch{}
+ if(!guard())return true;
+ if(r?.mode==='other'&&!force)return false;
+ const note=text(r?.reply,450),history=[request.slice(0,800),note];
+ if(r?.mode==='ask'){show(panel,client,guard,done,{drafts:[],smart:true,note,history});return true}
+ if(r?.mode==='draft'){
+  const {rows}=updateDrafts([],r.changes);
+  show(panel,client,guard,done,{drafts:rows,smart:true,note,history});return true;
  }
- if(guard())show(panel,client,guard,done,plan(local,raw));
+ if(!intent(request)&&!force)return false;
+ const model=plan(parse(request),[]);
+ show(panel,client,guard,done,{...model,note:'AI ব্যস্ত, নমুনা থেকে সাজিয়েছি। তথ্য মিলিয়ে নাও।',history});return true;
 }};
 })();
