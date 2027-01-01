@@ -390,7 +390,7 @@ function stage(mount,onchange,side='front'){
  root.querySelectorAll('[data-tone]').forEach(b=>b.onclick=()=>{prefs.finish=b.dataset.tone;paint()});
  root.querySelectorAll('[data-key]').forEach(i=>i.oninput=()=>{prefs[i.dataset.key]=Number(i.value);if(photo)q('.message').textContent='হাতে ঠিক করা অবস্থান দেখানো হচ্ছে।';redraw()});
  q('select').onchange=()=>q('.strength').hidden=q('select').value!=='border';
- q('.retry').onclick=()=>{if(source)set(source,true)};
+ q('details .retry').onclick=()=>{if(source)set(source,true)};
  paint();
  return {set,autoFit,async backSource(){
   const ticket=sequence;await job;
@@ -398,6 +398,7 @@ function stage(mount,onchange,side='front'){
   return {basis:base,finish:prefs.finish};
  },get source(){return source},get ready(){return !!photo},async snapshot(){
   const ticket=sequence;await job;
+  if(q('.reshape').disabled)throw Error('ছবির কাজ শেষ হলে সেভ করো।');
   if(!photo||ticket!==sequence)throw Error(problem||'প্রিভিউ প্রস্তুত হলে আবার সেভ করো।');
   return exportPhoto(photo,{...prefs});
  }};
