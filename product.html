@@ -239,7 +239,12 @@
       chosenSize=b.dataset.size;$('buySizes').querySelectorAll('.choice').forEach(x=>x.classList.toggle('selected',x===b));updateBuyAvailability();
     }));
     $('buyColors').querySelectorAll('[data-color]').forEach(b=>b.addEventListener('click',()=>{
-      chosenColor=b.dataset.color;$('buyColors').querySelectorAll('.choice').forEach(x=>x.classList.toggle('selected',x===b));updateBuyAvailability();
+      chosenColor=b.dataset.color;
+      if(productData.sku?.startsWith('OR-EDIT27-')&&productData.colors?.length===productData.image_urls?.length){
+        const index=productData.colors.indexOf(chosenColor);
+        if(index>=0)$('galleryDots').children[index]?.click();
+      }
+      $('buyColors').querySelectorAll('.choice').forEach(x=>x.classList.toggle('selected',x===b));updateBuyAvailability();
     }));
     if(sizes.length===1){chosenSize=sizes[0];$('buySizes').querySelector('.choice')?.classList.add('selected');}
     if(colors.length===1){chosenColor=colors[0];$('buyColors').querySelector('.choice')?.classList.add('selected');}
@@ -358,7 +363,7 @@
     const key=[productData.id,chosenSize==='One Size'?'':chosenSize,chosenColor==='Default'?'':chosenColor].join('|');
     const found=cart.find(x=>x.key===key);
     if(found){if(Number(found.qty)+qty>stock){$('buyMessage').textContent='The bag would exceed available stock.';return;}found.qty=Number(found.qty)+qty;}
-    else cart.push({key,id:productData.id,name:productData.name,image:imageFor(productData),price,regularPrice:Number(productData.price),salePrice:price<Number(productData.price)?price:null,size:chosenSize==='One Size'?'':chosenSize,color:chosenColor==='Default'?'':chosenColor,qty});
+    else cart.push({key,id:productData.id,name:productData.name,image:(productData.sku?.startsWith('OR-EDIT27-')&&productData.colors?.length===productData.image_urls?.length&&productData.image_urls?.[productData.colors.indexOf(chosenColor)])||imageFor(productData),price,regularPrice:Number(productData.price),salePrice:price<Number(productData.price)?price:null,size:chosenSize==='One Size'?'':chosenSize,color:chosenColor==='Default'?'':chosenColor,qty});
     cart.find(x=>x.key===key).maxQty=stock;
     try{
       if(mode==='buy'){cart.forEach(item=>item.selected=item.key===key);sessionStorage.setItem('or_cart',JSON.stringify(cart));window.location.href='index.html?openCheckout=1';}

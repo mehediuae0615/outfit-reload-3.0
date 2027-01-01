@@ -6,6 +6,7 @@ function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
 function splitList(v){return [...new Set(String(v||'').split(',').map(x=>x.trim()).filter(Boolean))]}
 
 const CATEGORY_FIELDS={
+ 'Jackets':[{key:'fit',label:'Fit',placeholder:'Regular / Relaxed'},{key:'closure',label:'Closure',placeholder:'Zipper / Buttons'},{key:'style',label:'Style',placeholder:'Bomber / Trucker'}],
  'Shirts':[{key:'fit',label:'Fit',placeholder:'Regular / Slim / Oversized'},{key:'sleeve_type',label:'Sleeve Type',placeholder:'Full Sleeve / Half Sleeve'},{key:'collar_type',label:'Collar Type',placeholder:'Oxford / Spread / Button-down'}],
  'Pants':[{key:'fit',label:'Fit',placeholder:'Slim / Regular / Relaxed'},{key:'waist_type',label:'Waist Type',placeholder:'Mid Rise / High Rise'},{key:'length',label:'Length',placeholder:'Full Length / Cropped'}],
  'Shoes':[{key:'shoe_type',label:'Shoe Type',placeholder:'Sneakers / Running / Formal'},{key:'sole_type',label:'Sole Type',placeholder:'Rubber / EVA / PU'},{key:'closure',label:'Closure',placeholder:'Lace-up / Slip-on'}],
