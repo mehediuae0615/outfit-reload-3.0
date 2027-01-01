@@ -158,7 +158,7 @@ function show(panel,client,guard,done,model){
  const {drafts,smart}=model;
  const host=create('div');host.style.cssText='position:absolute;inset:0;z-index:6;border-radius:inherit;overflow:hidden;background:#f6f7fc;display:block';
  const root=host.attachShadow({mode:'open'});
- const css=create('link');css.rel='stylesheet';css.href='product-studio.css?v=1';root.append(css);
+ const css=create('link');css.rel='stylesheet';css.href='product-studio.css?v=2';root.append(css);
  const shell=create('section'),head=create('header'),main=create('main'),foot=create('footer'),err=create('div','','error');
  shell.setAttribute('aria-label','ছবিসহ পণ্য তৈরি');err.setAttribute('role','alert');
  const status=create('small'),title=create('strong'),heading=create('div');

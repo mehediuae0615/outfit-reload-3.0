@@ -30,3 +30,5 @@ footer button{padding:10px;min-height:46px;flex:auto}button.primary{background:#
 .error:not(:empty){padding:9px 14px;font-size:14px;color:#913a20;background:#fff0df}
 article .gallery{margin-top:0}article small{margin-top:4px}.verify{background:#edf2ff;border-color:#cdd7fb;font-size:14px}
 @media(max-width:350px){footer button{font-size:13px;padding:7px}main{padding:9px}}
+
+[hidden]{display:none!important}header{padding-top:max(14px,env(safe-area-inset-top))}
