@@ -85,7 +85,7 @@
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-<script src="promotion-popup.js?v=20261226-quiet" defer></script><link rel="stylesheet" href="storefront-theme.css?v=final1"><script defer src="language.js?v=final1"></script><script src="storefront-load.js?v=final1" data-ads></script><link rel="manifest" href="manifest.webmanifest?v=20261226-1"><link rel="apple-touch-icon" href="app-icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="stylesheet" href="premium-experience.css?v=20261226-premium2"><link rel="stylesheet" href="editorial-motion.css?v=smooth27a"><link rel="stylesheet" href="or-ads.css?v=20261226-1"></head>
+<script src="promotion-popup.js?v=20261226-quiet" defer></script><link rel="stylesheet" href="storefront-theme.css?v=final1"><script defer src="language.js?v=year27"></script><script src="storefront-load.js?v=final1" data-ads></script><link rel="manifest" href="manifest.webmanifest?v=20261226-1"><link rel="apple-touch-icon" href="app-icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="stylesheet" href="premium-experience.css?v=20261226-premium2"><link rel="stylesheet" href="editorial-motion.css?v=smooth27a"><link rel="stylesheet" href="or-ads.css?v=20261226-1"></head>
 <body data-or-shop-nav>
   <header class="top">
     <a class="brand" href="./" data-or-brand-copy>OUTFIT RELOAD 3.0</a>
@@ -148,7 +148,7 @@
 <aside data-or-ad-slot="product_end" data-or-no-translate hidden></aside>
     </section>
   <section class="or-recent-section" id="orRecentlyViewed" hidden><div class="or-recent-heading"><h2>Recently viewed</h2><button id="orClearRecent" type="button">Clear history</button></div><div class="or-recent-grid" id="orRecentGrid" aria-label="Recently viewed products"></div></section></main>
-  <div class="or-sticky-buy" id="orStickyBuy" hidden><div><small>Product price</small><strong id="orStickyPrice"></strong></div><button id="orStickyAdd" type="button">Add to bag</button><button id="orStickyNow" type="button" class="or-dark-action">Buy now</button></div><footer>© <span id="year"></span> Outfit Reload 3.0 · Men's Fashion Bangladesh</footer>
+  <div class="or-sticky-buy" id="orStickyBuy" hidden><div><small>Product price</small><strong id="orStickyPrice"></strong></div><button id="orStickyAdd" type="button">Add to bag</button><button id="orStickyNow" type="button" class="or-dark-action">Buy now</button></div><footer data-or-copyright>© 2027 Outfit Reload 3.0 · Men's Fashion Bangladesh</footer>
 
   
 <script src="shop-features.js?v=20261226-bilingual"></script>
@@ -158,7 +158,6 @@
   const $=id=>document.getElementById(id);
   const money=n=>'৳ '+Number(n||0).toLocaleString('en-BD');
   let productData=null, variants=[], chosenSize='', chosenColor='';
-  $("year").textContent=new Date().getFullYear();
 
   function plain(value){return String(value??'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();}
   function esc(value){return String(value??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));}
