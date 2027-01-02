@@ -82,16 +82,73 @@ $('logoutBtn').addEventListener('click',async()=>{
  if(error){alert('Could not sign out. Please try again.');return}
  location.replace(location.pathname);
 });
+// Admin only. The publisher reads the same database queue even when this page is closed.
+const productFacebook = (() => {
+  const labels = {
+    published:'Posted', sending:'Publishing', pending_review:'Needs review',
+    queued:'Queued', preparing:'Preparing', hidden:'Waiting for visibility',
+    stock:'Waiting for stock', photo:'Needs a store photo', name:'Needs a name', off:'Off'
+  };
+  const refresh = $('fbRefresh'), summary = $('fbSummary'), choice = $('pFacebook'), hint = $('fbHint');
+  let states = {}, version = 0;
+  const label = id => labels[states[id]] || 'Status unavailable';
+  const locked = id => ['published','sending','pending_review'].includes(states[id]);
+  function form(product) {
+    const id = product?.id;
+    choice.checked = product?.facebook_autopost !== false;
+    choice.disabled = !!id && locked(id);
+    if (choice.disabled) choice.checked = true;
+    updateHint();
+  }
+  function updateHint(){
+    const stock = Number($('pStock').value);
+    hint.textContent = choice.disabled ?
+      (states[editingId]==='published'?'Already posted. Saving changes won’t post it again.':'Publication in progress or awaiting review. No second post will be sent.') :
+      !choice.checked ? 'Save to your store only.' :
+      !$('pActive').checked ? 'Waits until the product is visible on the website.' :
+      !(stock>0) ? 'Waits for stock. At least one variant must be in stock if variants are used.' :
+      !existingImages.length && !$('pImages').files.length ? 'Add a product photo to enable posting. The first photo will be used.' :
+      'Checked hourly. One post with the first photo, name, available sizes, colors and shopping link.';
+  }
+  for(const id of ['pActive','pStock','pImages','pFacebook']) $(id).addEventListener('input',updateHint);
+  async function load(){
+    const ticket = ++version;
+    refresh.disabled = true;
+    let data = null;
+    try {
+      const result = await sb.rpc('or_admin_facebook_status');
+      if (!result.error) data = result.data;
+    } catch { /* Saving a product must not depend on status lookup. */ }
+    if(ticket !== version) return;
+    refresh.disabled = false;
+    states = data || {};
+    const all = Object.values(states);
+    const count = (...keys) => all.filter(state=>keys.includes(state)).length;
+    summary.textContent = data ?
+      count('published')+' posted · '+count('queued','preparing','sending')+' in queue · '+
+      count('name','stock','hidden','photo','pending_review')+' on hold · '+count('off')+' off' :
+      'Status unavailable. Refresh to try again.';
+    for (const badge of document.querySelectorAll('[data-fb-product]')) {
+      const id = badge.dataset.fbProduct;
+      badge.dataset.fbState = states[id] || 'unknown';
+      badge.textContent = 'Facebook · ' + label(id);
+    }
+  }
+  refresh.addEventListener('click', load);
+  return {load,form,label};
+})();
+
 async function loadProducts(){
  const {data,error}=await sb.from('products').select('id,name,sku,price,sale_price,stock,is_active,new_arrival,best_seller,featured,trending,categories(name)').order('created_at',{ascending:false});
  if(error){$('adminProductRows').innerHTML=`<tr><td colspan="7">Could not load products: ${safe(error.message)}</td></tr>`;return}
  $('productTotal').textContent=data.length;
- $('adminProductRows').innerHTML=data.map(p=>`<tr><td><strong>${safe(p.name)}</strong><br><small>${safe(p.sku||'SKU pending')}</small></td><td>${safe(p.categories?.name||'—')}</td><td>${p.sale_price&&Number(p.sale_price)>0&&Number(p.sale_price)<Number(p.price)?`<strong>৳ ${Number(p.sale_price).toLocaleString('en-BD')}</strong><br><small><s>৳ ${Number(p.price).toLocaleString('en-BD')}</s></small>`:`৳ ${Number(p.price).toLocaleString('en-BD')}`}</td><td>${Number(p.stock)||0}</td><td><span class="pill">${p.is_active?'Active':'Hidden'}</span></td><td><button data-edit="${p.id}" class="table-action">Edit</button> <button data-delete="${p.id}" class="table-action danger">Delete</button></td></tr>`).join('')||'<tr><td colspan="7">No products yet. Add your first product.</td></tr>';
+ $('adminProductRows').innerHTML=data.map(p=>`<tr><td><strong>${safe(p.name)}</strong><br><small>${safe(p.sku||'SKU pending')}</small><span class="fb-state" data-fb-product="${safe(p.id)}">Facebook · …</span></td><td>${safe(p.categories?.name||'—')}</td><td>${p.sale_price&&Number(p.sale_price)>0&&Number(p.sale_price)<Number(p.price)?`<strong>৳ ${Number(p.sale_price).toLocaleString('en-BD')}</strong><br><small><s>৳ ${Number(p.price).toLocaleString('en-BD')}</s></small>`:`৳ ${Number(p.price).toLocaleString('en-BD')}`}</td><td>${Number(p.stock)||0}</td><td><span class="pill">${p.is_active?'Active':'Hidden'}</span></td><td><button data-edit="${p.id}" class="table-action">Edit</button> <button data-delete="${p.id}" class="table-action danger">Delete</button></td></tr>`).join('')||'<tr><td colspan="7">No products yet. Add your first product.</td></tr>';
  document.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('Delete this product permanently?'))return;const {error}=await sb.from('products').delete().eq('id',b.dataset.delete);if(error)alert(error.message);else await loadProducts()}));
  document.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>openEdit(b.dataset.edit)));
+ await productFacebook.load();
 }
 const modal=$('productModal');
-function resetForm(){editingId=null;existingImages=[];$('productForm').reset();$('modalTitle').textContent='Add a product';$('saveProductBtn').textContent='SAVE PRODUCT ONLINE';$('existingImages').textContent='';$('variantRows').innerHTML='';$('pSaleStarts').value='';$('pSaleEnds').value='';$('pSalePrice').disabled=false;$('pSaleStarts').disabled=false;$('pSaleEnds').disabled=false;$('pActive').checked=true;renderCategoryFields($('pCategory').value)}
+function resetForm(){editingId=null;existingImages=[];$('productForm').reset();$('modalTitle').textContent='Add a product';$('saveProductBtn').textContent='SAVE PRODUCT ONLINE';$('existingImages').textContent='';$('variantRows').innerHTML='';$('pSaleStarts').value='';$('pSaleEnds').value='';$('pSalePrice').disabled=false;$('pSaleStarts').disabled=false;$('pSaleEnds').disabled=false;$('pActive').checked=true;productFacebook.form(null);renderCategoryFields($('pCategory').value)}
 $('addProductBtn').addEventListener('click',()=>{resetForm();modal.classList.add('open')});
 $('closeModal').addEventListener('click',()=>modal.classList.remove('open'));
 modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.remove('open')});
@@ -110,7 +167,7 @@ async function openEdit(id){
  $('modalTitle').textContent='Edit product';$('saveProductBtn').textContent='UPDATE PRODUCT';
  $('pName').value=p.name||'';$('pCategory').value=cat?.name||'Shirts';renderCategoryFields($('pCategory').value,p.attributes||{});$('pPrice').value=p.price||'';$('pSalePrice').value=p.sale_price||'';$('pSaleStarts').value=toLocalDateTime(p.sale_starts_at);$('pSaleEnds').value=toLocalDateTime(p.sale_ends_at);$('pSalePrice').disabled=currentBulkPercent>0;$('pSaleStarts').disabled=currentBulkPercent>0;$('pSaleEnds').disabled=currentBulkPercent>0;$('pStock').value=p.stock||0;$('pDescription').value=p.description||'';$('pMaterial').value=p.material||'';$('pSizeGuide').value=p.size_guide||'';
  $('pSizes').value=(p.sizes||[]).join(', ');$('pColors').value=(p.colors||[]).join(', ');
- $('pNewArrival').checked=!!p.new_arrival;$('pBestSeller').checked=!!p.best_seller;$('pFeatured').checked=!!p.featured;$('pTrending').checked=!!p.trending;$('pActive').checked=!!p.is_active;
+ $('pNewArrival').checked=!!p.new_arrival;$('pBestSeller').checked=!!p.best_seller;$('pFeatured').checked=!!p.featured;$('pTrending').checked=!!p.trending;$('pActive').checked=!!p.is_active;productFacebook.form(p);
  $('existingImages').textContent=existingImages.length?`Current images: ${existingImages.length}. New uploads will be added.`:'No current images.';
  renderVariantRows(variants||[]);if(currentAdminRole==='owner')window.ProductRail?.edit(existingImages);modal.classList.add('open');
 }
@@ -136,11 +193,21 @@ $('productForm').addEventListener('submit',async e=>{
   const payload={name,slug:name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+Date.now().toString().slice(-5),category_id:cat.id,price,sale_price,sale_starts_at,sale_ends_at,stock,description:$('pDescription').value.trim(),material:$('pMaterial').value.trim(),size_guide:$('pSizeGuide').value.trim(),attributes:collectCategoryAttributes(),image_urls:urls,sizes:splitList($('pSizes').value),colors:splitList($('pColors').value),new_arrival:$('pNewArrival').checked,best_seller:$('pBestSeller').checked,featured:$('pFeatured').checked,trending:$('pTrending').checked,is_active:$('pActive').checked,updated_at:new Date().toISOString()};
   if(editingId&&currentBulkPercent>0){payload.sale_price=Math.round(price*(1-currentBulkPercent/100)*100)/100;payload.sale_starts_at=null;payload.sale_ends_at=null;}
   let productId=editingId;
+  const fbEnabled=$('pFacebook').checked;
+  // Keep incomplete products out of the publisher until variant writes succeed.
+  if(!$('pFacebook').disabled)payload.facebook_autopost=false;
   if(editingId){const {error}=await sb.from('products').update(payload).eq('id',editingId);if(error)throw error;}
   else{payload.sku='OR-'+Date.now().toString().slice(-8);const {data,error}=await sb.from('products').insert(payload).select('id').single();if(error)throw error;productId=data.id;}
   const {error:delError}=await sb.from('product_variants').delete().eq('product_id',productId);if(delError)throw delError;
   const variantRows=[...document.querySelectorAll('[data-vstock]')].map((el,i)=>({product_id:productId,size:document.querySelector(`[data-vsize="${i}"]`).value,color:document.querySelector(`[data-vcolor="${i}"]`).value,stock:Number(el.value)}));
   if(variantRows.length){const {error}=await sb.from('product_variants').insert(variantRows);if(error)throw error;}
+  let fbWarning='';
+  if(fbEnabled&&!$('pFacebook').disabled){
+   try{
+    const opt=await sb.from('products').update({facebook_autopost:true}).eq('id',productId).select('id').single();
+    if(opt.error||!opt.data)throw opt.error||Error('Missing product');
+   }catch{fbWarning='Could not confirm Facebook auto-post. Check the product status before editing. Do not add it again.'}
+  }
   if(!wasEditing&&payload.is_active){try{const {data:mk}=await sb.from('store_settings').select('value').in('key',['email_marketing_enabled','email_new_product_enabled']);const mks=Object.fromEntries((mk||[]).map(x=>[x.key,x.value]));if(mks.email_marketing_enabled==='true'&&mks.email_new_product_enabled==='true'){const {data:{session}}=await sb.auth.getSession();const r=await fetch(`${window.SUPABASE_URL}/functions/v1/send-marketing-email`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`,'apikey':window.SUPABASE_ANON_KEY},body:JSON.stringify({type:'new_product',product_id:productId})});if(!r.ok)console.warn('New product email campaign was not sent:',await r.text())}}catch(marketingError){console.warn('New product email campaign error:',marketingError)}}
   let rackMessage='';
   if(rackDraft){
@@ -148,7 +215,7 @@ $('productForm').addEventListener('submit',async e=>{
    catch(err){rackMessage='পণ্য সেভ হয়েছে। র‍্যাকের ছবি সেভ হয়নি। '+err.message+' আবার পণ্য যোগ না করে র‍্যাক থেকে ছবিটি দাও।'}
   }
   e.target.reset();modal.classList.remove('open');await loadProducts();
-  alert((wasEditing?'Product updated successfully.':'Product saved to the live store.')+(rackMessage?'\n'+rackMessage:''));resetForm();
+  alert((wasEditing?'Product updated successfully.':'Product saved to the live store.')+'\n'+(fbWarning||'Facebook · '+productFacebook.label(productId))+(rackMessage?'\n'+rackMessage:''));resetForm();
  }catch(err){alert('Could not save product: '+(err.message||err))}finally{modal.inert=false;btn.disabled=false;btn.textContent=wasEditing?'UPDATE PRODUCT':'SAVE PRODUCT ONLINE'}
 });
 async function loadAnnouncement(){

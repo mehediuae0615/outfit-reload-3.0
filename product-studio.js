@@ -418,7 +418,7 @@ function show(panel,client,guard,done,model){
  shell.setAttribute('aria-label','ছবিসহ পণ্য তৈরি');err.setAttribute('role','alert');
  const status=create('small'),title=create('strong'),heading=create('div');
  heading.append(status,title);
- let locked=false,review=false,openIndex=0,alive=true,finished=false;
+ let fbEnabled=true,locked=false,review=false,openIndex=0,alive=true,finished=false;
  const dispose=()=>{alive=false;drafts.forEach(d=>clean(d.photos));host.remove();behind.forEach(el=>el.inert=false);active=null};
  const exit=()=>{if(!locked&&(finished||!drafts.length||confirm('খসড়া বন্ধ করলে সেভ না করা পরিবর্তন হারাবে। বন্ধ করবে?')))dispose()};
  active={dispose};head.append(heading,button('✕',exit,'exit'));shell.append(head,main,err,foot);root.append(shell);
@@ -513,10 +513,15 @@ function show(panel,client,guard,done,model){
     create('p',p.sizes.join(', ')+'  /  '+p.colors.join(', ')),create('small','স্টক '+bn(p.stock)+' · '+bn(n)+'টি অপশন'+(p.stock<n?' · '+bn(n-p.stock)+'টিতে স্টক থাকবে না':'')),create('p',p.description));
    main.append(card);
   });
+  const fbBox=create('label','','verify'),fb=create('input');
+  fb.type='checkbox';fb.checked=fbEnabled;fb.onchange=()=>{fbEnabled=fb.checked};
+  fbBox.append(fb,document.createTextNode('Facebook-এ অটোপোস্ট · ঘণ্টায় একবার চেক হবে। খসড়া প্রকাশ না করা পর্যন্ত পোস্ট হবে না।'));
+  main.append(fbBox);
   const confirmBox=create('label','','verify'),ok=create('input');ok.type='checkbox';
   confirmBox.append(ok,document.createTextNode(hasSample?'নমুনা ছবিসহ সব তথ্য আসল পণ্যের সঙ্গে মিলিয়ে দেখেছি।':'ছবি ও তথ্য মিলিয়ে দেখেছি।'));
   ok.onchange=()=>fail('');main.append(confirmBox);main.scrollTop=0;
-  foot.append(button('ফিরে যাও',()=>render(openIndex)),button('খসড়া সেভ',()=>save(rows,false)),button('প্রকাশ করো',()=>ok.checked?save(rows,true):fail('আগে নিচের বক্সে ছবি ও তথ্য নিশ্চিত করো।'),'primary'));
+  const saveBatch=publish=>save(rows.map(row=>({...row,facebook_autopost:fb.checked})),publish);
+  foot.append(button('ফিরে যাও',()=>render(openIndex)),button('খসড়া সেভ',()=>saveBatch(false)),button('প্রকাশ করো',()=>ok.checked?saveBatch(true):fail('আগে নিচের বক্সে ছবি ও তথ্য নিশ্চিত করো।'),'primary'));
  }
  async function save(rows,publish){
   if(locked||!review||!alive)return;
